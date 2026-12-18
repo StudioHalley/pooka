@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "timeout": 60 }] }],
+    "Notification": [{ "matcher": "idle_prompt", "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }],
+    "StopFailure": [{ "hooks": [{ "type": "command", "command": "pooka-mcp", "args": ["hook"], "async": true }] }]
+  }
+}

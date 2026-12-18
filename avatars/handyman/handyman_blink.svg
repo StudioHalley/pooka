@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petit bricoleur : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Casque de chantier jaune, crayon derrière l'oreille, t-shirt rouge, salopette bleue, ceinture à outils
+     (marteau, tournevis), grosse clé à la main, bottes de travail.
+     Pas d'orbite : les paupières ont la couleur de la peau, la zone des yeux reste unie. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z"/>
+    </clipPath>
+    <clipPath id="overall-clip">
+      <path d="M800 1330 L1200 1330 L1215 1460 L1345 1520 C1352 1580 1352 1620 1345 1665 Q1000 1705 655 1665 C648 1620 648 1580 655 1520 L785 1460 Z"/>
+    </clipPath>
+    <clipPath id="hat-clip">
+      <path d="M560 452 C560 250 760 132 1000 132 C1240 132 1440 250 1440 452 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- jambes de salopette et bottes de travail -->
+  <g id="leg-left">
+    <path d="M680 1640 L985 1640 L975 1800 L700 1800 Z" fill="#3F7CC4"/>
+    <path d="M696 1772 L978 1772 L976 1812 L694 1812 Z" fill="#6A9BD8"/>
+    <path d="M700 1800 L976 1800 L982 1880 C982 1904 962 1912 940 1912 L700 1912 C660 1912 648 1884 676 1862 L700 1850 Z" fill="#8A5A2B"/>
+    <path d="M664 1896 L982 1896" stroke="#5A3A1E" stroke-width="30" stroke-linecap="round"/>
+    <path d="M770 1826 L860 1826 M780 1852 L870 1852" stroke="#F2D6A0" stroke-width="12" stroke-linecap="round"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- t-shirt rouge -->
+  <path d="M760 1185 C690 1270 660 1420 655 1580 L1345 1580 C1340 1420 1310 1270 1240 1185 C1160 1215 840 1215 760 1185 Z" fill="#E0453A"/>
+  <path d="M1240 1185 C1310 1270 1340 1420 1345 1580 L1260 1580 C1270 1420 1250 1290 1200 1200 Z" fill="#B9342B"/>
+
+  <!-- salopette : bavette, poche, bretelles, boutons -->
+  <path d="M800 1330 L1200 1330 L1215 1460 L1345 1520 C1352 1580 1352 1620 1345 1665 Q1000 1705 655 1665 C648 1620 648 1580 655 1520 L785 1460 Z" fill="#3F7CC4"/>
+  <g clip-path="url(#overall-clip)">
+    <path d="M1345 1500 C1360 1580 1360 1640 1345 1700 L1240 1700 C1260 1640 1262 1570 1240 1500 Z" fill="#2F62A0"/>
+    <path d="M1000 1600 L1000 1720" stroke="#2F62A0" stroke-width="14"/>
+  </g>
+  <rect x="915" y="1370" width="170" height="96" rx="14" fill="#2F62A0"/>
+  <path d="M928 1384 L1072 1384" stroke="#F2D6A0" stroke-width="8" stroke-dasharray="14 10"/>
+  <path d="M818 1338 L780 1196 M1182 1338 L1220 1196" stroke="#3F7CC4" stroke-width="54" stroke-linecap="round"/>
+  <circle cx="820" cy="1345" r="24" fill="#F2B83A"/>
+  <circle cx="1180" cy="1345" r="24" fill="#F2B83A"/>
+
+  <!-- ceinture à outils : pochette, marteau, tournevis -->
+  <path d="M650 1560 Q1000 1602 1350 1560 L1352 1614 Q1000 1656 648 1614 Z" fill="#8A5A2B"/>
+  <rect x="968" y="1570" width="64" height="58" rx="10" fill="#C9D1DC"/>
+  <rect x="984" y="1584" width="32" height="30" rx="6" fill="#8A5A2B"/>
+  <path d="M760 1620 L795 1480" stroke="#C98A4A" stroke-width="30" stroke-linecap="round"/>
+  <rect x="742" y="1450" width="110" height="46" rx="12" transform="rotate(14 797 1473)" fill="#7A8696"/>
+  <path d="M700 1620 L690 1520" stroke="#C9D1DC" stroke-width="14" stroke-linecap="round"/>
+  <rect x="672" y="1470" width="36" height="70" rx="14" fill="#F2C531"/>
+  <path d="M664 1600 L840 1600 L830 1730 C800 1750 700 1750 674 1730 Z" fill="#A06B37"/>
+  <path d="M670 1640 L836 1640" stroke="#8A5A2B" stroke-width="14"/>
+
+  <!-- bras gauche, le long du corps -->
+  <ellipse cx="740" cy="1260" rx="96" ry="104" transform="rotate(30 740 1260)" fill="#E0453A"/>
+  <path d="M686 1330 L612 1490" fill="none" stroke="#E3A97C" stroke-width="100" stroke-linecap="round"/>
+  <path d="M705 1350 L640 1490" fill="none" stroke="#C98D62" stroke-width="26" stroke-linecap="round" opacity=".6"/>
+  <circle cx="600" cy="1530" r="64" fill="#E3A97C"/>
+
+  <!-- grosse clé à molette, tenue à droite -->
+  <rect x="1500" y="990" width="58" height="420" rx="28" fill="#B8C2CE"/>
+  <rect x="1508" y="1000" width="18" height="400" rx="9" fill="#DCE2EA"/>
+  <path d="M1472 1010 C1436 958 1446 878 1498 852 L1506 924 L1554 928 L1566 862 C1614 888 1620 966 1584 1016 Z" fill="#B8C2CE"/>
+  <path d="M1472 1010 C1436 958 1446 878 1498 852 L1500 880 C1470 910 1468 960 1490 1000 Z" fill="#DCE2EA"/>
+  <!-- bras droit levé qui tient la clé -->
+  <ellipse cx="1260" cy="1260" rx="96" ry="104" transform="rotate(-30 1260 1260)" fill="#E0453A"/>
+  <path d="M1330 1310 L1500 1260" fill="none" stroke="#E3A97C" stroke-width="100" stroke-linecap="round"/>
+  <path d="M1340 1340 L1480 1300" fill="none" stroke="#C98D62" stroke-width="26" stroke-linecap="round" opacity=".6"/>
+  <circle cx="1530" cy="1250" r="66" fill="#E3A97C"/>
+  <path d="M1478 1226 Q1530 1206 1584 1228 M1478 1266 Q1530 1248 1584 1268" fill="none" stroke="#C98D62" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- oreilles -->
+  <g id="ear-left">
+    <ellipse cx="497" cy="770" rx="60" ry="86" fill="#E3A97C"/>
+    <ellipse cx="508" cy="775" rx="28" ry="50" fill="#C98D62"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- cou -->
+  <rect x="932" y="1120" width="136" height="100" rx="30" fill="#C98D62"/>
+
+  <!-- tête : ombre en bas à droite, loin des yeux -->
+  <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#E3A97C"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#C98D62"/>
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" transform="translate(-55 -50)" fill="#E3A97C"/>
+  </g>
+
+  <!-- cheveux aux tempes, sous le casque -->
+  <g id="hair-left" fill="#4A2E1C">
+    <path d="M520 470 L640 470 C630 520 600 560 560 600 C540 640 525 680 515 720 C495 640 495 540 520 470 Z"/>
+  </g>
+  <use href="#hair-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- crayon derrière l'oreille droite -->
+  <g transform="rotate(-62 1530 690)">
+    <rect x="1440" y="674" width="190" height="34" rx="6" fill="#F2C531"/>
+    <rect x="1440" y="674" width="190" height="11" fill="#FFE07A"/>
+    <rect x="1420" y="674" width="30" height="34" rx="8" fill="#FF8FA5"/>
+    <rect x="1446" y="674" width="12" height="34" fill="#C9D1DC"/>
+    <path d="M1630 674 L1676 691 L1630 708 Z" fill="#F2D6A0"/>
+    <path d="M1662 686 L1676 691 L1662 696 Z" fill="#3A3A40"/>
+  </g>
+
+  <!-- casque de chantier : calotte à nervures, visière -->
+  <path d="M560 452 C560 250 760 132 1000 132 C1240 132 1440 250 1440 452 Z" fill="#F7C531"/>
+  <g clip-path="url(#hat-clip)">
+    <path d="M1440 452 C1440 290 1350 182 1200 145 C1320 240 1360 350 1352 460 Z" fill="#D9A51E"/>
+    <path d="M690 270 C740 210 820 175 900 165 C820 205 752 252 715 310 Z" fill="#FFE07A"/>
+    <rect x="964" y="120" width="72" height="340" rx="26" fill="#FFD84E"/>
+    <path d="M1000 120 L1000 460" stroke="#D9A51E" stroke-width="10"/>
+    <path d="M820 165 C790 260 780 360 784 460 M1180 165 C1210 260 1220 360 1216 460" fill="none" stroke="#FFD84E" stroke-width="34"/>
+  </g>
+  <path d="M500 440 Q1000 490 1500 440 L1512 472 Q1000 528 488 472 Z" fill="#D9A51E"/>
+  <path d="M500 440 Q1000 490 1500 440 L1504 452 Q1000 504 496 452 Z" fill="#F7C531"/>
+
+  <!-- nez -->
+  <ellipse cx="1000" cy="905" rx="30" ry="20" fill="#C98D62"/>
+
+  <g id="eyes" data-expression="blink"><g id="eye-left"><rect x="752.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#3A2216"/></g><g id="eye-right"><rect x="1120.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#3A2216"/></g></g>
+  <g transform="translate(0 -20)"><path d="M925 1040 Q1000 1078 1075 1040" fill="none" stroke="#3A2216" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

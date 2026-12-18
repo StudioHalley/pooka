@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bébé Hermès, le dieu messager : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatar.md).
+     Casque ailé (pétase), chlamyde rouge à broche dorée, tunique blanche, caducée, lettre scellée, sandales ailées.
+     Pas d'orbite : les paupières ont la couleur de la peau, la zone des yeux reste unie. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 205 C1310 205 1510 420 1510 690 C1510 905 1385 1070 1210 1128 C1140 1150 1070 1160 1000 1160 C930 1160 860 1150 790 1128 C615 1070 490 905 490 690 C490 420 690 205 1000 205 Z"/>
+    </clipPath>
+    <clipPath id="helmet-clip">
+      <path d="M518 462 C518 250 720 128 1000 128 C1280 128 1482 250 1482 462 Z"/>
+    </clipPath>
+    <clipPath id="tunic-clip">
+      <path d="M745 1178 C690 1250 662 1400 650 1592 Q1000 1650 1350 1592 C1338 1400 1310 1250 1255 1178 C1175 1212 825 1212 745 1178 Z"/>
+    </clipPath>
+    <!-- plume pointue, base à l'origine, pointe vers la gauche -->
+    <g id="feather">
+      <path d="M0 0 C-70 -58 -225 -80 -345 -42 C-235 8 -95 32 0 0 Z" fill="#fff" stroke="#AFC0D6" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M-12 -4 Q-160 -32 -300 -40" fill="none" stroke="#D7E1EE" stroke-width="9" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <!-- chlamyde : la cape, derrière le corps, qui flotte à gauche -->
+  <path d="M705 1195 C585 1290 515 1480 420 1725 C530 1700 640 1745 765 1708 L1255 1702 C1345 1725 1425 1705 1478 1692 C1440 1480 1405 1300 1298 1195 Z" fill="#C8463D"/>
+  <path d="M705 1195 C620 1300 575 1450 520 1620 C560 1500 640 1330 760 1240 Z" fill="#DE6155"/>
+  <path d="M1298 1195 C1405 1300 1440 1480 1478 1692 C1440 1700 1405 1708 1370 1705 C1360 1500 1340 1330 1250 1215 Z" fill="#A3352E"/>
+
+  <!-- jambes -->
+  <g id="leg-left">
+    <path d="M902 1580 L896 1805" fill="none" stroke="#F7CFA8" stroke-width="128" stroke-linecap="round"/>
+    <path d="M935 1590 L930 1800" fill="none" stroke="#EBB088" stroke-width="44" stroke-linecap="round" opacity=".7"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- sandales ailées (talaria) -->
+  <g id="foot-left">
+    <use href="#feather" transform="translate(838 1792) rotate(22) scale(.5)"/>
+    <use href="#feather" transform="translate(842 1812) rotate(4) scale(.42)"/>
+    <ellipse cx="878" cy="1868" rx="132" ry="52" fill="#8A5A2B"/>
+    <ellipse cx="872" cy="1850" rx="116" ry="42" fill="#F7CFA8"/>
+    <path d="M790 1842 Q880 1812 965 1842" fill="none" stroke="#8A5A2B" stroke-width="22" stroke-linecap="round"/>
+    <path d="M835 1788 L955 1828 M955 1788 L835 1828" fill="none" stroke="#A06B37" stroke-width="18" stroke-linecap="round"/>
+  </g>
+  <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tunique blanche à bordure dorée -->
+  <path d="M745 1178 C690 1250 662 1400 650 1592 Q1000 1650 1350 1592 C1338 1400 1310 1250 1255 1178 C1175 1212 825 1212 745 1178 Z" fill="#F6F0E3"/>
+  <g clip-path="url(#tunic-clip)">
+    <path d="M1255 1170 C1330 1300 1360 1460 1360 1640 L1200 1640 C1250 1480 1250 1320 1190 1180 Z" fill="#DDD3BE"/>
+    <path d="M790 1260 C760 1360 745 1460 740 1580" fill="none" stroke="#E7DFCC" stroke-width="18" stroke-linecap="round"/>
+    <path d="M1000 1440 L1000 1625" fill="none" stroke="#E2D9C4" stroke-width="16" stroke-linecap="round"/>
+    <path d="M640 1578 Q1000 1636 1360 1578" fill="none" stroke="#E2A83A" stroke-width="34"/>
+  </g>
+  <!-- ceinture et sa boucle -->
+  <path d="M680 1400 Q1000 1455 1322 1400 L1326 1452 Q1000 1508 676 1452 Z" fill="#9A6A33"/>
+  <rect x="962" y="1418" width="76" height="66" rx="14" fill="#F2B83A"/>
+  <rect x="980" y="1434" width="40" height="34" rx="8" fill="#9A6A33"/>
+  <!-- pan de cape en travers de la poitrine, jusqu'à la broche -->
+  <path d="M722 1196 Q985 1262 1236 1212 L1252 1268 Q985 1330 738 1258 Z" fill="#C8463D"/>
+  <path d="M738 1258 Q985 1330 1252 1268 L1250 1250 Q985 1305 742 1240 Z" fill="#A3352E"/>
+  <circle cx="1246" cy="1232" r="44" fill="#E2A83A"/>
+  <circle cx="1234" cy="1220" r="18" fill="#FBD772"/>
+
+  <!-- bras gauche (côté gauche de l'image), qui tient le caducée -->
+  <path d="M742 1255 Q620 1330 540 1440" fill="none" stroke="#F7CFA8" stroke-width="124" stroke-linecap="round"/>
+  <path d="M705 1300 Q615 1360 560 1440" fill="none" stroke="#EBB088" stroke-width="40" stroke-linecap="round" opacity=".6"/>
+
+  <!-- caducée : bâton doré, deux serpents, petites ailes -->
+  <rect x="472" y="905" width="36" height="925" rx="18" fill="#E3A82E"/>
+  <rect x="472" y="905" width="14" height="925" rx="7" fill="#F7D26A"/>
+  <path d="M490 1395 C395 1355 395 1295 490 1262 C585 1230 585 1172 490 1140 C430 1120 430 1088 468 1070" fill="none" stroke="#3F9A4C" stroke-width="30" stroke-linecap="round"/>
+  <path d="M490 1395 C585 1355 585 1295 490 1262 C395 1230 395 1172 490 1140 C550 1120 550 1088 512 1070" fill="none" stroke="#5FBF6A" stroke-width="30" stroke-linecap="round"/>
+  <circle cx="464" cy="1064" r="19" fill="#3F9A4C"/>
+  <circle cx="516" cy="1064" r="19" fill="#5FBF6A"/>
+  <g id="staff-wing-left">
+    <use href="#feather" transform="translate(478 958) rotate(28) scale(.38)"/>
+    <use href="#feather" transform="translate(480 978) rotate(8) scale(.32)"/>
+  </g>
+  <use href="#staff-wing-left" transform="translate(980 0) scale(-1 1)"/>
+  <circle cx="490" cy="912" r="42" fill="#E3A82E"/>
+  <circle cx="478" cy="898" r="15" fill="#FBD772"/>
+  <!-- main sur le bâton -->
+  <circle cx="520" cy="1452" r="72" fill="#F7CFA8"/>
+  <path d="M470 1430 Q520 1405 572 1432" fill="none" stroke="#EBB088" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- bras droit levé : il tend une lettre scellée -->
+  <path d="M1258 1255 Q1420 1400 1500 1300" fill="none" stroke="#F7CFA8" stroke-width="124" stroke-linecap="round"/>
+  <path d="M1300 1300 Q1410 1385 1470 1330" fill="none" stroke="#EBB088" stroke-width="40" stroke-linecap="round" opacity=".6"/>
+  <g transform="rotate(-14 1565 1212)">
+    <rect x="1450" y="1132" width="232" height="162" rx="14" fill="#FFFDF7" stroke="#C9D3E0" stroke-width="9"/>
+    <path d="M1456 1140 L1566 1228 L1676 1140" fill="none" stroke="#C9D3E0" stroke-width="9" stroke-linejoin="round"/>
+    <circle cx="1566" cy="1230" r="28" fill="#D6453D"/>
+    <circle cx="1558" cy="1222" r="9" fill="#EE7A70"/>
+  </g>
+  <circle cx="1502" cy="1298" r="72" fill="#F7CFA8"/>
+  <path d="M1455 1318 Q1502 1345 1550 1318" fill="none" stroke="#EBB088" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- ailes du casque, derrière la tête -->
+  <g id="helmet-wing-left">
+    <use href="#feather" transform="translate(575 372) rotate(-6) scale(.72)"/>
+    <use href="#feather" transform="translate(565 352) rotate(14) scale(.86)"/>
+    <use href="#feather" transform="translate(560 330) rotate(33) scale(.95)"/>
+    <use href="#feather" transform="translate(565 310) rotate(52) scale(.82)"/>
+  </g>
+  <use href="#helmet-wing-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- boucles de la nuque, derrière la tête -->
+  <g id="nape-left" fill="#7B4A26">
+    <circle cx="548" cy="905" r="60"/>
+    <circle cx="602" cy="985" r="52"/>
+  </g>
+  <use href="#nape-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- oreilles -->
+  <g id="ear-left">
+    <ellipse cx="497" cy="745" rx="60" ry="86" fill="#F7CFA8"/>
+    <ellipse cx="508" cy="750" rx="28" ry="50" fill="#E9A880"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- cou -->
+  <rect x="932" y="1100" width="136" height="100" rx="30" fill="#EBB088"/>
+
+  <!-- tête : un vrai menton, ombre en bas à droite, loin des yeux -->
+  <path d="M1000 205 C1310 205 1510 420 1510 690 C1510 905 1385 1070 1210 1128 C1140 1150 1070 1160 1000 1160 C930 1160 860 1150 790 1128 C615 1070 490 905 490 690 C490 420 690 205 1000 205 Z" fill="#F7CFA8"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 205 C1310 205 1510 420 1510 690 C1510 905 1385 1070 1210 1128 C1140 1150 1070 1160 1000 1160 C930 1160 860 1150 790 1128 C615 1070 490 905 490 690 C490 420 690 205 1000 205 Z" fill="#EBB088"/>
+    <path d="M1000 205 C1310 205 1510 420 1510 690 C1510 905 1385 1070 1210 1128 C1140 1150 1070 1160 1000 1160 C930 1160 860 1150 790 1128 C615 1070 490 905 490 690 C490 420 690 205 1000 205 Z" transform="translate(-55 -50)" fill="#F7CFA8"/>
+  </g>
+
+  <!-- boucles aux tempes, sous le bord du casque -->
+  <g id="temple-left">
+    <circle cx="530" cy="522" r="70" fill="#7B4A26"/>
+    <circle cx="510" cy="614" r="54" fill="#7B4A26"/>
+    <circle cx="620" cy="502" r="56" fill="#7B4A26"/>
+    <circle cx="516" cy="507" r="29" fill="#96603A"/>
+    <circle cx="606" cy="490" r="23" fill="#96603A"/>
+  </g>
+  <use href="#temple-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- casque ailé (pétase) : calotte, gemme, bord qui déborde en pointe -->
+  <path d="M518 462 C518 250 720 128 1000 128 C1280 128 1482 250 1482 462 Z" fill="#F2B83A"/>
+  <g clip-path="url(#helmet-clip)">
+    <path d="M1482 462 C1482 280 1380 170 1200 138 C1340 240 1385 360 1376 462 Z" fill="#D99B26"/>
+    <path d="M668 250 C725 190 815 160 905 152 C815 190 745 240 706 300 Z" fill="#FBD772"/>
+    <path d="M1000 128 L1000 462" fill="none" stroke="#D99B26" stroke-width="26"/>
+  </g>
+  <path d="M352 405 C450 452 630 476 1000 476 C1370 476 1550 452 1648 405 C1610 470 1450 508 1000 510 C550 508 390 470 352 405 Z" fill="#D99B26"/>
+  <path d="M392 430 C520 466 700 484 1000 484 C1300 484 1480 466 1608 430" fill="none" stroke="#F7D26A" stroke-width="14" stroke-linecap="round"/>
+  <ellipse cx="1000" cy="385" rx="40" ry="48" fill="#4F8FE0"/>
+  <ellipse cx="988" cy="370" rx="14" ry="18" fill="#BFE0FF"/>
+
+  <!-- nez -->
+  <ellipse cx="1000" cy="872" rx="28" ry="19" fill="#E9A880"/>
+
+  <!--eyes-->
+  <!--mouth-->
+</svg>

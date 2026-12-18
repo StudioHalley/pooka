@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>pooka – terminal</title>
+    <link rel="stylesheet" href="/src/terminal.css" />
+  </head>
+  <body>
+    <!-- Barre de titre de pooka (celle du système n'a pas de place pour les modes). -->
+    <header id="titlebar">
+      <span id="title" data-i18n="terminal-title"></span>
+      <div id="modes" role="group">
+        <button type="button" data-mode="normal" data-i18n="terminal-mode-normal" data-i18n-title="terminal-mode-normal-help"></button>
+        <button type="button" data-mode="mini" data-i18n="terminal-mode-mini" data-i18n-title="terminal-mode-mini-help"></button>
+        <button type="button" data-mode="dock" data-i18n="terminal-mode-dock" data-i18n-title="terminal-mode-dock-help"></button>
+      </div>
+      <button type="button" id="minimize" class="win" data-i18n-title="window-minimize">
+        <svg viewBox="0 0 10 10"><path d="M1 5.5h8" /></svg>
+      </button>
+      <button type="button" id="maximize" class="win" data-i18n-title="window-maximize">
+        <svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" /></svg>
+      </button>
+      <button type="button" id="close" class="win" data-i18n-title="window-close">
+        <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+      </button>
+    </header>
+    <!-- Bord du haut du panneau du bas : on le tire pour changer sa hauteur. -->
+    <div id="edge"></div>
+    <div id="term"></div>
+    <script type="module" src="/src/terminal.ts"></script>
+  </body>
+</html>

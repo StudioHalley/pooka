@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "terminal",
+  "description": "Fenêtre du terminal : événements et commandes du terminal ; sa barre de titre (glisser, réduire, agrandir, bord du haut du panneau du bas).",
+  "windows": ["terminal"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize"
+  ]
+}

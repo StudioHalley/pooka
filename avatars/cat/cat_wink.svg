@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatar.md). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 250 C1450 250 1650 480 1650 700 C1650 950 1450 1150 1000 1150 C550 1150 350 950 350 700 C350 480 550 250 1000 250 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- queue rayée, dressée ; animée par pooka (classe anim-tail), pivot à sa base, sous le corps -->
+  <g class="anim-tail" style="transform-origin: 1270px 1700px">
+    <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#F2A04A" stroke-width="120" stroke-linecap="round"/>
+    <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#D9802B" stroke-width="124" stroke-dasharray="34 120" stroke-dashoffset="-40"/>
+  </g>
+
+  <!-- corps -->
+  <ellipse cx="1000" cy="1480" rx="400" ry="430" fill="#E08A30"/>
+  <ellipse cx="970" cy="1455" rx="372" ry="402" fill="#F2A04A"/>
+  <ellipse cx="1000" cy="1540" rx="270" ry="335" fill="#FFF0DC"/>
+  <g fill="none" stroke="#D9802B" stroke-width="22" stroke-linecap="round">
+    <path d="M590 1420 L660 1440 M580 1510 L655 1520 M600 1600 L670 1590"/>
+    <path d="M1410 1420 L1340 1440 M1420 1510 L1345 1520 M1400 1600 L1330 1590"/>
+  </g>
+
+  <!-- bras -->
+  <g id="arm-left">
+    <ellipse cx="655" cy="1395" rx="88" ry="175" transform="rotate(24 655 1395)" fill="#E08A30"/>
+    <ellipse cx="648" cy="1385" rx="76" ry="160" transform="rotate(24 648 1385)" fill="#F2A04A"/>
+    <ellipse cx="640" cy="1565" rx="75" ry="48" fill="#FFF0DC"/>
+  </g>
+  <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- pieds -->
+  <g id="foot-left">
+    <ellipse cx="800" cy="1870" rx="200" ry="95" fill="#E08A30"/>
+    <ellipse cx="795" cy="1855" rx="185" ry="80" fill="#F2A04A"/>
+    <ellipse cx="795" cy="1885" rx="110" ry="48" fill="#FFF0DC"/>
+  </g>
+  <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- oreilles pointues -->
+  <g id="ear-left">
+    <path d="M470 470 L430 190 L730 330 Z" fill="#F2A04A" stroke="#F2A04A" stroke-width="44" stroke-linejoin="round"/>
+    <path d="M505 425 L478 262 L640 340 Z" fill="#FFB3B3" stroke="#FFB3B3" stroke-width="20" stroke-linejoin="round"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tête -->
+  <path d="M1000 250 C1450 250 1650 480 1650 700 C1650 950 1450 1150 1000 1150 C550 1150 350 950 350 700 C350 480 550 250 1000 250 Z" fill="#F2A04A"/>
+  <g clip-path="url(#head-clip)">
+    <ellipse cx="1000" cy="1010" rx="430" ry="170" fill="#FFF0DC"/>
+    <path d="M1650 700 C1650 950 1450 1150 1000 1150 C700 1150 520 1060 440 940 C700 1060 1300 1080 1650 700Z" fill="#E08A30" opacity=".6"/>
+    <ellipse cx="740" cy="355" rx="260" ry="62" transform="rotate(-14 740 355)" fill="#F7B86B" opacity=".8"/>
+  </g>
+  <!-- rayures du front -->
+  <g fill="none" stroke="#D9802B" stroke-width="32" stroke-linecap="round">
+    <path d="M1000 285 L1000 375 M905 300 L925 375 M1095 300 L1075 375"/>
+  </g>
+  <!-- museau, moustaches -->
+  <path d="M960 915 L1040 915 Q1000 972 960 915 Z" fill="#FF8FA3" stroke="#FF8FA3" stroke-width="14" stroke-linejoin="round"/>
+  <g stroke="#FFF0DC" stroke-width="10" stroke-linecap="round">
+    <path d="M800 985 L560 940 M800 1010 L545 1020 M810 1035 L575 1090"/>
+    <path d="M1200 985 L1440 940 M1200 1010 L1455 1020 M1190 1035 L1425 1090"/>
+  </g>
+
+  <!-- orbites -->
+  <ellipse cx="765" cy="650" rx="150" ry="215" fill="#E08A30"/>
+  <ellipse cx="1235" cy="650" rx="150" ry="215" fill="#E08A30"/>
+
+  <g id="eyes" data-expression="wink"><g id="eye-left"><rect x="683.0" y="487.0" width="164" height="326" rx="82.0" fill="#7BE0A0"/><rect x="743.68" y="542.42" width="42.64" height="215.16" rx="21.32" fill="#1E2B24"/><circle cx="792.88" cy="584.8" r="14.76" fill="#fff"/></g><g id="eye-right"><path d="M1169.4,692.0645161290322 Q1235,560.6129032258065 1300.6,692.0645161290322" fill="none" stroke="#6B3F1D" stroke-width="49.199999999999996" stroke-linecap="round"/></g></g>
+  <g transform="translate(0 -28)"><path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#8C2F4A" stroke="#6B3F1D" stroke-width="18" stroke-linejoin="round"/><path d="M955 1082 Q1000 1055 1045 1082 Q1000 1118 955 1082 Z" fill="#FF8FA5"/></g>
+</svg>

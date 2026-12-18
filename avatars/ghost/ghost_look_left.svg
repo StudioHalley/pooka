@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fantôme : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatar.md). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="body-clip">
+      <path d="M350 800 C350 460 620 250 1000 250 C1380 250 1650 460 1650 800 L1650 1700 A81.25 81.25 0 0 1 1487.5 1700 A81.25 81.25 0 0 1 1325 1700 A81.25 81.25 0 0 1 1162.5 1700 A81.25 81.25 0 0 1 1000 1700 A81.25 81.25 0 0 1 837.5 1700 A81.25 81.25 0 0 1 675 1700 A81.25 81.25 0 0 1 512.5 1700 A81.25 81.25 0 0 1 350 1700 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- petits bras -->
+  <g id="arm-left">
+    <ellipse cx="330" cy="1130" rx="95" ry="150" transform="rotate(-28 330 1130)" fill="#DDE3F7"/>
+    <ellipse cx="338" cy="1122" rx="82" ry="135" transform="rotate(-28 338 1122)" fill="#F3F6FF"/>
+  </g>
+  <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- corps : dôme + bas festonné -->
+  <path d="M350 800 C350 460 620 250 1000 250 C1380 250 1650 460 1650 800 L1650 1700 A81.25 81.25 0 0 1 1487.5 1700 A81.25 81.25 0 0 1 1325 1700 A81.25 81.25 0 0 1 1162.5 1700 A81.25 81.25 0 0 1 1000 1700 A81.25 81.25 0 0 1 837.5 1700 A81.25 81.25 0 0 1 675 1700 A81.25 81.25 0 0 1 512.5 1700 A81.25 81.25 0 0 1 350 1700 Z" fill="#F3F6FF"/>
+  <g clip-path="url(#body-clip)">
+    <path d="M1650 700 C1550 1000 1500 1400 1520 1800 L1700 1800 L1700 600 Z" fill="#DDE3F7"/>
+    <path d="M350 1560 C700 1620 1300 1620 1650 1560 L1650 1800 L350 1800 Z" fill="#DDE3F7" opacity=".7"/>
+    <ellipse cx="740" cy="355" rx="260" ry="62" transform="rotate(-14 740 355)" fill="#fff"/>
+  </g>
+  <!-- joues roses -->
+  <ellipse cx="610" cy="900" rx="74" ry="32" fill="#FFB8D0" opacity=".55"/>
+  <ellipse cx="1390" cy="900" rx="74" ry="32" fill="#FFB8D0" opacity=".55"/>
+
+  <g id="eyes" data-expression="look_left"><g id="eye-left"><rect x="642.457922077922" y="497.595" width="149.24" height="304.81" rx="74.62" fill="#232A4D"/><circle cx="742.4487220779221" cy="589.038" r="13.4316" fill="#fff"/></g><g id="eye-right"><rect x="1112.457922077922" y="497.595" width="149.24" height="304.81" rx="74.62" fill="#232A4D"/><circle cx="1212.448722077922" cy="589.038" r="13.4316" fill="#fff"/></g></g>
+  <ellipse cx="1000" cy="975" rx="34" ry="42" fill="#232A4D"/>
+</svg>

@@ -1,0 +1,46 @@
+# Configuration de Pooka, créée à son premier lancement. Pooka la relit dès qu'elle change.
+# La plupart des réglages se font aussi depuis le menu de l'avatar : clic droit › Réglages.
+
+# Personnages : ceux de Pooka sont déjà dans le menu « Personnage ». Un profil en ajoute un à
+# soi : un dossier de SVG nommés <nom>_neutral.svg, <nom>_happy.svg… (recette : avatars/README.md
+# dans le dépôt de Pooka), ou un seul fichier SVG (image fixe).
+# profiles:
+#   mon-perso:
+#     svg: C:/Users/moi/mon-perso   # chemin relatif : depuis ce fichier
+#     size: 300                     # plus grand côté, en pixels
+#     follow: true                  # les yeux suivent la souris
+
+# Raccourcis, en tête du menu de l'avatar : app (+ args), url, terminal, ou items (sous-menu).
+# menu:
+#   - label: Bloc-notes
+#     app: notepad
+#   - label: Mon site
+#     url: https://example.com
+
+# Actions à soi pour les fichiers déposés sur l'avatar ; {path}, {paths} et {dir} dans args
+# (sans eux, les chemins sont ajoutés à la fin).
+# files:
+#   - label: Ouvrir dans VS Code
+#     app: code
+#     dirs: true
+
+# hotkey: Win+Alt+Space    # raccourci du menu (Cmd+Shift+Space sous macOS)
+# updates: stable          # mises à jour : stable, beta ou off
+# animations: true         # false : le personnage ne bouge pas
+# gravity: false           # true : petit, il tombe et se pose sur les fenêtres et la barre
+# walk: false              # en mode gravité, true : il se promène
+# teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
+# language: auto           # fr, en… ; auto : celle du système
+
+# Plugins : chacun ajoute quelque chose à pooka. Réglages › Plugins les active ou les coupe ; un
+# plugin coupé garde ici son entrée et ses réglages (enabled: false).
+plugins:
+  - name: pooka-plugin-screenshot      # captures d'écran, à annoter
+  - name: pooka-plugin-files           # que faire des fichiers déposés sur l'avatar
+  - name: pooka-plugin-terminal        # un terminal à côté de l'avatar
+#  - name: pooka-plugin-notifications  # Windows : les notifications du système, en bulles
+#  - name: pooka-plugin-context        # la fenêtre active, dans le Journal (debug)
+#  - name: pooka-plugin-ha             # Home Assistant (adresse et jeton : Réglages)
+#  - name: pooka-plugin-keep-awake     # garder l'ordinateur éveillé : pas de mise en veille
+#  - name: pooka-plugin-clock          # heure, minuteurs, chronomètre et alarmes
+#  - name: pooka-plugin-web            # mini applis web dans des cartes (Réglages › Web)

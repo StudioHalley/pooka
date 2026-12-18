@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petite sorcière : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Chapeau pointu à la pointe tombante, cheveux roux, taches de rousseur, robe violette au bas en pointes,
+     bas rayés, souliers pointus, balai. Pas d'orbite : les paupières ont la couleur de la peau. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 330 C1330 330 1540 530 1540 780 C1540 990 1400 1140 1210 1192 C1140 1212 1070 1218 1000 1218 C930 1218 860 1212 790 1192 C600 1140 460 990 460 780 C460 530 670 330 1000 330 Z"/>
+    </clipPath>
+    <clipPath id="dress-clip">
+      <path d="M770 1200 C700 1320 640 1480 600 1660 L670 1700 L740 1660 L810 1712 L880 1668 L950 1716 L1000 1676 L1050 1716 L1120 1668 L1190 1712 L1260 1660 L1330 1700 L1400 1660 C1360 1480 1300 1320 1230 1200 Z"/>
+    </clipPath>
+    <clipPath id="hat-clip">
+      <path d="M690 472 C740 340 850 190 950 110 C1040 40 1180 60 1300 150 L1370 214 C1270 182 1160 172 1088 212 C1150 300 1250 392 1310 472 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- longs cheveux roux, derrière tout -->
+  <path d="M480 620 C390 860 380 1150 450 1390 C500 1420 560 1400 600 1360 C620 1410 690 1420 730 1380 L1270 1380 C1310 1420 1380 1410 1400 1360 C1440 1400 1500 1420 1550 1390 C1620 1150 1610 860 1520 620 Z" fill="#E86A2C"/>
+  <path d="M1520 620 C1610 860 1620 1150 1550 1390 C1500 1420 1440 1400 1400 1360 C1470 1150 1480 900 1440 700 Z" fill="#C8501C"/>
+
+  <!-- balai : manche et paille, tenu à droite -->
+  <path d="M1590 640 L1650 1660" fill="none" stroke="#8A5A2B" stroke-width="40" stroke-linecap="round"/>
+  <path d="M1582 650 L1640 1640" fill="none" stroke="#A8743F" stroke-width="12" stroke-linecap="round"/>
+  <path d="M1610 1640 L1700 1640 C1740 1720 1790 1820 1820 1900 C1730 1915 1600 1918 1500 1900 C1530 1820 1570 1720 1610 1640 Z" fill="#E2B04A"/>
+  <path d="M1700 1640 C1740 1720 1790 1820 1820 1900 C1780 1906 1740 1910 1700 1912 C1690 1820 1680 1720 1660 1640 Z" fill="#C8922E"/>
+  <path d="M1580 1720 L1545 1890 M1630 1720 L1615 1900 M1680 1720 L1690 1902 M1720 1720 L1760 1896" fill="none" stroke="#C8922E" stroke-width="10" stroke-linecap="round"/>
+  <path d="M1602 1660 L1708 1660 L1716 1700 L1594 1700 Z" fill="#7A3E1E"/>
+
+  <!-- jambes en bas rayés -->
+  <g id="leg-left">
+    <path d="M910 1690 L900 1830" fill="none" stroke="#F28A1E" stroke-width="96" stroke-linecap="round"/>
+    <path d="M910 1690 L900 1830" fill="none" stroke="#2E2440" stroke-width="98" stroke-dasharray="30 30" stroke-dashoffset="-12"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- souliers pointus à boucle -->
+  <g id="shoe-left">
+    <path d="M960 1835 C962 1900 910 1912 830 1904 C760 1898 712 1876 700 1830 C724 1852 760 1856 800 1846 C860 1830 920 1818 960 1835 Z" fill="#2E2440"/>
+    <path d="M700 1830 C690 1800 700 1780 722 1790" fill="none" stroke="#2E2440" stroke-width="26" stroke-linecap="round"/>
+    <rect x="852" y="1840" width="56" height="40" rx="8" fill="#F2B83A"/>
+    <rect x="866" y="1850" width="28" height="20" rx="4" fill="#2E2440"/>
+  </g>
+  <use href="#shoe-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- robe violette, bas en pointes -->
+  <path d="M770 1200 C700 1320 640 1480 600 1660 L670 1700 L740 1660 L810 1712 L880 1668 L950 1716 L1000 1676 L1050 1716 L1120 1668 L1190 1712 L1260 1660 L1330 1700 L1400 1660 C1360 1480 1300 1320 1230 1200 Z" fill="#7A4CB8"/>
+  <g clip-path="url(#dress-clip)">
+    <path d="M1230 1180 C1310 1320 1370 1500 1410 1720 L1240 1720 C1270 1520 1250 1340 1180 1200 Z" fill="#603A95"/>
+    <path d="M780 1280 C735 1400 705 1520 690 1640" fill="none" stroke="#9466D0" stroke-width="20" stroke-linecap="round"/>
+    <path d="M600 1612 L670 1652 L740 1612 L810 1664 L880 1620 L950 1668 L1000 1628 L1050 1668 L1120 1620 L1190 1664 L1260 1612 L1330 1652 L1400 1612" fill="none" stroke="#F28A1E" stroke-width="22" stroke-linejoin="round"/>
+  </g>
+  <!-- ceinture et étoile -->
+  <path d="M708 1400 Q1000 1450 1292 1400 L1300 1450 Q1000 1500 700 1450 Z" fill="#2E2440"/>
+  <path d="M1000 1400 L1014 1432 L1048 1434 L1022 1456 L1032 1490 L1000 1470 L968 1490 L978 1456 L952 1434 L986 1432 Z" fill="#FFD447"/>
+
+  <!-- bras gauche, le long du corps -->
+  <path d="M790 1230 C700 1290 640 1380 610 1470" fill="none" stroke="#7A4CB8" stroke-width="112" stroke-linecap="round"/>
+  <path d="M760 1300 C700 1360 660 1420 640 1480" fill="none" stroke="#603A95" stroke-width="30" stroke-linecap="round" opacity=".6"/>
+  <path d="M548 1450 L672 1488 L610 1540 Z" fill="#9466D0" stroke="#9466D0" stroke-width="20" stroke-linejoin="round"/>
+  <circle cx="600" cy="1560" r="62" fill="#F7D3B0"/>
+
+  <!-- bras droit, qui tient le manche du balai -->
+  <path d="M1210 1230 C1330 1300 1460 1320 1560 1300" fill="none" stroke="#7A4CB8" stroke-width="112" stroke-linecap="round"/>
+  <path d="M1260 1300 C1360 1340 1450 1350 1540 1340" fill="none" stroke="#603A95" stroke-width="30" stroke-linecap="round" opacity=".6"/>
+  <path d="M1520 1236 L1560 1370 L1490 1320 Z" fill="#9466D0" stroke="#9466D0" stroke-width="20" stroke-linejoin="round"/>
+  <circle cx="1612" cy="1300" r="62" fill="#F7D3B0"/>
+  <path d="M1566 1270 Q1612 1250 1660 1272 M1566 1310 Q1612 1292 1660 1312" fill="none" stroke="#ECB98F" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- col pointu orange -->
+  <path d="M800 1190 L1000 1260 L1200 1190 L1150 1290 L1000 1250 L850 1290 Z" fill="#F28A1E"/>
+
+  <!-- cou -->
+  <rect x="932" y="1150" width="136" height="90" rx="30" fill="#ECB98F"/>
+
+  <!-- tête : la zone des yeux reste unie (les paupières ont la couleur de la peau) -->
+  <path d="M1000 330 C1330 330 1540 530 1540 780 C1540 990 1400 1140 1210 1192 C1140 1212 1070 1218 1000 1218 C930 1218 860 1212 790 1192 C600 1140 460 990 460 780 C460 530 670 330 1000 330 Z" fill="#F7D3B0"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 330 C1330 330 1540 530 1540 780 C1540 990 1400 1140 1210 1192 C1140 1212 1070 1218 1000 1218 C930 1218 860 1212 790 1192 C600 1140 460 990 460 780 C460 530 670 330 1000 330 Z" fill="#ECB98F"/>
+    <path d="M1000 330 C1330 330 1540 530 1540 780 C1540 990 1400 1140 1210 1192 C1140 1212 1070 1218 1000 1218 C930 1218 860 1212 790 1192 C600 1140 460 990 460 780 C460 530 670 330 1000 330 Z" transform="translate(-55 -45)" fill="#F7D3B0"/>
+  </g>
+
+  <!-- cheveux sur le front et les tempes, sous le chapeau -->
+  <path d="M452 780 C420 560 600 322 1000 318 C1400 322 1580 560 1548 780 C1500 680 1460 620 1390 590 C1400 640 1380 680 1350 700 C1330 640 1300 600 1250 575 L750 575 C700 600 670 640 650 700 C620 680 600 640 610 590 C540 620 490 690 452 780 Z" fill="#E86A2C"/>
+  <path d="M1530 760 C1500 680 1460 620 1390 590 C1400 640 1380 680 1350 700 C1360 640 1350 600 1330 570 C1420 580 1500 640 1530 760 Z" fill="#C8501C"/>
+  <path d="M560 560 C600 500 660 470 720 460" fill="none" stroke="#F58A4A" stroke-width="18" stroke-linecap="round"/>
+  <!-- mèches qui tombent devant les épaules -->
+  <g id="lock-left">
+    <path d="M448 700 C420 900 460 1050 520 1170 C540 1220 590 1230 600 1190 C570 1080 560 930 590 800 Z" fill="#E86A2C"/>
+    <path d="M520 1170 C540 1220 590 1230 600 1190 C580 1120 570 1050 568 980 C540 1060 520 1120 520 1170 Z" fill="#C8501C"/>
+  </g>
+  <use href="#lock-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- chapeau pointu : bord, cône à la pointe tombante, ruban et boucle -->
+  <path d="M330 520 C450 420 760 400 1000 400 C1240 400 1550 420 1670 520 C1560 580 1240 600 1000 600 C760 600 440 580 330 520 Z" fill="#3E2F5C"/>
+  <path d="M330 520 C440 580 760 600 1000 600 C1240 600 1560 580 1670 520 C1560 556 1240 572 1000 572 C760 572 440 556 330 520 Z" fill="#2E2440"/>
+  <path d="M690 472 C740 340 850 190 950 110 C1040 40 1180 60 1300 150 L1370 214 C1270 182 1160 172 1088 212 C1150 300 1250 392 1310 472 Q1000 512 690 472 Z" fill="#3E2F5C"/>
+  <g clip-path="url(#hat-clip)">
+    <path d="M1088 212 C1150 300 1250 392 1310 472 L1180 480 C1140 380 1090 290 1030 220 Z" fill="#2E2440"/>
+    <path d="M800 380 C840 290 900 210 960 160" fill="none" stroke="#56437E" stroke-width="26" stroke-linecap="round"/>
+  </g>
+  <path d="M716 412 Q1000 452 1284 412 L1310 472 Q1000 512 690 472 Z" fill="#7BC74D"/>
+  <rect x="955" y="420" width="90" height="74" rx="12" fill="#F2B83A"/>
+  <rect x="975" y="438" width="50" height="38" rx="6" fill="#7BC74D"/>
+  <!-- petite étoile au bout du chapeau -->
+  <path d="M1372 214 L1384 244 L1416 246 L1392 266 L1400 298 L1372 280 L1344 298 L1352 266 L1328 246 L1360 244 Z" fill="#FFD447"/>
+
+  <!-- taches de rousseur et nez pointu -->
+  <g fill="#E0A27A">
+    <circle cx="672" cy="990" r="12"/><circle cx="712" cy="1010" r="12"/><circle cx="676" cy="1032" r="11"/>
+    <circle cx="1328" cy="990" r="12"/><circle cx="1288" cy="1010" r="12"/><circle cx="1324" cy="1032" r="11"/>
+  </g>
+  <path d="M1000 880 C1030 920 1060 960 1050 986 C1040 1006 990 1004 975 990 C965 980 975 940 1000 880 Z" fill="#ECB98F"/>
+
+  <g id="eyes" data-expression="thinking"><g id="eye-left"><rect x="762.1074675324676" y="689.4193548387096" width="122.85000000000001" height="216.0" rx="61.425000000000004" fill="#4FAF5A"/><rect x="789.7487175324675" y="743.4193548387096" width="67.56750000000001" height="108.0" rx="33.783750000000005" fill="#1C2B1E"/><circle cx="844.4169675324675" cy="754.2193548387096" r="11.0565" fill="#fff"/></g><g id="eye-right"><rect x="1144.0324675324675" y="619.4806451612903" width="135" height="286.2" rx="67.5" fill="#4FAF5A"/><rect x="1174.4074675324675" y="691.0306451612904" width="74.25" height="143.1" rx="37.125" fill="#1C2B1E"/><circle cx="1234.4824675324676" cy="705.3406451612904" r="12.15" fill="#fff"/></g></g>
+  <g transform="translate(0 45)"><ellipse cx="1060" cy="1055" rx="22" ry="18" fill="#8C2F4A"/></g>
+</svg>

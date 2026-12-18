@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "pooka",
+        "description": "Adds a media player and a “Lock” button to each PC where pooka runs with “PC control” turned on (Settings › Home Assistant in pooka). PCs are found automatically."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "pooka is already set up."
+    }
+  }
+}

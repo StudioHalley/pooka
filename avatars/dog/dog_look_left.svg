@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chien : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatar.md). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 250 C1450 250 1650 480 1650 700 C1650 950 1450 1150 1000 1150 C550 1150 350 950 350 700 C350 480 550 250 1000 250 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- queue -->
+  <path d="M1280 1660 C1520 1720 1680 1580 1630 1380" fill="none" stroke="#D9A15C" stroke-width="120" stroke-linecap="round"/>
+  <path d="M1280 1700 C1530 1760 1700 1600 1665 1400" fill="none" stroke="#C48A47" stroke-width="40" stroke-linecap="round" opacity=".6"/>
+
+  <!-- corps -->
+  <ellipse cx="1000" cy="1480" rx="400" ry="430" fill="#D9A15C"/>
+  <ellipse cx="970" cy="1455" rx="372" ry="402" fill="#E8B676"/>
+  <ellipse cx="1000" cy="1540" rx="270" ry="335" fill="#FFF0D4"/>
+
+  <!-- bras -->
+  <g id="arm-left">
+    <ellipse cx="655" cy="1395" rx="88" ry="175" transform="rotate(24 655 1395)" fill="#D9A15C"/>
+    <ellipse cx="648" cy="1385" rx="76" ry="160" transform="rotate(24 648 1385)" fill="#E8B676"/>
+    <ellipse cx="640" cy="1565" rx="75" ry="48" fill="#FFF0D4"/>
+  </g>
+  <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- pieds -->
+  <g id="foot-left">
+    <ellipse cx="800" cy="1870" rx="200" ry="95" fill="#D9A15C"/>
+    <ellipse cx="795" cy="1855" rx="185" ry="80" fill="#E8B676"/>
+    <path d="M700 1900 v30 M770 1912 v30 M840 1912 v30" stroke="#C48A47" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- oreilles tombantes -->
+  <g id="ear-left">
+    <ellipse cx="385" cy="690" rx="150" ry="330" transform="rotate(14 385 690)" fill="#A8693A"/>
+    <ellipse cx="400" cy="700" rx="105" ry="270" transform="rotate(14 400 700)" fill="#BE7B48"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tête -->
+  <path d="M1000 250 C1450 250 1650 480 1650 700 C1650 950 1450 1150 1000 1150 C550 1150 350 950 350 700 C350 480 550 250 1000 250 Z" fill="#E8B676"/>
+  <g clip-path="url(#head-clip)">
+    <ellipse cx="1000" cy="1010" rx="430" ry="170" fill="#FFF0D4"/>
+    <path d="M1650 700 C1650 950 1450 1150 1000 1150 C700 1150 520 1060 440 940 C700 1060 1300 1080 1650 700Z" fill="#D9A15C" opacity=".6"/>
+    <ellipse cx="740" cy="355" rx="260" ry="62" transform="rotate(-14 740 355)" fill="#F5CC92" opacity=".8"/>
+  </g>
+  <!-- truffe -->
+  <ellipse cx="1000" cy="915" rx="72" ry="50" fill="#2B1B14"/>
+  <ellipse cx="978" cy="897" rx="24" ry="12" fill="#fff" opacity=".7"/>
+
+  <!-- orbites -->
+  <ellipse cx="765" cy="650" rx="150" ry="215" fill="#D9A15C"/>
+  <ellipse cx="1235" cy="650" rx="150" ry="215" fill="#D9A15C"/>
+
+  <g id="eyes" data-expression="look_left"><g id="eye-left"><rect x="642.457922077922" y="497.595" width="149.24" height="304.81" rx="74.62" fill="#2B1B14"/><circle cx="742.4487220779221" cy="589.038" r="13.4316" fill="#fff"/></g><g id="eye-right"><rect x="1112.457922077922" y="497.595" width="149.24" height="304.81" rx="74.62" fill="#2B1B14"/><circle cx="1212.448722077922" cy="589.038" r="13.4316" fill="#fff"/></g></g>
+  <path d="M1000 960 L1000 988 M938 996 Q969 1032 1000 988 Q1031 1032 1062 996" fill="none" stroke="#3B2417" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

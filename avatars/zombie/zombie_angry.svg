@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zombie : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Peau vert pâle, orbites creusées violettes, cicatrice recousue, chemise déchirée, short rapiécé,
+     chaussure trouée d'où sort un orteil. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 260 C1440 260 1640 450 1640 720 C1640 980 1440 1150 1000 1150 C560 1150 360 980 360 720 C360 450 560 260 1000 260 Z"/>
+    </clipPath>
+    <clipPath id="shirt-clip">
+      <path d="M700 1120 C640 1200 620 1400 640 1600 L690 1640 L740 1595 L800 1650 L860 1600 L930 1655 L1000 1605 L1070 1655 L1140 1600 L1200 1650 L1260 1595 L1310 1640 L1360 1600 C1380 1400 1360 1200 1300 1120 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- jambes -->
+  <g id="leg-left">
+    <path d="M840 1700 L832 1835" fill="none" stroke="#9FC48A" stroke-width="120" stroke-linecap="round"/>
+    <path d="M872 1712 L866 1830" fill="none" stroke="#7FA56C" stroke-width="40" stroke-linecap="round" opacity=".7"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- chaussures usées ; un orteil sort de la gauche -->
+  <g id="foot-left">
+    <ellipse cx="800" cy="1872" rx="165" ry="72" fill="#4A3A30"/>
+    <ellipse cx="792" cy="1858" rx="150" ry="58" fill="#5E4A3D"/>
+    <path d="M760 1825 Q800 1812 840 1825" fill="none" stroke="#3A2D25" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
+  <ellipse cx="672" cy="1868" rx="44" ry="36" fill="#9FC48A"/>
+  <ellipse cx="664" cy="1858" rx="18" ry="12" fill="#B9D9A5"/>
+
+  <!-- short marron rapiécé -->
+  <path d="M650 1540 L1350 1540 L1365 1745 L1280 1772 L1220 1736 L1150 1772 L1060 1745 L1000 1662 L940 1745 L850 1772 L780 1736 L720 1772 L635 1745 Z" fill="#7A5C44"/>
+  <path d="M1350 1540 L1365 1745 L1280 1772 L1250 1754 C1270 1680 1270 1600 1240 1540 Z" fill="#5F4634"/>
+  <rect x="1110" y="1630" width="92" height="80" rx="10" transform="rotate(-8 1156 1670)" fill="#C9A15E"/>
+  <path d="M1118 1648 l14 14 M1150 1640 l14 14 M1182 1636 l14 14 M1124 1696 l14 14 M1158 1690 l14 14" stroke="#7A5C44" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- cou -->
+  <rect x="930" y="1100" width="140" height="100" rx="30" fill="#7FA56C"/>
+
+  <!-- chemise bleue délavée, bas déchiré -->
+  <path d="M700 1120 C640 1200 620 1400 640 1600 L690 1640 L740 1595 L800 1650 L860 1600 L930 1655 L1000 1605 L1070 1655 L1140 1600 L1200 1650 L1260 1595 L1310 1640 L1360 1600 C1380 1400 1360 1200 1300 1120 Z" fill="#7E9CC0"/>
+  <g clip-path="url(#shirt-clip)">
+    <path d="M1300 1100 C1370 1250 1380 1450 1360 1700 L1220 1700 C1260 1500 1260 1300 1200 1140 Z" fill="#64809F"/>
+    <path d="M760 1180 C720 1300 705 1420 705 1540" fill="none" stroke="#9AB6D6" stroke-width="22" stroke-linecap="round"/>
+    <path d="M1000 1180 L1000 1600" fill="none" stroke="#64809F" stroke-width="14"/>
+  </g>
+  <circle cx="1000" cy="1270" r="16" fill="#E8EEF6"/>
+  <circle cx="1000" cy="1380" r="16" fill="#E8EEF6"/>
+  <!-- col en V -->
+  <path d="M880 1130 L1000 1230 L1120 1130 Z" fill="#9FC48A"/>
+  <!-- accroc qui laisse voir la peau -->
+  <path d="M1150 1420 L1185 1390 L1205 1428 L1240 1410 L1230 1460 L1255 1490 L1205 1495 L1180 1525 L1168 1480 L1135 1468 Z" fill="#9FC48A"/>
+  <!-- pièce cousue sur la poitrine -->
+  <rect x="770" y="1290" width="120" height="105" rx="12" transform="rotate(6 830 1342)" fill="#E2A65A"/>
+  <path d="M782 1306 l16 16 M822 1300 l16 16 M862 1304 l16 16 M776 1370 l16 16 M816 1378 l16 16 M856 1384 l16 16" stroke="#9A6A33" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- bras tendus en avant, mains molles (côté gauche, puis symétrique) -->
+  <g id="arm-left">
+    <path d="M720 1230 Q590 1215 470 1250" fill="none" stroke="#9FC48A" stroke-width="118" stroke-linecap="round"/>
+    <path d="M700 1275 Q590 1262 480 1292" fill="none" stroke="#7FA56C" stroke-width="36" stroke-linecap="round" opacity=".7"/>
+    <ellipse cx="438" cy="1290" rx="68" ry="58" fill="#9FC48A"/>
+    <rect x="384" y="1300" width="34" height="96" rx="17" fill="#9FC48A"/>
+    <rect x="424" y="1310" width="34" height="104" rx="17" fill="#9FC48A"/>
+    <rect x="464" y="1302" width="34" height="88" rx="17" fill="#7FA56C"/>
+    <!-- manche déchirée -->
+    <path d="M770 1135 C700 1150 640 1190 600 1240 L630 1262 L615 1300 L660 1300 L670 1335 L715 1312 L760 1330 Z" fill="#7E9CC0"/>
+    <path d="M760 1330 L715 1312 L670 1335 L668 1310 C700 1300 740 1300 768 1280 Z" fill="#64809F"/>
+  </g>
+  <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- oreilles ; la droite a perdu un morceau -->
+  <ellipse cx="362" cy="760" rx="74" ry="100" fill="#9FC48A"/>
+  <ellipse cx="372" cy="765" rx="34" ry="58" fill="#7FA56C"/>
+  <path d="M1600 662 Q1704 650 1714 732 L1678 754 L1712 790 Q1700 868 1600 858 Z" fill="#9FC48A"/>
+  <path d="M1620 712 Q1662 712 1664 742 L1650 760 L1662 790 Q1650 812 1620 808 Z" fill="#7FA56C"/>
+
+  <!-- tête -->
+  <path d="M1000 260 C1440 260 1640 450 1640 720 C1640 980 1440 1150 1000 1150 C560 1150 360 980 360 720 C360 450 560 260 1000 260 Z" fill="#9FC48A"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1640 720 C1640 980 1440 1150 1000 1150 C700 1150 520 1060 440 940 C700 1060 1300 1080 1640 720Z" fill="#7FA56C" opacity=".65"/>
+    <ellipse cx="740" cy="365" rx="260" ry="62" transform="rotate(-14 740 365)" fill="#B9D9A5" opacity=".85"/>
+    <!-- taches -->
+    <circle cx="1470" cy="560" r="34" fill="#86AD73"/>
+    <circle cx="1515" cy="625" r="20" fill="#86AD73"/>
+    <circle cx="520" cy="930" r="26" fill="#86AD73"/>
+  </g>
+
+  <!-- quelques mèches en bataille -->
+  <path d="M800 305 Q770 205 835 140 Q850 225 915 268 Q905 165 990 105 Q985 210 1040 262 Q1080 185 1170 172 Q1110 238 1135 300 Q1098 322 1062 296 Q1022 324 982 294 Q942 322 902 296 Q858 320 800 305 Z" fill="#3B4A35"/>
+  <path d="M835 140 Q850 225 915 268 L895 272 Q840 215 835 140 Z M990 105 Q985 210 1040 262 L1020 266 Q975 200 990 105 Z" fill="#53664B"/>
+
+  <!-- cicatrice recousue sur le front -->
+  <path d="M1080 395 Q1220 352 1370 368" fill="none" stroke="#5E7A52" stroke-width="16" stroke-linecap="round"/>
+  <path d="M1110 362 L1124 412 M1170 348 L1180 398 M1232 342 L1236 392 M1294 342 L1294 392 M1352 348 L1346 398" stroke="#3E4B38" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- pansement sur la tempe -->
+  <g transform="rotate(-38 500 520)">
+    <rect x="400" y="490" width="200" height="62" rx="31" fill="#F2CFA4"/>
+    <rect x="465" y="490" width="70" height="62" fill="#E2B486"/>
+    <circle cx="430" cy="512" r="5" fill="#D9A878"/><circle cx="430" cy="532" r="5" fill="#D9A878"/>
+    <circle cx="570" cy="512" r="5" fill="#D9A878"/><circle cx="570" cy="532" r="5" fill="#D9A878"/>
+  </g>
+
+  <!-- orbites creusées : assez larges pour que les yeux puissent bouger -->
+  <ellipse cx="765" cy="660" rx="150" ry="215" fill="#857FA0"/>
+  <ellipse cx="1235" cy="660" rx="150" ry="215" fill="#857FA0"/>
+
+  <g id="eyes" data-expression="angry"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFF6C4"/><rect x="727.28" y="594.8" width="75.44" height="130.4" rx="37.72" fill="#2E3A2A"/><circle cx="792.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,334 860.8441558441558,334 860.8441558441558,712.5806451612904 669.1558441558442,617.9354838709678" fill="#857FA0"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFF6C4"/><rect x="1197.28" y="594.8" width="75.44" height="130.4" rx="37.72" fill="#2E3A2A"/><circle cx="1262.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,334 1139.155844155844,334 1139.155844155844,712.5806451612904 1330.844155844156,617.9354838709678" fill="#857FA0"/></g></g></g>
+  <g transform="translate(0 -30)"><path d="M915 1052 L957 1034 L1000 1052 L1043 1034 L1085 1052" fill="none" stroke="#2E3A2A" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

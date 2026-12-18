@@ -1,0 +1,16 @@
+[package]
+name = "pooka-plugin-files"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+chrono = "0.4.45"
+# PDF : pages compressées comme dans un PNG (zlib).
+flate2 = "1.1.10"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
+pooka-i18n = { path = "../../i18n" }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+serde_json = "1.0.154"
+walkdir = "2.5.0"
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2"] }

@@ -1,0 +1,2080 @@
+//! Essai Tauri de Pooka : avatar transparent, toujours au premier plan, qu'on traverse au clic
+//! hors de ses pixels visibles.
+//! - Rust : profil et avatar (config.yaml), position du curseur, clic à travers, systray, menu,
+//!   commandes `say` et `emote` (voir `Command`) relayées à l'instance déjà lancée
+//! - webview (`app/src`) : affichage, animation, regard, bulle, carte
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use pooka_i18n::t;
+use serde::{Deserialize, Serialize};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, Submenu};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
+
+#[macro_use]
+mod relay;
+mod cards;
+mod dragdrop;
+mod events;
+mod files;
+mod gravity;
+mod panel;
+mod plugins;
+mod settings;
+mod setup;
+mod terminal;
+mod update;
+mod usermenu;
+mod yamledit;
+
+/// Personnage par défaut, intégré à l'exe (`FACES`).
+const DEFAULT_PROFILE: &str = "pooka";
+/// Son ancien nom (l'ancien personnage par défaut, jusqu'à la 0.1.21) : encore compris, comme alias de `DEFAULT_PROFILE`
+/// (config.yaml, state.json, commande `profile` d'un agent).
+const OLD_DEFAULT_PROFILE: &str = "default";
+const DEFAULT_SIZE: f32 = 300.0;
+/// Bornes du plus grand côté de l'avatar, en pixels CSS ; au plus aussi la zone de travail de son
+/// écran (voir `resize_start`).
+const MIN_SIZE: f32 = 48.0;
+const MAX_SIZE: f32 = 800.0;
+/// Place gardée de chaque côté de l'avatar, en pixels CSS, pour y poser la bulle, les cartes et le
+/// menu : 360 de large pour une carte de 332 (style.css) et son écart avec l'avatar.
+const AROUND: (f64, f64) = (360.0, 220.0);
+/// Sous cette taille, la fenêtre ne rapetisse plus (960 × 680, tauri.conf.json) : redimensionner un
+/// petit avatar ne la change pas.
+const BASE_SIZE: f32 = 240.0;
+const TRAY_ID: &str = "main";
+
+macro_rules! faces {
+    ($($name:literal),* $(,)?) => {
+        &[$(($name, include_str!(concat!("../../../avatars/pooka/pooka_", $name, ".svg")))),*]
+    };
+}
+
+/// Expressions de Pooka, le personnage intégré ; un dossier de variantes utilise les mêmes noms.
+const FACES: &[(&str, &str)] = with_emotions!(faces);
+
+/// Avatars livrés : les dossiers de `avatars/`, compilés dans l'exe par build.rs (`BUILTIN`).
+mod builtin {
+    include!(concat!(env!("OUT_DIR"), "/avatars.rs"));
+}
+
+/// Expression d'une variante d'après le nom de son fichier (`dragon_happy` → `happy`).
+fn expression_of(stem: &str) -> Option<&'static str> {
+    FACES.iter().map(|(n, _)| *n).find(|n| stem == *n || stem.ends_with(&format!("_{n}")))
+}
+
+/// Config de départ, écrite au premier lancement dans la langue de l'interface (voir
+/// `write_starter_config`), l'anglaise pour une autre langue.
+const STARTER_CONFIGS: &[(&str, &str)] = &[("fr", include_str!("../../locales/config.fr.yaml")), ("en", include_str!("../../locales/config.en.yaml"))];
+
+/// Langues du cœur, de sa page et de pooka-mcp (voir `pooka_i18n` et LOCALES.md). La langue :
+/// `language` de config.yaml, sinon celle du système ; les plugins la reçoivent dans `POOKA_LANG`.
+const LOCALES: pooka_i18n::Locales = &[("fr", include_str!("../../locales/fr.ftl")), ("en", include_str!("../../locales/en.ftl"))];
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Config {
+    profiles: Option<BTreeMap<String, Option<Profile>>>,
+    /// Plugins lancés par l'hôte de plugins (voir `plugins`).
+    plugins: Option<Vec<plugins::Entry>>,
+    /// Raccourci global qui ouvre le menu (voir `register_hotkey`).
+    hotkey: Option<String>,
+    /// Menu de l'utilisateur, « Raccourcis » en tête du menu de l'avatar (voir `usermenu`).
+    menu: Option<Vec<usermenu::Item>>,
+    /// Actions à soi pour les fichiers déposés sur l'avatar (voir `files`).
+    files: Option<Vec<files::ConfigAction>>,
+    /// Canal des mises à jour : `stable` (par défaut), `beta` ou `off` (voir `update`).
+    updates: Option<String>,
+    /// Langue de l'interface : `fr`, `en`… ; absente ou `auto` : celle du système.
+    language: Option<String>,
+    /// Le personnage bouge (respiration, saut, parties animées…) ; absente : oui.
+    animations: Option<bool>,
+    /// Mode gravité : il tombe, rebondit et se pose sur les fenêtres et la barre (voir `gravity`).
+    gravity: Option<bool>,
+    /// En mode gravité, il se promène, posé.
+    walk: Option<bool>,
+    /// En mode gravité, il se téléporte sur la fenêtre qui passe au premier plan.
+    teleport: Option<bool>,
+}
+
+#[derive(Deserialize, Default, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    /// Fichier SVG ou dossier de variantes ; `None` : Pooka intégré.
+    svg: Option<PathBuf>,
+    size: Option<f32>,
+    follow: Option<bool>,
+}
+
+/// Avatar envoyé à la webview : source SVG de chaque expression disponible.
+#[derive(Serialize, Clone)]
+struct Avatar {
+    profile: String,
+    faces: BTreeMap<String, String>,
+    follow: bool,
+    size: f32,
+}
+
+/// Commande de la ligne de commande, exécutée par la webview :
+/// - `pooka-app say [-e émotion] texte…` : bulle, avec une émotion le temps de la bulle ;
+/// - `pooka-app emote émotion [secondes]` : émotion seule (3 s par défaut ; 0 : jusqu'à la suivante,
+///   `emote auto` rend l'animation automatique) ;
+/// - `pooka-app ask [-e émotion] [--title t] [--body b] [--timeout s] choix…` : carte à boutons ;
+///   écrit le choix sur la sortie standard (code 0), ou rien si on ferme la carte ou que le délai
+///   expire (code 1). Voir `ask_and_wait`. Avec `--input type` (voir `Field`), une carte de saisie :
+///   `--value v` (valeur actuelle), `--min`, `--max`, `--step`, `--placeholder`, `--submit`
+///   (libellé du bouton qui valide), `--focus` (le clavier vient tout de suite à la carte) ; les
+///   arguments restants sont les valeurs proposées par `choice`. Elle écrit la valeur saisie ;
+/// - `pooka-app card [mêmes options] [actions…]` : carte d'information, sans attendre de réponse
+///   (ses boutons la ferment) ;
+/// - `pooka-app move position` : déplace l'avatar (`top-left`, `top-right`, `bottom-left`,
+///   `bottom-right`, `center`, ou `x,y` : coin haut gauche de l'avatar, en pixels de l'écran).
+///   Exécutée par Rust, pas la webview ;
+/// - `pooka-app resize taille` : redimensionne l'avatar, `200` (plus grand côté, en pixels CSS) ou
+///   `150%` (de la taille actuelle), dans les bornes de « Redimensionner », et retient la taille
+///   pour ce personnage comme lui. Exécutée par Rust, pas la webview ;
+/// - `pooka-app progress id valeur [--title t] [--text x] [--done | --error]` : barre de
+///   progression (carte vivante compacte, voir live.ts), mise à jour à chaque appel avec le même
+///   `id`. `valeur` : `0.42`, `42%`, `128/300`, ou `-` (indéterminée). `--done` la fait
+///   disparaître peu après ; `--error` la garde jusqu'à ce qu'on la ferme.
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum Command {
+    Say { text: String, emotion: Option<String> },
+    Emote { emotion: String, seconds: f64 },
+    Ask {
+        title: String,
+        body: String,
+        choices: Vec<String>,
+        seconds: f64,
+        emotion: Option<String>,
+        reply: Option<String>,
+        input: Option<Field>,
+        submit: Option<String>,
+        #[serde(default)]
+        focus: bool,
+    },
+    Card { title: String, body: String, choices: Vec<String>, seconds: f64, emotion: Option<String> },
+    Move { to: String },
+    Resize { size: f32, relative: bool },
+    /// Change de personnage (profil de config.yaml), comme le menu « Personnage ». Un nom
+    /// inconnu laisse l'avatar tel quel (il dit l'erreur).
+    Profile { name: String },
+    Progress { id: String, title: String, text: Option<String>, value: Option<f64>, state: String },
+}
+
+impl Command {
+    /// Telle que la page la reçoit : sans la valeur d'un champ secret.
+    fn masked(mut self) -> Self {
+        if let Command::Ask { input: Some(field), .. } = &mut self {
+            *field = std::mem::take(field).masked();
+        }
+        self
+    }
+}
+
+/// Champ d'une carte de saisie (`ask --input`, ou carte de saisie d'un plugin) : `kind` parmi
+/// `text`, `number`, `secret`, `choice` et `bool` (un autre vaut `text`). `value` : la valeur
+/// actuelle, préremplie.
+#[derive(Serialize, Deserialize, Clone, Default)]
+struct Field {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    value: Option<serde_json::Value>,
+    /// `choice` : les valeurs proposées, en texte ou `{ value, label }`.
+    #[serde(default)]
+    options: Vec<serde_json::Value>,
+    #[serde(default)]
+    min: Option<f64>,
+    #[serde(default)]
+    max: Option<f64>,
+    #[serde(default)]
+    step: Option<f64>,
+    #[serde(default)]
+    placeholder: Option<String>,
+    /// `secret` : une valeur existe déjà. Jamais montrée ; un champ laissé vide la garde.
+    #[serde(default)]
+    set: bool,
+    /// Le champ peut rester vide (`number` répond alors `""`) : la valeur par défaut.
+    #[serde(default)]
+    optional: bool,
+}
+
+impl Field {
+    /// Un secret n'arrive jamais à la page : seulement le fait qu'il existe.
+    fn masked(mut self) -> Self {
+        if self.kind == "secret" {
+            self.set |= self.value.take().is_some_and(|v| !v.is_null() && v != "");
+        }
+        self
+    }
+}
+
+const ASK_SECONDS: f64 = 30.0;
+/// Délai par défaut d'une carte de saisie : le temps de taper.
+const INPUT_SECONDS: f64 = 120.0;
+const COMMANDS: [&str; 7] = ["say", "emote", "ask", "card", "move", "resize", "progress"];
+
+/// Taille de `resize` : en pixels (`200`) ou en pourcentage de la taille actuelle (`150%`, renvoie
+/// `true`). `None` si illisible ou pas plus grande que zéro.
+fn parse_size(raw: &str) -> Option<(f32, bool)> {
+    let (number, relative) = raw.strip_suffix('%').map_or((raw, false), |pct| (pct, true));
+    let size: f32 = number.trim().parse().ok()?;
+    (size.is_finite() && size > 0.0).then_some((size, relative))
+}
+
+/// Valeur de `progress` : fraction (`0.42`), pourcentage (`42%`), compte (`128/300`, qui donne
+/// aussi le texte « 128 / 300 ») ou `-` (indéterminée). `None` si illisible.
+fn parse_progress(raw: &str) -> Option<(Option<f64>, Option<String>)> {
+    if raw == "-" {
+        return Some((None, None));
+    }
+    if let Some(pct) = raw.strip_suffix('%') {
+        return Some((Some(pct.trim().parse::<f64>().ok()? / 100.0), None));
+    }
+    if let Some((done, total)) = raw.split_once('/') {
+        let (done, total) = (done.trim(), total.trim());
+        let (d, t) = (done.parse::<f64>().ok()?, total.parse::<f64>().ok()?);
+        return Some((Some(if t > 0.0 { d / t } else { 0.0 }), Some(format!("{done} / {total}"))));
+    }
+    Some((Some(raw.parse().ok()?), None))
+}
+
+/// Lit la commande dans les arguments (le premier est l'exécutable, et `-p profil` peut précéder).
+fn parse_command(args: &[String]) -> Option<Command> {
+    let i = args.iter().position(|a| COMMANDS.contains(&a.as_str()))?;
+    let rest = &args[i + 1..];
+    match args[i].as_str() {
+        "say" => {
+            let (emotion, words) = match rest {
+                [flag, e, words @ ..] if flag == "-e" || flag == "--emotion" => (Some(e.clone()), words),
+                _ => (None, rest),
+            };
+            Some(Command::Say { text: words.join(" "), emotion })
+        }
+        "emote" => {
+            let emotion = rest.first()?.clone();
+            let seconds = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(3.0);
+            Some(Command::Emote { emotion, seconds })
+        }
+        "move" => Some(Command::Move { to: rest.first()?.clone() }),
+        "resize" => parse_size(rest.first()?).map(|(size, relative)| Command::Resize { size, relative }),
+        "progress" => {
+            let mut it = rest.iter();
+            let id = it.next()?.clone();
+            let (value, mut text) = parse_progress(it.next()?)?;
+            let (mut title, mut state) = (id.clone(), "running".to_string());
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--title" => title = it.next()?.clone(),
+                    "--text" => text = Some(it.next()?.clone()),
+                    "--done" => state = "done".into(),
+                    "--error" => state = "error".into(),
+                    _ => return None,
+                }
+            }
+            Some(Command::Progress { id, title, text, value, state })
+        }
+        kind => {
+            let (mut title, mut body, mut choices) = (String::new(), String::new(), Vec::new());
+            let (mut seconds, mut emotion, mut reply) = (None, None, None);
+            let (mut input, mut field, mut submit, mut focus) = (None, Field::default(), None, false);
+            let mut it = rest.iter();
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--title" => title = it.next()?.clone(),
+                    "--body" => body = it.next()?.clone(),
+                    "--timeout" => seconds = Some(it.next()?.parse().ok()?),
+                    "-e" | "--emotion" => emotion = Some(it.next()?.clone()),
+                    "--reply" => reply = Some(it.next()?.clone()),
+                    "--input" => input = Some(it.next()?.clone()),
+                    "--value" => field.value = Some(it.next()?.clone().into()),
+                    "--min" => field.min = Some(it.next()?.parse().ok()?),
+                    "--max" => field.max = Some(it.next()?.parse().ok()?),
+                    "--step" => field.step = Some(it.next()?.parse().ok()?),
+                    "--placeholder" => field.placeholder = Some(it.next()?.clone()),
+                    "--submit" => submit = Some(it.next()?.clone()),
+                    "--focus" => focus = true,
+                    "--" => choices.extend(it.by_ref().cloned()),
+                    _ => choices.push(a.clone()),
+                }
+            }
+            if kind == "card" {
+                return Some(Command::Card { title, body, choices, seconds: seconds.unwrap_or(ASK_SECONDS), emotion });
+            }
+            let seconds = seconds.unwrap_or(if input.is_some() { INPUT_SECONDS } else { ASK_SECONDS });
+            // Carte de saisie : les arguments restants sont les valeurs proposées (`choice`).
+            let input = input.map(|kind| Field { kind, options: choices.drain(..).map(Into::into).collect(), ..field });
+            if choices.is_empty() && input.is_none() {
+                choices = vec![t!("yes"), t!("no")];
+            }
+            Some(Command::Ask { title, body, choices, seconds, emotion, reply, input, submit, focus })
+        }
+    }
+}
+
+/// `pooka-app ask …` lancé par l'appelant (sans `--reply`) : pose la question (relayée à l'avatar
+/// par ce même exe), écrit le choix. Renvoie le code de sortie, ou `None` s'il ne s'agit pas d'une
+/// question posée par l'appelant.
+fn ask_and_wait(args: &[String]) -> Option<i32> {
+    let Some(Command::Ask { seconds, reply: None, input, .. }) = parse_command(args) else { return None };
+    let i = args.iter().position(|a| a == "ask")?;
+    let exe = std::env::current_exe().ok()?;
+    let answer = relay::ask_blocking(&exe, &args[1..i], &args[i + 1..], seconds);
+    match if input.is_some() { answer.and_then(|a| relay::input_value(&a)) } else { answer } {
+        Some(choice) => {
+            println!("{choice}");
+            Some(0)
+        }
+        None => Some(1),
+    }
+}
+
+/// Écran sous le centre de la fenêtre, donc sous l'avatar, qui y est centré (voir style.css).
+fn avatar_monitor<R: Runtime>(window: &WebviewWindow<R>) -> Option<tauri::Monitor> {
+    let (p, size) = (window.outer_position().ok()?, window.outer_size().ok()?);
+    let (x, y) = (p.x as f64 + size.width as f64 / 2.0, p.y as f64 + size.height as f64 / 2.0);
+    window.monitor_from_point(x, y).ok().flatten().or_else(|| window.current_monitor().ok().flatten())
+}
+
+/// Zone de travail de l'écran de l'avatar (sans la barre des tâches), en pixels CSS relatifs à la
+/// fenêtre : gauche, haut, droite, bas. La webview y garde la bulle, les cartes et le menu.
+#[tauri::command]
+fn work_area(window: WebviewWindow) -> Option<[f64; 4]> {
+    let monitor = avatar_monitor(&window)?;
+    let (p, k) = (window.inner_position().ok()?, window.scale_factor().ok()?);
+    let a = monitor.work_area();
+    let (left, top) = ((a.position.x - p.x) as f64 / k, (a.position.y - p.y) as f64 / k);
+    Some([left, top, left + a.size.width as f64 / k, top + a.size.height as f64 / k])
+}
+
+/// Déplace l'avatar en glissant (environ 0,3 s) vers une position de `Command::Move`, dans la zone
+/// de travail de son écran (sans la barre des tâches). C'est l'avatar, centré dans la fenêtre, qui
+/// va au coin : le reste de la fenêtre, transparent, déborde de l'écran.
+fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str) {
+    let (Some(monitor), Ok(size), Ok(from), Ok(k)) = (avatar_monitor(window), window.outer_size(), window.outer_position(), window.scale_factor())
+    else {
+        return;
+    };
+    let area = monitor.work_area();
+    let (ax, ay) = (area.position.x, area.position.y);
+    let (aw, ah) = (area.size.width as i32, area.size.height as i32);
+    let side = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
+    let (ox, oy) = ((size.width as i32 - side) / 2, (size.height as i32 - side) / 2);
+    let (w, h) = (side, side);
+    let avatar = match to {
+        "top-left" => (ax, ay),
+        "top-right" => (ax + aw - w, ay),
+        "bottom-left" => (ax, ay + ah - h),
+        "bottom-right" => (ax + aw - w, ay + ah - h),
+        "center" => (ax + (aw - w) / 2, ay + (ah - h) / 2),
+        xy => match xy.split_once(',').map(|(x, y)| (x.trim().parse(), y.trim().parse())) {
+            Some((Ok(x), Ok(y))) => (x, y),
+            _ => return,
+        },
+    };
+    let target = (avatar.0 - ox, avatar.1 - oy);
+    let window = window.clone();
+    std::thread::spawn(move || {
+        const STEPS: i32 = 15;
+        for i in 1..=STEPS {
+            // Départ rapide, arrivée en douceur.
+            let t = 1.0 - (1.0 - i as f64 / STEPS as f64).powi(3);
+            let x = from.x + ((target.0 - from.x) as f64 * t).round() as i32;
+            let y = from.y + ((target.1 - from.y) as f64 * t).round() as i32;
+            let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+}
+
+/// Glisser de l'avatar en cours.
+#[derive(Default)]
+struct Drag(Arc<AtomicBool>);
+
+/// Glisser de l'avatar, mené ici plutôt que par le glisser natif (`startDragging`) : celui de
+/// Windows empêche le haut de la fenêtre de passer au-dessus de l'écran, et l'avatar, centré dans
+/// une grande fenêtre transparente, ne pouvait pas monter jusqu'en haut. La fenêtre suit le
+/// curseur ; l'avatar reste entier sur l'écran sous le curseur. Fin : `drag_end` (bouton relâché
+/// dans la webview), ou bouton relâché (lu directement sous Windows et macOS).
+#[tauri::command]
+fn drag_start(window: WebviewWindow, drag: State<Drag>) {
+    let on = drag.0.clone();
+    if on.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let (Ok(c0), Ok(p0)) = (window.cursor_position(), window.outer_position()) else {
+        on.store(false, Ordering::Relaxed);
+        return;
+    };
+    std::thread::spawn(move || {
+        let mut last = (p0.x, p0.y);
+        while on.load(Ordering::Relaxed) && platform::primary_button_down() {
+            if let Ok(c) = window.cursor_position() {
+                let pos = (p0.x + (c.x - c0.x).round() as i32, p0.y + (c.y - c0.y).round() as i32);
+                let pos = keep_on_screen(&window, pos, (c.x, c.y));
+                if pos != last {
+                    last = pos;
+                    let _ = window.set_position(tauri::PhysicalPosition::new(pos.0, pos.1));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        on.store(false, Ordering::Relaxed);
+        // La webview redevient traversable hors de l'avatar, même si le relâchement lui a échappé.
+        let _ = window.emit("drag_end", ());
+    });
+}
+
+#[tauri::command]
+fn drag_end(drag: State<Drag>) {
+    drag.0.store(false, Ordering::Relaxed);
+}
+
+/// Position de la fenêtre corrigée pour que l'avatar, centré dedans, reste entier sur l'écran
+/// sous le curseur (barre des tâches comprise).
+fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>, (x, y): (i32, i32), (cx, cy): (f64, f64)) -> (i32, i32) {
+    let (Ok(size), Ok(k), Ok(Some(monitor))) = (window.outer_size(), window.scale_factor(), window.monitor_from_point(cx, cy)) else {
+        return (x, y);
+    };
+    let side = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
+    let (ox, oy) = ((size.width as i32 - side) / 2, (size.height as i32 - side) / 2);
+    let (mx, my) = (monitor.position().x, monitor.position().y);
+    let (mw, mh) = (monitor.size().width as i32, monitor.size().height as i32);
+    ((x + ox).clamp(mx, (mx + mw - side).max(mx)) - ox, (y + oy).clamp(my, (my + mh - side).max(my)) - oy)
+}
+
+/// Ajuste la fenêtre à la taille de l'avatar (`Loaded`) : la place autour (`AROUND`), sans
+/// rapetisser sous `BASE_SIZE`, le même centre, et l'avatar entier sur son écran.
+fn fit_window<R: Runtime>(window: &WebviewWindow<R>) {
+    let size = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size);
+    let (Ok(k), Ok(pos), Ok(old)) = (window.scale_factor(), window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let side = size.max(BASE_SIZE) as f64;
+    let wanted = tauri::LogicalSize::new(side + 2.0 * AROUND.0, side + 2.0 * AROUND.1).to_physical::<u32>(k);
+    let new = if wanted == old {
+        old
+    } else {
+        let _ = window.set_size(wanted);
+        window.outer_size().unwrap_or(wanted)
+    };
+    // Demi-différence arrondie vers zéro : agrandir puis rapetisser d'autant ramène la fenêtre au
+    // même endroit, sans dérive d'un demi-pixel à chaque cran.
+    let half = |old: u32, new: u32| ((old as f64 - new as f64) / 2.0).trunc() as i32;
+    let at = (pos.x + half(old.width, new.width), pos.y + half(old.height, new.height));
+    let center = (pos.x as f64 + old.width as f64 / 2.0, pos.y as f64 + old.height as f64 / 2.0);
+    let at = keep_on_screen(window, at, center);
+    if at != (pos.x, pos.y) {
+        let _ = window.set_position(tauri::PhysicalPosition::new(at.0, at.1));
+    }
+}
+
+/// Nouvelle taille de l'avatar, bornée ; la fenêtre suit. Renvoie le personnage et sa taille.
+fn resize_avatar<R: Runtime>(window: &WebviewWindow<R>, size: f32) -> Option<(String, f32)> {
+    let resized = window.state::<Loaded>().0.lock().unwrap().as_mut().ok().map(|a| {
+        a.size = size.clamp(MIN_SIZE, MAX_SIZE);
+        (a.profile.clone(), a.size)
+    });
+    fit_window(window);
+    resized
+}
+
+/// Début de « Redimensionner » : l'avatar prend le clavier (+, −, Entrée, Échap), s'il ne l'a pas
+/// déjà (menu maison fermé par ce choix, voir `close_menu`), et la molette partout sous Windows.
+/// Renvoie les bornes de la taille, la zone de travail de son écran comprise.
+#[tauri::command]
+fn resize_start(window: WebviewWindow, before: State<MenuFocus>) -> [f32; 2] {
+    take_keyboard(&window, &before);
+    let target = window.clone();
+    platform::grab_wheel(move |delta| {
+        let _ = target.emit("resize_wheel", delta);
+    });
+    size_limits(&window)
+}
+
+/// Bornes de la taille de l'avatar : `MIN_SIZE`, et `MAX_SIZE` au plus la zone de travail de son
+/// écran.
+fn size_limits<R: Runtime>(window: &WebviewWindow<R>) -> [f32; 2] {
+    let k = window.scale_factor().unwrap_or(1.0);
+    let max = avatar_monitor(window).map_or(MAX_SIZE, |m| {
+        let area = m.work_area().size;
+        MAX_SIZE.min((area.width.min(area.height) as f64 / k) as f32)
+    });
+    [MIN_SIZE, max]
+}
+
+/// Taille de l'avatar pendant « Redimensionner ».
+#[tauri::command]
+fn set_avatar_size(window: WebviewWindow, size: f32) {
+    resize_avatar(&window, size);
+}
+
+/// Fin de « Redimensionner » : le clavier revient à l'appli d'avant. `size` : la taille gardée,
+/// retenue pour ce personnage (`sizes` de state.json) ; `None` : rien à retenir (la page a remis
+/// l'ancienne, ou un autre personnage est arrivé entre-temps).
+#[tauri::command]
+fn resize_end(window: WebviewWindow, before: State<MenuFocus>, size: Option<f32>) {
+    platform::release_wheel();
+    let _ = window.set_focusable(false);
+    platform::restore(*before.0.lock().unwrap());
+    keep_on_top(&window);
+    if let Some((profile, size)) = size.and_then(|s| resize_avatar(&window, s)) {
+        remember_size(&profile, size);
+    }
+}
+
+/// Taille retenue pour ce personnage (`sizes` de state.json), reprise au lancement. En mode
+/// gravité, une taille choisie ne dure que jusqu'au prochain chargement : rien n'est retenu.
+fn remember_size(profile: &str, size: f32) {
+    if gravity_on() {
+        return;
+    }
+    let mut sizes = saved::get("sizes");
+    if !sizes.is_object() {
+        sizes = serde_json::Value::Object(Default::default());
+    }
+    sizes[profile] = (size.round() as u32).into();
+    saved::set("sizes", sizes);
+}
+
+/// `resize` de la ligne de commande : la taille demandée (pixels, ou pourcentage de l'actuelle),
+/// dans les bornes de « Redimensionner » et retenue comme par lui ; la page suit (`avatar_size`).
+/// Le centre de l'avatar ne bouge pas, sauf pour qu'il reste entier sur l'écran.
+fn resize_command<R: Runtime>(window: &WebviewWindow<R>, size: f32, relative: bool) {
+    let Some(current) = window.state::<Loaded>().0.lock().unwrap().as_ref().ok().map(|a| a.size) else {
+        return;
+    };
+    let [min, max] = size_limits(window);
+    let wanted = if relative { current * size / 100.0 } else { size };
+    if let Some((profile, size)) = resize_avatar(window, wanted.clamp(min, max).round()) {
+        remember_size(&profile, size);
+        let _ = window.emit("avatar_size", size);
+    }
+}
+
+/// Exécute une commande reçue par l'instance : `move` et `resize` ici, le reste dans la webview.
+fn run_command<R: Runtime>(app: &AppHandle<R>, cmd: Command) {
+    match cmd {
+        Command::Move { to } => {
+            if let Some(window) = app.get_webview_window("avatar") {
+                move_avatar(&window, &to);
+            }
+        }
+        Command::Resize { size, relative } => {
+            if let Some(window) = app.get_webview_window("avatar") {
+                resize_command(&window, size, relative);
+            }
+        }
+        Command::Profile { name } => switch_profile(app, &name),
+        cmd => {
+            // Une bulle est aussi un événement : un plugin (la synthèse vocale) peut la lire.
+            if let Command::Say { text, emotion } = &cmd {
+                events::publish(app, "pooka", "avatar.say", serde_json::json!({ "text": text, "emotion": emotion }));
+            }
+            let _ = app.emit("command", cmd.masked());
+        }
+    }
+}
+
+/// Avatar affiché (ou l'erreur de config, affichée par la webview). Change avec le menu
+/// « Personnage ».
+struct Loaded(Mutex<Result<Avatar, String>>);
+/// Commande reçue au lancement, en attendant que la webview soit prête.
+struct Pending(std::sync::Mutex<Option<Command>>);
+/// Les yeux suivent la souris (case « Réglages › Suivre la souris »).
+struct Follow(AtomicBool);
+
+/// Personnage affiché (profil de config.yaml), même si son chargement a échoué.
+struct Current(Mutex<String>);
+
+/// Choix faits dans le menu, gardés d'un lancement à l'autre dans `state.json`, à côté de
+/// config.yaml (qui, lui, reste au soin de l'utilisateur).
+mod saved {
+    use serde_json::Value;
+
+    fn path() -> std::path::PathBuf {
+        super::config_path().with_file_name("state.json")
+    }
+
+    fn read() -> Value {
+        std::fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    pub fn get(key: &str) -> Value {
+        read()[key].clone()
+    }
+
+    pub fn set(key: &str, value: Value) {
+        let mut state = read();
+        if !state.is_object() {
+            state = Value::Object(Default::default());
+        }
+        state[key] = value;
+        let _ = std::fs::write(path(), format!("{state:#}
+"));
+    }
+}
+
+/// Même fichier que l'appli Win32 : `%APPDATA%\pooka\config.yaml`, `~/Library/Application Support/pooka/…`.
+fn config_path() -> PathBuf {
+    dirs::config_dir().unwrap_or_default().join("pooka").join("config.yaml")
+}
+
+/// Premier lancement : sans config.yaml, Pooka en écrit un, commenté, où les plugins qui marchent
+/// sans réglage sont actifs et les autres en exemple (`STARTER_CONFIGS`). Un fichier vide, lui,
+/// reste tel quel.
+fn write_starter_config() {
+    let path = config_path();
+    if path.exists() {
+        return;
+    }
+    let language = pooka_i18n::language();
+    let starter = |code: &str| STARTER_CONFIGS.iter().find(|(c, _)| *c == code).map(|(_, text)| *text);
+    let text = starter(&language).or_else(|| starter("en")).unwrap_or_default();
+    let written = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, text));
+    if let Err(e) = written {
+        eprintln!("{}", t!("error-in", what = path.display().to_string(), error = e.to_string()));
+    }
+}
+
+fn load_config() -> Result<Config, String> {
+    let path = config_path();
+    match std::fs::read_to_string(&path) {
+        Ok(text) if !text.trim().is_empty() => serde_yaml::from_str(&text).map_err(|e| t!("error-in", what = path.display().to_string(), error = e.to_string())),
+        _ => Ok(Config::default()),
+    }
+}
+
+/// D'où viennent les variantes d'un personnage.
+enum Source {
+    /// Pooka, le personnage intégré : `pooka` (ou `default`), ou un profil sans `svg`.
+    Pooka,
+    /// Un avatar livré (`builtin`).
+    Builtin(&'static [(&'static str, &'static str)]),
+    /// `svg` d'un profil de config.yaml : un dossier de variantes, ou un seul fichier SVG.
+    Svg(PathBuf),
+}
+
+/// Personnage `name` : un profil de config.yaml (il l'emporte sur un avatar livré du même nom),
+/// sinon Pooka (`pooka`, ou son ancien nom `default`) ou un avatar livré.
+fn find_profile(name: &str) -> Result<(Source, Profile), String> {
+    let path = config_path();
+    let cfg = load_config()?;
+    // Pooka reprend le profil de son ancien nom (`default:` de la config de départ : taille, suivi
+    // de la souris) s'il n'a pas le sien.
+    let own = |n: &str| cfg.profiles.as_ref().and_then(|p| p.get(n));
+    let key = if name == DEFAULT_PROFILE && own(name).is_none() { OLD_DEFAULT_PROFILE } else { name };
+    if let Some(p) = own(key) {
+        let mut profile = p.clone().unwrap_or_default();
+        let source = match profile.svg.take() {
+            Some(svg) => Source::Svg(path.parent().map_or(svg.clone(), |dir| dir.join(&svg))),
+            None => Source::Pooka,
+        };
+        return Ok((source, profile));
+    }
+    if name == DEFAULT_PROFILE || name == OLD_DEFAULT_PROFILE {
+        return Ok((Source::Pooka, Profile::default()));
+    }
+    match builtin::BUILTIN.iter().find(|(id, _)| *id == name) {
+        Some((_, files)) => Ok((Source::Builtin(files), Profile::default())),
+        None => Err(t!("profile-missing", name = name, path = path.display().to_string())),
+    }
+}
+
+/// Variantes d'un personnage, nommées comme `FACES` ; un SVG seul est l'image au repos (fixe).
+fn load_faces(source: &Source) -> Result<BTreeMap<String, String>, String> {
+    let failed = |p: &Path, e: std::io::Error| t!("error-in", what = p.display().to_string(), error = e.to_string());
+    let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| failed(p, e));
+    let mut faces = BTreeMap::new();
+    match source {
+        Source::Pooka => faces.extend(FACES.iter().map(|(n, s)| (n.to_string(), s.to_string()))),
+        Source::Builtin(files) => faces.extend(files.iter().filter_map(|(stem, svg)| expression_of(stem).map(|n| (n.to_string(), svg.to_string())))),
+        Source::Svg(dir) if dir.is_dir() => {
+            for entry in std::fs::read_dir(dir).map_err(|e| failed(dir, e))? {
+                let path = entry.map_err(|e| e.to_string())?.path();
+                if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
+                    continue;
+                }
+                let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                if let Some(n) = expression_of(&stem) {
+                    faces.insert(n.to_string(), read(&path)?);
+                }
+            }
+        }
+        Source::Svg(file) => {
+            faces.insert("neutral".into(), read(file)?);
+        }
+    }
+    if !faces.contains_key("neutral") {
+        return Err(t!("profile-no-neutral"));
+    }
+    Ok(faces)
+}
+
+/// Taille : celle choisie par « Redimensionner » (`sizes` de state.json), sinon `size` du profil ;
+/// en mode gravité, toujours `gravity::SIZE`.
+fn load_avatar_of(profile: &str) -> Result<Avatar, String> {
+    let (source, p) = find_profile(profile)?;
+    // L'ancien nom du personnage par défaut devient le nouveau (menu, state.json), sauf pour un
+    // profil `default` qui montre autre chose (`svg`).
+    let profile = if profile == OLD_DEFAULT_PROFILE && matches!(source, Source::Pooka) { DEFAULT_PROFILE } else { profile };
+    let chosen = saved::get("sizes")[profile].as_f64().map(|s| s as f32);
+    let size = if gravity_on() { gravity::SIZE } else { chosen.or(p.size).unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, MAX_SIZE) };
+    Ok(Avatar { profile: profile.to_string(), faces: load_faces(&source)?, follow: p.follow.unwrap_or(true), size })
+}
+
+/// Mode gravité, d'après config.yaml.
+fn gravity_on() -> bool {
+    load_config().ok().and_then(|c| c.gravity).unwrap_or(false)
+}
+
+/// Le mode gravité vient de changer : le personnage reprend la taille qui va avec (sans changer de
+/// personnage), et la boucle du mode suit.
+fn gravity_changed<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    app.state::<Arc<gravity::Gravity>>().on.store(on, Ordering::Relaxed);
+    let current = app.state::<Current>().0.lock().unwrap().clone();
+    let Ok(size) = load_avatar_of(&current).map(|a| a.size) else { return };
+    if let Some(window) = app.get_webview_window("avatar") {
+        if resize_avatar(&window, size).is_some() {
+            let _ = window.emit("avatar_size", size);
+        }
+    }
+}
+
+/// `-p profil` sur la ligne de commande.
+fn profile_arg() -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter().position(|a| a == "-p" || a == "--profile").and_then(|i| args.get(i + 1).cloned())
+}
+
+/// Personnage au lancement : `-p`, sinon le dernier choisi dans le menu s'il se charge encore,
+/// sinon Pooka.
+fn initial_avatar() -> (String, Result<Avatar, String>) {
+    if let Some(profile) = profile_arg() {
+        let loaded = load_avatar_of(&profile);
+        return (loaded.as_ref().map_or(profile, |a| a.profile.clone()), loaded);
+    }
+    if let Some(profile) = saved::get("profile").as_str() {
+        if let Ok(avatar) = load_avatar_of(profile) {
+            return (avatar.profile.clone(), Ok(avatar));
+        }
+    }
+    (DEFAULT_PROFILE.to_string(), load_avatar_of(DEFAULT_PROFILE))
+}
+
+/// Personnages du menu « Personnage », `(id, libellé)` : Pooka, les avatars livrés (dans
+/// l'ordre de leur nom traduit), puis les profils de config.yaml qui ne sont ni l'un ni l'autre.
+fn characters() -> Vec<(String, String)> {
+    let mut builtins: Vec<(String, String)> = builtin::BUILTIN.iter().map(|(id, _)| (id.to_string(), character_label(id))).collect();
+    builtins.sort_by_key(|(_, label)| sort_key(label));
+    let mut own: Vec<String> = load_config().ok().and_then(|c| c.profiles).map(|p| p.into_keys().collect()).unwrap_or_default();
+    own.retain(|n| n != DEFAULT_PROFILE && n != OLD_DEFAULT_PROFILE && builtins.iter().all(|(id, _)| id != n));
+    let mut list = vec![(DEFAULT_PROFILE.to_string(), character_label(DEFAULT_PROFILE))];
+    list.extend(builtins);
+    list.extend(own.into_iter().map(|n| (n.clone(), n)));
+    list
+}
+
+/// Clé de tri d'un libellé de menu : sans casse ni accents (« Père Noël » avant « Pilote »).
+fn sort_key(label: &str) -> String {
+    label
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' => 'a',
+            'ç' => 'c',
+            'è' | 'é' | 'ê' | 'ë' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ñ' => 'n',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' => 'u',
+            'ý' | 'ÿ' => 'y',
+            c => c,
+        })
+        .collect()
+}
+
+/// Nom d'un personnage à l'écran : traduit pour Pooka et les avatars livrés
+/// (`character-<id>`), sinon celui de son profil.
+fn character_label(id: &str) -> String {
+    if id == DEFAULT_PROFILE || builtin::BUILTIN.iter().any(|(b, _)| *b == id) {
+        t!(&format!("character-{id}"))
+    } else {
+        id.to_string()
+    }
+}
+
+/// Change de personnage à chaud (menu « Personnage ») et s'en souvient.
+fn switch_profile<R: Runtime>(app: &AppHandle<R>, profile: &str) {
+    match load_avatar_of(profile) {
+        Ok(avatar) => {
+            let profile = avatar.profile.clone();
+            let profile = profile.as_str();
+            app.state::<Follow>().0.store(avatar.follow, Ordering::Relaxed);
+            *app.state::<Loaded>().0.lock().unwrap() = Ok(avatar.clone());
+            *app.state::<Current>().0.lock().unwrap() = profile.to_string();
+            saved::set("profile", profile.into());
+            if let Some(window) = app.get_webview_window("avatar") {
+                fit_window(&window);
+            }
+            let _ = app.emit("avatar", avatar);
+            if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                let _ = tray.set_tooltip(Some(format!("pooka – {}", character_label(profile))));
+            }
+            refresh_tray(app);
+        }
+        Err(e) => run_command(app, Command::Say { text: e, emotion: Some("sad".into()) }),
+    }
+}
+
+#[tauri::command]
+fn load_avatar(loaded: State<Loaded>) -> Result<Avatar, String> {
+    loaded.0.lock().unwrap().clone()
+}
+
+/// Variante au repos d'un personnage, pour son aperçu dans le menu « Personnage ».
+#[tauri::command]
+fn preview_profile(profile: String) -> Result<String, String> {
+    let (source, _) = find_profile(&profile)?;
+    load_faces(&source)?.remove("neutral").ok_or_else(|| t!("profile-no-neutral"))
+}
+
+/// Langue de la page : son code, et les sources Fluent à consulter dans l'ordre (elle, puis
+/// celles de repli). Envoyée de nouveau (`locale`) quand la langue change.
+#[tauri::command]
+fn locale() -> serde_json::Value {
+    let language = pooka_i18n::language();
+    serde_json::json!({ "language": language, "sources": pooka_i18n::chain(LOCALES, &language) })
+}
+
+/// Réglage `animations` de config.yaml, à l'ouverture de la page ; relu à chaud (événement
+/// `animations`, voir `settings`). Un config.yaml illisible ne coupe rien.
+#[tauri::command]
+fn animations() -> bool {
+    load_config().ok().and_then(|c| c.animations).unwrap_or(true)
+}
+
+/// Modes d'affichage choisis dans l'engrenage des cartes des plugins (voir live.ts), par
+/// `plugin/carte` : `always`, `events` ou `hidden`.
+#[tauri::command]
+fn card_displays() -> serde_json::Value {
+    Some(saved::get("card_display")).filter(|v| v.is_object()).unwrap_or_else(|| serde_json::json!({}))
+}
+
+#[tauri::command]
+fn set_card_display(card: String, display: String) {
+    if !matches!(display.as_str(), "always" | "events" | "hidden") {
+        return;
+    }
+    let mut all = card_displays();
+    all[card.as_str()] = display.into();
+    saved::set("card_display", all);
+}
+
+/// Clic sur un bouton d'une carte de plugin, ou curseur relâché (`value`) : renvoyé au plugin.
+#[tauri::command]
+fn plugin_action(host: State<Arc<plugins::Host>>, plugin: String, card: String, action: String, value: Option<serde_json::Value>) {
+    host.action(&plugin, &card, &action, value);
+}
+
+/// Double-clic sur l'avatar, avec ces touches enfoncées : `true` si un plugin s'en charge (un geste
+/// de ses `hotkeys`, `Super+DoubleClick`…) ; sinon la page fait sa réaction habituelle.
+#[tauri::command]
+fn avatar_gesture(host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
+    let meta = meta || platform::win_key_down();
+    host.gesture(plugins::Gesture { ctrl, alt, shift, meta })
+}
+
+/// Appui sur l'avatar (bouton gauche) : avec la touche Windows enfoncée, le menu Démarrer ne
+/// s'ouvrira pas à son relâché (voir `platform::super_click`).
+#[tauri::command]
+fn avatar_press(meta: bool) {
+    if meta || platform::win_key_down() {
+        platform::super_click();
+    }
+}
+
+/// Réponse à la carte de saisie d'un plugin (`None` : fermée sans réponse) : renvoyée au plugin,
+/// ou au menu « Réglages » (plugin `pooka`).
+#[tauri::command]
+fn plugin_input<R: Runtime>(app: AppHandle<R>, host: State<Arc<plugins::Host>>, plugin: String, id: String, value: Option<serde_json::Value>) {
+    if plugin == settings::CORE {
+        settings::answer(&app, &id, value.unwrap_or_default());
+    } else {
+        host.input(&plugin, &id, value.unwrap_or_default());
+    }
+}
+
+#[tauri::command]
+fn take_pending(pending: State<Pending>) -> Option<Command> {
+    pending.0.lock().ok()?.take().map(Command::masked)
+}
+
+/// Réponse à une carte `ask` : écrite dans son fichier de réponse (vide si la carte a été fermée).
+/// Une carte de saisie y écrit `{"value": …}` (voir `relay::input_value`). Seuls les fichiers
+/// `pooka-ask-*` du dossier temporaire sont acceptés.
+#[tauri::command]
+fn answer(reply: String, choice: String, value: Option<serde_json::Value>) -> Result<(), String> {
+    let path = PathBuf::from(&reply);
+    let name_ok = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(relay::REPLY_PREFIX));
+    let dir_ok = match (path.parent().map(std::fs::canonicalize), std::fs::canonicalize(std::env::temp_dir())) {
+        (Some(Ok(dir)), Ok(temp)) => dir == temp,
+        _ => false,
+    };
+    if !name_ok || !dir_ok {
+        return Err(t!("reply-refused", path = reply.as_str()));
+    }
+    let text = match value {
+        Some(value) => serde_json::json!({ "value": value }).to_string(),
+        None => choice,
+    };
+    // Écrit à côté puis renomme : l'appelant ne lit jamais une réponse à moitié écrite.
+    let partial = path.with_extension("part");
+    std::fs::write(&partial, text).and_then(|_| std::fs::rename(&partial, &path)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_click_through(window: WebviewWindow, ignore: bool) -> Result<(), String> {
+    window.set_ignore_cursor_events(ignore).map_err(|e| e.to_string())
+}
+
+/// Remet l'avatar au-dessus des autres fenêtres : après un passage du clavier à l'avatar puis à une
+/// autre fenêtre, Windows le laisse parfois derrière malgré son style « toujours au-dessus ». Sous
+/// macOS, `set_always_on_top` le remet au niveau flottant : `platform::everywhere` le remonte.
+pub(crate) fn keep_on_top<R: tauri::Runtime>(window: &WebviewWindow<R>) {
+    let _ = window.set_always_on_top(false);
+    let _ = window.set_always_on_top(true);
+    platform::everywhere(window);
+}
+
+/// Fenêtre au premier plan quand l'avatar a pris le clavier (menu maison, « Redimensionner »,
+/// carte de saisie), pour la lui rendre ensuite.
+struct MenuFocus(Mutex<isize>);
+
+/// Le clavier vient à l'avatar, s'il ne l'a pas déjà : on retient la fenêtre qui l'avait (pas
+/// l'avatar lui-même, quand le menu s'ouvre pendant une saisie).
+fn take_keyboard(window: &WebviewWindow, before: &MenuFocus) {
+    if !platform::has_keyboard(window) {
+        *before.0.lock().unwrap() = platform::foreground();
+        let _ = window.set_focusable(true);
+        platform::focus(window);
+    }
+}
+
+/// Carte de saisie : le clavier vient à l'avatar le temps de la saisie (clic dans le champ, ou
+/// carte qui répond à un choix de l'utilisateur).
+#[tauri::command]
+fn input_focus(window: WebviewWindow, before: State<MenuFocus>) {
+    take_keyboard(&window, &before);
+}
+
+/// La page a perdu le focus pendant une saisie. Ce peut être la perte de focus du menu qui se
+/// ferme, arrivée après que la carte a repris le clavier : on le garde alors. Sinon (clic dans
+/// une autre fenêtre), l'avatar ne prend plus le clavier jusqu'au prochain clic dans le champ.
+/// Renvoie vrai si l'avatar a encore le clavier.
+#[tauri::command]
+fn input_blur(window: WebviewWindow) -> bool {
+    let kept = platform::has_keyboard(&window);
+    if !kept {
+        let _ = window.set_focusable(false);
+        keep_on_top(&window);
+    }
+    kept
+}
+
+/// Fin de la saisie : le clavier revient à la fenêtre d'avant, si l'avatar l'a encore ; un clic
+/// ailleurs l'a déjà donné à une autre.
+#[tauri::command]
+fn input_end(window: WebviewWindow, before: State<MenuFocus>) {
+    let kept = platform::has_keyboard(&window);
+    let _ = window.set_focusable(false);
+    if kept {
+        platform::restore(*before.0.lock().unwrap());
+    }
+    keep_on_top(&window);
+}
+
+/// Ouverture du menu maison (clic droit) : sa description, et le focus clavier pour le filtre.
+#[tauri::command]
+fn open_menu(window: WebviewWindow, before: State<MenuFocus>) -> Vec<MenuEntry> {
+    menu_opening(&window, &before);
+    menu_model(window.app_handle())
+}
+
+/// Ouverture du même menu pour des fichiers déposés : leurs actions (voir `files`).
+#[tauri::command]
+fn open_drop_menu(window: WebviewWindow, before: State<MenuFocus>, dropped: State<files::Dropped>) -> files::DropMenu {
+    menu_opening(&window, &before);
+    files::menu(&dropped)
+}
+
+/// Le menu prend le clavier (pour son filtre), et la molette partout.
+fn menu_opening(window: &WebviewWindow, before: &MenuFocus) {
+    take_keyboard(window, before);
+    let target = window.clone();
+    platform::grab_wheel(move |delta| {
+        let _ = target.emit("menu_wheel", delta);
+    });
+}
+
+/// Fermeture du menu maison : le focus revient à l'appli d'avant, puis l'élément choisi s'exécute.
+#[tauri::command]
+fn close_menu(window: WebviewWindow, before: State<MenuFocus>, id: Option<String>) {
+    platform::release_wheel();
+    // « Redimensionner » garde le clavier ; il le rendra lui-même (`resize_end`).
+    if id.as_deref() != Some("resize") {
+        let _ = window.set_focusable(false);
+        platform::restore(*before.0.lock().unwrap());
+        keep_on_top(&window);
+    }
+    if let Some(id) = id {
+        on_menu(window.app_handle(), &id);
+    }
+}
+
+/// Les seuls bouts propres à un OS (Windows, macOS) ; ailleurs, ils ne font rien.
+mod platform {
+    /// Fenêtre au premier plan, pour la lui rendre après le menu contextuel.
+    #[cfg(windows)]
+    pub fn foreground() -> isize {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() as isize }
+    }
+
+    #[cfg(windows)]
+    pub fn restore(window: isize) {
+        if window != 0 {
+            unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(window as _) };
+        }
+    }
+
+    /// macOS : l'appli au premier plan, par son numéro de processus.
+    #[cfg(target_os = "macos")]
+    pub fn foreground() -> isize {
+        objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication().map_or(0, |a| a.processIdentifier() as isize)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn restore(pid: isize) {
+        use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+        if pid <= 0 || pid == std::process::id() as isize {
+            return;
+        }
+        if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32) {
+            #[allow(deprecated)]
+            app.activateWithOptions(NSApplicationActivationOptions::empty());
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    pub fn foreground() -> isize {
+        0
+    }
+
+    /// La fenêtre a le clavier, lu à la source : l'état de tao (`is_focused`) ne suit qu'au
+    /// message suivant, et un clavier rendu juste avant (fermeture du menu) y paraît encore.
+    #[cfg(windows)]
+    pub fn has_keyboard<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
+        window.hwnd().is_ok_and(|hwnd| hwnd.0 as isize == foreground())
+    }
+
+    #[cfg(not(windows))]
+    pub fn has_keyboard<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> bool {
+        window.is_focused().unwrap_or(false)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    pub fn restore(_window: isize) {}
+
+    /// macOS ramène sous la barre des menus une fenêtre qui monte trop haut (`constrainFrameRect`),
+    /// même sans bordure : l'avatar, centré dans une grande fenêtre transparente, ne pourrait pas
+    /// aller en haut de l'écran. La classe des fenêtres de tao reçoit sa propre
+    /// `constrainFrameRect:toScreen:` : le cadre demandé est gardé pour une fenêtre sans barre de
+    /// titre (l'avatar), les autres (terminal, Journal) gardent celle d'AppKit. Pas de sous-classe :
+    /// tao appelle `super` d'après `[self superclass]`, qui tournerait en rond.
+    #[cfg(target_os = "macos")]
+    pub fn free_position<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+        use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+        use objc2::{ffi, msg_send, sel};
+        use objc2_foundation::NSRect;
+
+        type Constrain = unsafe extern "C-unwind" fn(&AnyObject, Sel, NSRect, *mut AnyObject) -> NSRect;
+        /// `constrainFrameRect:toScreen:` d'AppKit (NSWindow).
+        static APPKIT: std::sync::OnceLock<Constrain> = std::sync::OnceLock::new();
+
+        unsafe extern "C-unwind" fn constrain(this: &AnyObject, cmd: Sel, frame: NSRect, screen: *mut AnyObject) -> NSRect {
+            const TITLED: usize = 1;
+            let mask: usize = msg_send![this, styleMask];
+            match APPKIT.get() {
+                Some(appkit) if mask & TITLED != 0 => appkit(this, cmd, frame, screen),
+                _ => frame,
+            }
+        }
+
+        let Ok(ns_window) = window.ns_window() else { return };
+        let sel = sel!(constrainFrameRect:toScreen:);
+        unsafe {
+            let class: &AnyClass = (*ns_window.cast::<AnyObject>()).class();
+            let Some(appkit) = AnyClass::get(c"NSWindow").and_then(|c| c.instance_method(sel)) else { return };
+            let Some(original) = ffi::method_getImplementation(appkit) else { return };
+            let _ = APPKIT.set(std::mem::transmute::<Imp, Constrain>(original));
+            let types = ffi::method_getTypeEncoding(appkit);
+            let ours: Imp = std::mem::transmute::<Constrain, Imp>(constrain);
+            ffi::class_addMethod(class as *const AnyClass as *mut AnyClass, sel, ours, types);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn free_position<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) {}
+
+    /// macOS : l'avatar sur tous les bureaux et par-dessus les applis en plein écran. Une fenêtre
+    /// ordinaire (`NSWindow`) n'entre pas dans l'espace d'une autre appli en plein écran, quels que
+    /// soient son niveau et ses réglages : seul un panneau non activant le peut (comme Spotlight).
+    /// La fenêtre de l'avatar change donc de classe une fois, pour `PookaAvatarPanel`, sous-classe
+    /// de `NSPanel` (pas de celle de tao, dont `sendEvent:` appelle `super` d'après
+    /// `[self superclass]` et tournerait en rond) :
+    /// - la variable `focusable` de la classe de tao, que son `set_focusable` écrit, et
+    ///   `canBecomeKeyWindow` qui la lit comme chez tao : le filtre du menu maison peut prendre le
+    ///   clavier, sans activer l'appli (`NonactivatingPanel`). Sans elle, `set_focusable` plante ;
+    /// - `constrainFrameRect:toScreen:` garde le cadre demandé (voir `free_position`) ;
+    /// - affichée seulement ici, la première fois (créée cachée : voir plus bas) ;
+    /// - remise devant à chaque changement d'espace (`pookaSpaceChanged:`) ;
+    /// - pas cachée quand l'appli passe en arrière-plan (`hidesOnDeactivate`, vrai par défaut pour
+    ///   un panneau).
+    /// Puis `CanJoinAllSpaces` (tous les bureaux), `FullScreenAuxiliary` (plein écran),
+    /// `Stationary` (immobile pendant Mission Control), `IgnoresCycle` (hors de Cmd+`), et le
+    /// niveau de la barre d'état. Rappelée après chaque `set_always_on_top`, qui remet le niveau
+    /// flottant.
+    #[cfg(target_os = "macos")]
+    pub fn everywhere<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+        use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
+        use objc2::{ffi, msg_send, sel};
+        use objc2_foundation::NSRect;
+
+        const CAN_JOIN_ALL_SPACES: usize = 1 << 0;
+        const STATIONARY: usize = 1 << 4;
+        const IGNORES_CYCLE: usize = 1 << 6;
+        const FULL_SCREEN_AUXILIARY: usize = 1 << 8;
+        const NONACTIVATING_PANEL: usize = 1 << 7;
+        /// `NSStatusWindowLevel`.
+        const STATUS: isize = 25;
+
+        extern "C-unwind" fn focusable(this: &AnyObject, _: Sel) -> Bool {
+            match this.class().instance_variable(c"focusable") {
+                Some(ivar) => unsafe { *ivar.load::<Bool>(this) },
+                None => Bool::NO,
+            }
+        }
+        extern "C-unwind" fn no(_: &AnyObject, _: Sel) -> Bool {
+            Bool::NO
+        }
+        extern "C-unwind" fn keep(_: &AnyObject, _: Sel, frame: NSRect, _: *mut AnyObject) -> NSRect {
+            frame
+        }
+        extern "C-unwind" fn space_changed(this: &AnyObject, _: Sel, _: *mut AnyObject) {
+            let _: () = unsafe { msg_send![this, orderFrontRegardless] };
+        }
+        static PANEL: std::sync::OnceLock<Option<&'static AnyClass>> = std::sync::OnceLock::new();
+        let panel = PANEL.get_or_init(|| {
+            let (window, panel) = (AnyClass::get(c"NSWindow")?, AnyClass::get(c"NSPanel")?);
+            // L'objet garde la taille d'une fenêtre de tao : un panneau plus grand déborderait.
+            if panel.instance_size() != window.instance_size() {
+                return None;
+            }
+            let mut builder = ClassBuilder::new(c"PookaAvatarPanel", panel)?;
+            builder.add_ivar::<Bool>(c"focusable");
+            unsafe {
+                builder.add_method(sel!(canBecomeKeyWindow), focusable as extern "C-unwind" fn(_, _) -> _);
+                builder.add_method(sel!(canBecomeMainWindow), no as extern "C-unwind" fn(_, _) -> _);
+                builder.add_method(sel!(constrainFrameRect:toScreen:), keep as extern "C-unwind" fn(_, _, _, _) -> _);
+                builder.add_method(sel!(pookaSpaceChanged:), space_changed as extern "C-unwind" fn(_, _, _));
+            }
+            Some(builder.register())
+        });
+
+        let Ok(ns_window) = window.ns_window() else { return };
+        unsafe {
+            let object = ns_window.cast::<AnyObject>();
+            let ns_window = &*object;
+            let mut first = false;
+            if let Some(panel) = panel {
+                if !std::ptr::eq(ns_window.class(), *panel) {
+                    first = true;
+                    ffi::object_setClass(object, *panel);
+                    let mask: usize = msg_send![ns_window, styleMask];
+                    let _: () = msg_send![ns_window, setStyleMask: mask | NONACTIVATING_PANEL];
+                    let _: () = msg_send![ns_window, setHidesOnDeactivate: false];
+                    let _: () = msg_send![ns_window, setFloatingPanel: true];
+                    // En glissant vers l'espace d'une appli déjà en plein écran, macOS n'y emmène
+                    // pas le panneau : il revient devant à chaque changement d'espace.
+                    if let Some(workspace) = AnyClass::get(c"NSWorkspace") {
+                        let shared: *mut AnyObject = msg_send![workspace, sharedWorkspace];
+                        let center: *mut AnyObject = msg_send![shared, notificationCenter];
+                        let name = objc2_foundation::NSString::from_str("NSWorkspaceActiveSpaceDidChangeNotification");
+                        let _: () = msg_send![center, addObserver: ns_window, selector: sel!(pookaSpaceChanged:), name: &*name, object: std::ptr::null::<AnyObject>()];
+                    }
+                }
+            }
+            let behavior: usize = msg_send![ns_window, collectionBehavior];
+            let behavior = behavior | CAN_JOIN_ALL_SPACES | STATIONARY | IGNORES_CYCLE | FULL_SCREEN_AUXILIARY;
+            let _: () = msg_send![ns_window, setCollectionBehavior: behavior];
+            let _: () = msg_send![ns_window, setLevel: STATUS];
+            // Les espaces d'une fenêtre (dont ceux des applis déjà en plein écran) se décident à
+            // son premier affichage : sous macOS, l'avatar est créé caché (tauri.macos.conf.json)
+            // et ne s'affiche qu'ici, une fois panneau. Le cacher puis le remontrer après coup
+            // laisserait la webview vide.
+            let visible: bool = msg_send![ns_window, isVisible];
+            if first && !visible {
+                let _: () = msg_send![ns_window, orderFrontRegardless];
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn everywhere<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) {}
+
+    /// Le clavier à l'avatar. macOS : le panneau devient la fenêtre clé sans activer Pooka
+    /// (`set_focus` de tao active l'appli, ce qui ramènerait macOS hors d'une appli en plein
+    /// écran) ; l'appli au premier plan le reste.
+    #[cfg(target_os = "macos")]
+    pub fn focus<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if let Ok(ns_window) = target.ns_window() {
+                let ns_window = unsafe { &*ns_window.cast::<objc2::runtime::AnyObject>() };
+                let _: () = unsafe { objc2::msg_send![ns_window, makeKeyWindow] };
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn focus<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+        let _ = window.set_focus();
+    }
+
+    /// Bouton principal de la souris enfoncé (le gauche, ou le droit si les boutons sont
+    /// inversés) : arrête un glisser dont le relâchement aurait échappé à la webview.
+    #[cfg(windows)]
+    pub fn primary_button_down() -> bool {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+        let key = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        unsafe { GetAsyncKeyState(key as i32) as u16 & 0x8000 != 0 }
+    }
+
+    /// macOS : bouton gauche, lu par CoreGraphics (`kCGEventSourceStateCombinedSessionState`,
+    /// `kCGMouseButtonLeft`).
+    #[cfg(target_os = "macos")]
+    pub fn primary_button_down() -> bool {
+        #[link(name = "CoreGraphics", kind = "framework")]
+        extern "C" {
+            fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+        }
+        unsafe { CGEventSourceButtonState(0, 0) }
+    }
+
+    /// Ailleurs, seul le relâchement vu par la webview (`drag_end`) arrête le glisser.
+    #[cfg(not(any(windows, target_os = "macos")))]
+    pub fn primary_button_down() -> bool {
+        true
+    }
+
+    #[cfg(windows)]
+    mod wheel {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::Mutex;
+        use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+        type OnWheel = Box<dyn Fn(i16) + Send>;
+        static ON_WHEEL: Mutex<Option<OnWheel>> = Mutex::new(None);
+        /// Fil qui tient le crochet (0 : aucun).
+        static THREAD: AtomicU32 = AtomicU32::new(0);
+
+        unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            if code == HC_ACTION as i32 && wp as u32 == WM_MOUSEWHEEL {
+                let delta = ((*(lp as *const MSLLHOOKSTRUCT)).mouseData >> 16) as u16 as i16;
+                if let Some(on) = ON_WHEEL.lock().unwrap().as_ref() {
+                    on(delta);
+                }
+                return 1;
+            }
+            CallNextHookEx(std::ptr::null_mut(), code, wp, lp)
+        }
+
+        pub fn grab(on: impl Fn(i16) + Send + 'static) {
+            release();
+            *ON_WHEEL.lock().unwrap() = Some(Box::new(on));
+            let (ready, started) = std::sync::mpsc::channel();
+            std::thread::spawn(move || unsafe {
+                let mut msg: MSG = std::mem::zeroed();
+                // Crée la file de messages du fil avant d'annoncer qu'on peut l'arrêter.
+                PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+                let handle = SetWindowsHookExW(WH_MOUSE_LL, Some(hook), std::ptr::null_mut(), 0);
+                let _ = ready.send(GetCurrentThreadId());
+                // Un crochet bas niveau est appelé dans la boucle de messages du fil qui l'a posé.
+                while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+                UnhookWindowsHookEx(handle);
+            });
+            // Attendre le fil : une fermeture juste après l'ouverture doit pouvoir l'arrêter.
+            THREAD.store(started.recv().unwrap_or(0), Ordering::SeqCst);
+        }
+
+        pub fn release() {
+            let thread = THREAD.swap(0, Ordering::SeqCst);
+            if thread != 0 {
+                unsafe { PostThreadMessageW(thread, WM_QUIT, 0, 0) };
+            }
+            *ON_WHEEL.lock().unwrap() = None;
+        }
+    }
+
+    /// Molette captée partout tant que le menu maison est ouvert : la fenêtre laisse passer la
+    /// souris hors de l'avatar, et la molette irait sinon à la fenêtre sous le curseur.
+    #[cfg(windows)]
+    pub use wheel::{grab as grab_wheel, release as release_wheel};
+
+    #[cfg(not(windows))]
+    pub fn grab_wheel(_on: impl Fn(i16) + Send + 'static) {}
+
+    #[cfg(not(windows))]
+    pub fn release_wheel() {}
+
+    /// Pas de fenêtre console pour un programme lancé (un plugin en Python, par exemple).
+    #[cfg(windows)]
+    pub fn no_window(cmd: &mut std::process::Command) {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    #[cfg(not(windows))]
+    pub fn no_window(_cmd: &mut std::process::Command) {}
+
+    /// Clic sur l'avatar avec la touche Windows enfoncée (Super+double-clic, voir
+    /// `plugins::Gesture`) : relâchée sans autre touche entre-temps, elle ouvrirait le menu
+    /// Démarrer (un clic ne compte pas). Comme AutoHotkey : un crochet clavier bas niveau retient ce
+    /// relâché et le rejoue précédé d'une touche sans effet (`vkE8`, non attribuée) ; Windows voit
+    /// alors une combinaison, pas la touche seule. Le crochet n'est posé qu'au premier clic de ce
+    /// genre, puis reste.
+    #[cfg(windows)]
+    pub use start_menu::clicked as super_click;
+
+    #[cfg(not(windows))]
+    pub fn super_click() {}
+
+    /// La touche Windows est enfoncée, lu à la source (sans se fier au `metaKey` de la webview).
+    #[cfg(windows)]
+    pub fn win_key_down() -> bool {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_RWIN};
+        unsafe { (GetAsyncKeyState(VK_LWIN as i32) as u16 & 0x8000 != 0) || (GetAsyncKeyState(VK_RWIN as i32) as u16 & 0x8000 != 0) }
+    }
+
+    #[cfg(not(windows))]
+    pub fn win_key_down() -> bool {
+        false
+    }
+
+    #[cfg(windows)]
+    mod start_menu {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Once;
+        use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_LWIN, VK_RWIN};
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+        /// L'avatar a été cliqué depuis l'appui sur la touche Windows.
+        static CLICKED: AtomicBool = AtomicBool::new(false);
+        static HOOK: Once = Once::new();
+        /// La touche sans effet d'AutoHotkey (`#MenuMaskKey`).
+        const MASK: u16 = 0xE8;
+
+        fn key(vk: u16, flags: u32) -> INPUT {
+            INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+        }
+
+        unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            if code == HC_ACTION as i32 {
+                let kb = &*(lp as *const KBDLLHOOKSTRUCT);
+                let vk = kb.vkCode as u16;
+                // Les touches qu'on rejoue soi-même (injectées) passent telles quelles.
+                if (vk == VK_LWIN || vk == VK_RWIN) && kb.flags & LLKHF_INJECTED == 0 {
+                    match wp as u32 {
+                        WM_KEYDOWN | WM_SYSKEYDOWN => {}
+                        WM_KEYUP | WM_SYSKEYUP if CLICKED.swap(false, Ordering::SeqCst) => {
+                            let inputs = [key(MASK, 0), key(MASK, KEYEVENTF_KEYUP), key(vk, KEYEVENTF_KEYUP)];
+                            SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+                            return 1; // ce relâché-ci est remplacé par celui qu'on vient de rejouer
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            CallNextHookEx(std::ptr::null_mut(), code, wp, lp)
+        }
+
+        /// Un clic sur l'avatar, la touche Windows enfoncée : son relâché sera masqué.
+        pub fn clicked() {
+            HOOK.call_once(|| {
+                let (ready, started) = std::sync::mpsc::channel();
+                std::thread::spawn(move || unsafe {
+                    let mut msg: MSG = std::mem::zeroed();
+                    PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+                    SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), std::ptr::null_mut(), 0);
+                    let _ = ready.send(());
+                    // Un crochet bas niveau est appelé dans la boucle de messages du fil qui l'a posé.
+                    while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+                });
+                // Le crochet doit être là avant que la touche soit relâchée.
+                let _ = started.recv();
+            });
+            CLICKED.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// macOS : une appli lancée par le Finder, le Dock ou launchd (ouverture de session) reçoit un
+    /// PATH minimal (`/usr/bin:/bin:/usr/sbin:/sbin`) : ni Homebrew, ni `nu`, ni `~/.cargo/bin`.
+    /// On prend celui du shell de l'utilisateur, en shell de connexion interactif (il lit son
+    /// profil et son rc, comme un Terminal), placé devant le nôtre, pour Pooka et tout ce qu'il
+    /// lance (plugins, menu, commandes). Lancé depuis un terminal (`TERM` présent), on a déjà le
+    /// bon PATH : rien à faire. Un shell qui ne répond pas dans `LOGIN_SHELL_WAIT` est abandonné.
+    #[cfg(target_os = "macos")]
+    pub fn login_path() {
+        use std::io::Read;
+        use std::process::{Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        const LOGIN_SHELL_WAIT: Duration = Duration::from_secs(3);
+        if std::env::var_os("TERM").is_some() {
+            return;
+        }
+        let shell = std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/bin/zsh".into());
+        // `env` plutôt que `echo $PATH` : un programme, que tout shell lance (zsh, bash, fish, nu).
+        let child = Command::new(&shell).args(["-l", "-i", "-c", "/usr/bin/env"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+        let Ok(mut child) = child else { return };
+        let start = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if start.elapsed() < LOGIN_SHELL_WAIT => std::thread::sleep(Duration::from_millis(20)),
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    eprintln!("PATH du shell de connexion ({shell}) : pas de réponse");
+                    return;
+                }
+            }
+        }
+        let mut out = String::new();
+        let _ = child.stdout.take().map(|mut s| s.read_to_string(&mut out));
+        // Le dernier `PATH=` : ce qu'un rc aurait affiché avant ne compte pas.
+        let Some(login) = out.lines().filter_map(|l| l.strip_prefix("PATH=")).last() else { return };
+        let current = std::env::var("PATH").unwrap_or_default();
+        let path = merge_path(login, &current);
+        if path != current {
+            std::env::set_var("PATH", path);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn login_path() {}
+
+    /// Les dossiers de `first`, puis ceux de `then` qui n'y sont pas, sans doublon ni vide.
+    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    pub fn merge_path(first: &str, then: &str) -> String {
+        let mut seen = std::collections::HashSet::new();
+        first.split(':').chain(then.split(':')).filter(|d| !d.is_empty() && seen.insert(*d)).collect::<Vec<_>>().join(":")
+    }
+}
+
+/// Élément du menu de l'avatar : action (`id`), case à cocher (`checked`), ou sous-menu
+/// (`children`). Une seule description sert au menu maison (webview, clic droit) et au menu
+/// natif du systray ; les ids vont à `on_menu`.
+#[derive(Serialize, Clone)]
+struct MenuEntry {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
+    label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checked: Option<bool>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    children: Vec<MenuEntry>,
+}
+
+impl MenuEntry {
+    fn action(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self { id: Some(id.into()), label: label.into(), checked: None, children: Vec::new() }
+    }
+
+    fn check(id: impl Into<String>, label: impl Into<String>, checked: bool) -> Self {
+        Self { checked: Some(checked), ..Self::action(id, label) }
+    }
+
+    fn submenu(label: impl Into<String>, children: Vec<MenuEntry>) -> Self {
+        Self { id: None, label: label.into(), checked: None, children }
+    }
+}
+
+/// Le menu de l'avatar, les éléments les plus utiles d'abord (le menu maison n'en montre que 4) :
+/// « Raccourcis » en tête (section `menu:` de config.yaml, ids `user:…`), puis les éléments des
+/// plugins (ids `plugin:<plugin>:<élément>`). Ce qu'on règle une fois pour toutes va dans
+/// « Réglages ».
+fn menu_model<R: Runtime>(app: &AppHandle<R>) -> Vec<MenuEntry> {
+    let follow = app.state::<Follow>().0.load(Ordering::Relaxed);
+    let faces: Vec<String> = match &*app.state::<Loaded>().0.lock().unwrap() {
+        Ok(a) => FACES.iter().map(|(n, _)| n.to_string()).filter(|n| a.faces.contains_key(n)).collect(),
+        Err(_) => Vec::new(),
+    };
+    let current = app.state::<Current>().0.lock().unwrap().clone();
+    let shortcuts = usermenu::entries(&load_config().ok().and_then(|c| c.menu).unwrap_or_default());
+    let mut menu = Vec::new();
+    if !shortcuts.is_empty() {
+        menu.push(MenuEntry::submenu(t!("menu-shortcuts"), shortcuts));
+    }
+    fn plugin_entries(plugin: &str, items: Vec<plugins::MenuItem>) -> Vec<MenuEntry> {
+        items
+            .into_iter()
+            .map(|i| match (i.items.is_empty(), i.checked) {
+                (true, Some(checked)) => MenuEntry::check(format!("plugin:{plugin}:{}", i.id), i.label, checked),
+                (true, None) => MenuEntry::action(format!("plugin:{plugin}:{}", i.id), i.label),
+                (false, _) => MenuEntry::submenu(i.label, plugin_entries(plugin, i.items)),
+            })
+            .collect()
+    }
+    let host = app.state::<Arc<plugins::Host>>();
+    menu.extend(host.menu_items().into_iter().flat_map(|(plugin, items)| plugin_entries(&plugin, items)));
+    menu.extend([
+        MenuEntry::action("say", t!("menu-say")),
+        MenuEntry::submenu(t!("menu-character"), characters().into_iter().map(|(id, label)| MenuEntry::check(format!("profile:{id}"), label, id == current)).collect()),
+    ]);
+    if faces.len() > 1 {
+        // Libellés `face-<expression>` ; l'id garde le nom de l'expression.
+        let mut items = vec![MenuEntry::action("face:auto", t!("face-auto"))];
+        items.extend(faces.iter().map(|n| MenuEntry::action(format!("face:{n}"), t!(&format!("face-{n}")))));
+        menu.push(MenuEntry::submenu(t!("menu-expression"), items));
+    }
+    // En mode gravité, la taille est fixe (`gravity::SIZE`).
+    if app.state::<Loaded>().0.lock().unwrap().is_ok() && !app.state::<Arc<gravity::Gravity>>().on.load(Ordering::Relaxed) {
+        menu.push(MenuEntry::action("resize", t!("menu-resize")));
+    }
+    let switches = vec![
+        MenuEntry::check("follow", t!("menu-follow"), follow),
+        MenuEntry::check("autostart", t!("menu-autostart"), setup::autostart()),
+    ];
+    menu.extend([
+        settings::menu(app, switches),
+        MenuEntry::action("update", t!("menu-update")),
+        MenuEntry::action("debug", t!("menu-journal")),
+        MenuEntry::action("quit", t!("menu-quit")),
+    ]);
+    menu
+}
+
+fn native_items<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::Result<Vec<Box<dyn IsMenuItem<R>>>> {
+    entries
+        .iter()
+        .map(|e| -> tauri::Result<Box<dyn IsMenuItem<R>>> {
+            let id = e.id.clone().unwrap_or_default();
+            Ok(if !e.children.is_empty() {
+                let children = native_items(app, &e.children)?;
+                let refs: Vec<&dyn IsMenuItem<R>> = children.iter().map(|c| c.as_ref()).collect();
+                Box::new(Submenu::with_items(app, &e.label, true, &refs)?)
+            } else if let Some(checked) = e.checked {
+                Box::new(CheckMenuItem::with_id(app, id, &e.label, true, checked, None::<&str>)?)
+            } else {
+                Box::new(MenuItem::with_id(app, id, &e.label, true, None::<&str>)?)
+            })
+        })
+        .collect()
+}
+
+/// Menu natif du systray, tiré de `menu_model`.
+fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let items = native_items(app, &menu_model(app))?;
+    let refs: Vec<&dyn IsMenuItem<R>> = items.iter().map(|i| i.as_ref()).collect();
+    Menu::with_items(app, &refs)
+}
+
+fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    match id {
+        "quit" => app.exit(0),
+        "follow" => {
+            let on = !app.state::<Follow>().0.fetch_xor(true, Ordering::Relaxed);
+            let _ = app.emit("follow", on);
+            refresh_tray(app);
+        }
+        "autostart" => {
+            if let Err(e) = setup::set_autostart(!setup::autostart()) {
+                run_command(app, Command::Say { text: t!("autostart-failed", error = e), emotion: Some("sad".into()) });
+            }
+            // Réglé à la main : la question du premier lancement n'a plus lieu d'être.
+            saved::set("autostart_asked", true.into());
+            refresh_tray(app);
+        }
+        "update" => update::check_now(app),
+        "debug" => events::show(app),
+        id if id.starts_with("profile:") => switch_profile(app, &id["profile:".len()..]),
+        id if id.starts_with("user:") => usermenu::run(app, &id["user:".len()..]),
+        id if id.starts_with("files:") => files::run(app, &id["files:".len()..]),
+        id if id.starts_with("set:") => settings::choose(app, &id["set:".len()..]),
+        id if id.starts_with("plugins:") => settings::toggle_plugin(app, &id["plugins:".len()..]),
+        id if id.starts_with("plugin:") => {
+            if let Some((plugin, item)) = id["plugin:".len()..].split_once(':') {
+                app.state::<Arc<plugins::Host>>().menu(plugin, item);
+            }
+        }
+        _ => {
+            let _ = app.emit("menu", id);
+        }
+    }
+}
+
+/// Raccourci global par défaut qui ouvre le menu de l'avatar. macOS : Cmd+Option+Espace (l'équivalent
+/// de Win+Alt+Espace) ouvre la recherche du Finder.
+const DEFAULT_HOTKEY: &str = if cfg!(target_os = "macos") { "Cmd+Shift+Space" } else { "Win+Alt+Space" };
+
+/// Raccourci du menu réservé en ce moment (vide : aucun).
+static HOTKEY: Mutex<String> = Mutex::new(String::new());
+
+/// Raccourci en noms lisibles (`Win+Alt+Space`, `Ctrl+Shift+M`, `PrintScreen`…), `Win` désignant
+/// la touche Windows (Cmd sous macOS).
+fn parse_keys(keys: &str) -> Result<tauri_plugin_global_shortcut::Shortcut, String> {
+    let spec: Vec<String> = keys
+        .split('+')
+        .map(|k| match k.trim().to_ascii_lowercase().as_str() {
+            "win" | "windows" => "super".to_string(),
+            other => other.to_string(),
+        })
+        .collect();
+    spec.join("+").parse::<tauri_plugin_global_shortcut::Shortcut>().map_err(|e| e.to_string())
+}
+
+/// Réserve le raccourci global du menu, à la place du précédent : `hotkey` de config.yaml (voir
+/// `parse_keys`). La webview ouvre le menu (ou le ferme s'il l'est déjà). Illisible ou pris par
+/// une autre appli : le précédent reste. Les touches des plugins (`plugins::Host::hotkeys`) n'y
+/// sont pour rien.
+fn register_hotkey<R: Runtime>(app: &AppHandle<R>, wanted: &str) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+    let reserve = |shortcut: Shortcut| {
+        app.global_shortcut()
+            .on_shortcut(shortcut, |app, _, event| {
+                if event.state == ShortcutState::Pressed {
+                    let _ = app.emit("hotkey_menu", ());
+                }
+            })
+            .map_err(|e| e.to_string())
+    };
+    let shortcut = parse_keys(wanted)?;
+    let mut current = HOTKEY.lock().unwrap();
+    let old = parse_keys(&current).ok();
+    if let Some(old) = old {
+        let _ = app.global_shortcut().unregister(old);
+    }
+    match reserve(shortcut) {
+        Ok(()) => {
+            *current = wanted.to_string();
+            Ok(())
+        }
+        Err(e) => {
+            if let Some(old) = old {
+                let _ = reserve(old);
+            }
+            Err(e)
+        }
+    }
+}
+
+/// Délai de réponse à la question du premier lancement ; sans réponse, elle revient au suivant.
+const AUTOSTART_ASK_SECONDS: f64 = 120.0;
+
+/// Premier lancement d'une copie installée : l'avatar propose de se lancer à l'ouverture de
+/// session (carte Oui / Non). La réponse revient par un fichier, comme pour `ask` ; fermer la carte
+/// vaut non. Posée une fois ; la case du menu reste pour changer d'avis.
+fn ask_autostart<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(move || {
+        // La page écoute les commandes une fois chargée.
+        std::thread::sleep(Duration::from_secs(5));
+        let reply = std::env::temp_dir().join(format!("{}{}-autostart.txt", relay::REPLY_PREFIX, std::process::id()));
+        let _ = std::fs::remove_file(&reply);
+        let yes = t!("yes");
+        run_command(
+            &app,
+            Command::Ask {
+                title: t!("autostart-ask-title"),
+                body: t!("autostart-ask-body"),
+                choices: vec![yes.clone(), t!("no")],
+                seconds: AUTOSTART_ASK_SECONDS,
+                emotion: Some("happy".into()),
+                reply: Some(reply.to_string_lossy().into_owned()),
+                input: None,
+                submit: None,
+                focus: false,
+            },
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs_f64(AUTOSTART_ASK_SECONDS + 5.0);
+        while std::time::Instant::now() < deadline {
+            if let Ok(choice) = std::fs::read_to_string(&reply) {
+                let _ = std::fs::remove_file(&reply);
+                saved::set("autostart_asked", true.into());
+                if choice == yes {
+                    if let Err(e) = setup::set_autostart(true) {
+                        run_command(&app, Command::Say { text: t!("autostart-failed", error = e), emotion: Some("sad".into()) });
+                    }
+                    refresh_tray(&app);
+                }
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
+}
+
+/// Le menu du systray garde ses cases à jour.
+fn refresh_tray<R: Runtime>(app: &AppHandle<R>) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), build_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+/// Envoie à la webview la position du curseur relative à la fenêtre (pixels CSS), quand elle change.
+fn watch_cursor<R: Runtime>(window: WebviewWindow<R>) {
+    std::thread::spawn(move || {
+        let mut last = (f64::NAN, f64::NAN);
+        loop {
+            std::thread::sleep(Duration::from_millis(30));
+            let (Ok(c), Ok(p), Ok(k)) = (window.cursor_position(), window.inner_position(), window.scale_factor()) else {
+                continue;
+            };
+            let pos = ((c.x - p.x as f64) / k, (c.y - p.y as f64) / k);
+            if pos != last {
+                last = pos;
+                let _ = window.emit("cursor", pos);
+            }
+        }
+    });
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    // La langue d'abord : l'installeur (`setup`) et la ligne de commande parlent aussi.
+    pooka_i18n::init(LOCALES, load_config().ok().and_then(|c| c.language).as_deref());
+    // Installeur Windows : `pooka-app setup install|uninstall` (voir `setup`).
+    if args.get(1).map(String::as_str) == Some("setup") {
+        std::process::exit(setup::run(args.get(2).map(String::as_str)));
+    }
+    // L'ancien serveur MCP (`mcp` comme commande, pas dans le texte d'un `say`) est un exe à part :
+    // les sessions des agents ne gardent plus l'avatar ouvert, qui se remplace sans détour.
+    if let Some(i) = args.iter().position(|a| a == "mcp" || COMMANDS.contains(&a.as_str())) {
+        if args[i] == "mcp" {
+            eprintln!("{}", t!("mcp-moved"));
+            std::process::exit(2);
+        }
+    }
+    if let Some(code) = ask_and_wait(&args) {
+        std::process::exit(code);
+    }
+    write_starter_config();
+    let (profile, loaded) = initial_avatar();
+    // Une commande de lancement exécutée par Rust (`move`, `resize`) attend la fenêtre ; les autres,
+    // la webview.
+    let (native, pending) = match parse_command(&args) {
+        Some(cmd @ (Command::Move { .. } | Command::Resize { .. })) => (Some(cmd), None),
+        cmd => (None, cmd),
+    };
+    let follow = loaded.as_ref().map_or(true, |a| a.follow);
+    let host = Arc::new(plugins::Host::default());
+    let stopper = host.clone();
+    let builder = tauri::Builder::default();
+    // macOS : pas de premier plan pris au lancement ; l'appli d'avant garde le clavier.
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(false);
+    builder
+        // Deuxième lancement : sa commande est exécutée par l'instance déjà ouverte.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(cmd) = parse_command(&args) {
+                run_command(app, cmd);
+            }
+        }))
+        .manage(Loaded(Mutex::new(loaded)))
+        .manage(Current(Mutex::new(profile.clone())))
+        .manage(Follow(AtomicBool::new(follow)))
+        .manage(Pending(std::sync::Mutex::new(pending)))
+        .manage(MenuFocus(Mutex::new(0)))
+        .manage(terminal::Output::default())
+        .manage(terminal::Layout::default())
+        .manage(files::Dropped::default())
+        .manage(events::Journal::default())
+        .manage(cards::Last::default())
+        .manage(cards::Pending::default())
+        .manage(Drag::default())
+        .manage(Arc::new(gravity::Gravity {
+            on: AtomicBool::new(gravity_on()),
+            walk: AtomicBool::new(load_config().ok().and_then(|c| c.walk).unwrap_or(false)),
+            teleport: AtomicBool::new(load_config().ok().and_then(|c| c.teleport).unwrap_or(false)),
+            ..Default::default()
+        }))
+        .manage(host.clone())
+        .invoke_handler(tauri::generate_handler![
+            load_avatar,
+            preview_profile,
+            locale,
+            animations,
+            gravity::gravity,
+            gravity::gravity_hold,
+            dragdrop::avatar_drop,
+            dragdrop::drag_paths,
+            take_pending,
+            answer,
+            set_click_through,
+            open_menu,
+            open_drop_menu,
+            close_menu,
+            card_displays,
+            set_card_display,
+            cards::card_windows,
+            cards::card_get,
+            cards::card_set_placement,
+            cards::card_window_show,
+            cards::card_window_hide,
+            plugin_action,
+            plugin_input,
+            avatar_gesture,
+            avatar_press,
+            input_focus,
+            input_blur,
+            input_end,
+            work_area,
+            drag_start,
+            drag_end,
+            resize_start,
+            set_avatar_size,
+            resize_end,
+            terminal::terminal_replay,
+            terminal::terminal_mode,
+            terminal::terminal_set_mode,
+            terminal::terminal_hide,
+            terminal::terminal_input,
+            terminal::terminal_resize,
+            events::debug_replay,
+            events::debug_clear,
+            settings::picker_data,
+            settings::picker_answer,
+            settings::table_data,
+            settings::table_answer
+        ])
+        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
+        .setup(move |app| {
+            // macOS : appli d'arrière-plan, sans icône dans le Dock ni menu d'appli (`skipTaskbar`
+            // n'y fait rien).
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            // Le PATH de l'utilisateur, avant de lancer le moindre plugin.
+            platform::login_path();
+            // Les exe renommés par la dernière mise à jour, s'ils ne tournent plus.
+            setup::sweep();
+            if setup::installed() {
+                setup::link_commands();
+            }
+            if setup::installed() && !saved::get("autostart_asked").as_bool().unwrap_or(false) {
+                ask_autostart(app.handle().clone());
+            }
+            update::start(app.handle());
+            let menu = build_menu(app.handle())?;
+            let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip(format!("pooka – {}", character_label(&profile))).menu(&menu);
+            // macOS : une image modèle (silhouette de Pooka, `icons/tray-template.png`), que la barre
+            // des menus peint en noir ou en blanc selon le thème, comme ses autres icônes.
+            #[cfg(target_os = "macos")]
+            if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png")) {
+                tray = tray.icon(icon).icon_as_template(true);
+            }
+            #[cfg(not(target_os = "macos"))]
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+            if let Some(window) = app.get_webview_window("avatar") {
+                platform::free_position(&window);
+                platform::everywhere(&window);
+                fit_window(&window);
+                dragdrop::watch(&window);
+                watch_cursor(window);
+            }
+            gravity::start(app.handle());
+            let wanted = load_config().ok().and_then(|c| c.hotkey).unwrap_or_else(|| DEFAULT_HOTKEY.into());
+            if let Err(e) = register_hotkey(app.handle(), &wanted) {
+                // La webview n'écoute pas encore : le message attend avec la commande de lancement.
+                let state = app.state::<Pending>();
+                let mut pending = state.0.lock().unwrap();
+                if pending.is_none() {
+                    *pending = Some(Command::Say { text: t!("hotkey-unavailable", keys = wanted.as_str(), error = e), emotion: Some("sad".into()) });
+                }
+            }
+            if let Some(cmd) = native {
+                run_command(app.handle(), cmd);
+            }
+            // Une config illisible a déjà été signalée par l'avatar : on lance alors sans plugin
+            // (ils démarrent quand elle est corrigée, voir `settings::watch`).
+            if let Some(entries) = load_config().ok().and_then(|c| c.plugins) {
+                host.sync(app.handle(), entries);
+            }
+            settings::watch(app.handle());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("pooka : démarrage de Tauri impossible")
+        .run(move |app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Le panneau du bas rend sa place aux autres fenêtres.
+                terminal::undock(app);
+                stopper.stop();
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_command, parse_progress, parse_size, relay, Command, Field};
+
+    fn args(line: &str) -> Vec<String> {
+        line.split(' ').map(String::from).collect()
+    }
+
+    /// Les tests qui lisent des textes les veulent en français.
+    fn fr() {
+        pooka_i18n::init(super::LOCALES, Some("fr"));
+    }
+
+    /// Chaque langue a tous les messages, et chaque message appelé (cœur, page, pooka-mcp)
+    /// existe ; les ids composés (`face-…`, `phrase-1`) sont ajoutés à la main.
+    #[test]
+    fn langues_completes() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut used = pooka_i18n::ids_in(&root.join("src"));
+        used.extend(pooka_i18n::ids_in(&root.join("../src")));
+        used.extend(super::FACES.iter().map(|(n, _)| format!("face-{n}")));
+        used.extend(["phrase-1".into(), "language-name".into(), format!("character-{}", super::DEFAULT_PROFILE)]);
+        used.extend(super::builtin::BUILTIN.iter().map(|(id, _)| format!("character-{id}")));
+        // Chaque plugin du dépôt a son nom dans « Réglages › Plugins ».
+        let plugins = std::fs::read_dir(root.join("../../plugins")).expect("plugins/");
+        used.extend(plugins.flatten().filter_map(|e| e.file_name().to_str().filter(|n| n.starts_with("pooka-plugin-")).map(|n| format!("plugin-label-{n}"))));
+        let problems = pooka_i18n::check(super::LOCALES, &used);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    /// Les configs de départ se lisent, dans chaque langue de l'interface, et activent les mêmes
+    /// plugins.
+    #[test]
+    fn configs_de_depart() {
+        let plugins = |text: &str| -> Vec<String> {
+            let config: super::Config = serde_yaml::from_str(text).expect("config de départ illisible");
+            config.plugins.unwrap_or_default().into_iter().map(|e| e.name).collect()
+        };
+        for (code, _) in super::LOCALES {
+            let (_, text) = super::STARTER_CONFIGS.iter().find(|(c, _)| c == code).unwrap_or_else(|| panic!("pas de config.{code}.yaml"));
+            assert_eq!(plugins(text), ["pooka-plugin-screenshot", "pooka-plugin-files", "pooka-plugin-terminal"], "config.{code}.yaml");
+        }
+    }
+
+    #[test]
+    fn tri_sans_accents() {
+        let mut labels = ["Pompier", "Père Noël", "Pilote de course", "Écureuil", "Zombie", "chat"];
+        labels.sort_by_key(|l| super::sort_key(l));
+        assert_eq!(labels, ["chat", "Écureuil", "Père Noël", "Pilote de course", "Pompier", "Zombie"]);
+    }
+
+    #[test]
+    fn path_fusionne() {
+        assert_eq!(super::platform::merge_path("/opt/homebrew/bin:/usr/bin:/bin", "/usr/bin:/bin:/usr/sbin:/sbin"), "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin");
+        assert_eq!(super::platform::merge_path("", "/usr/bin::/bin"), "/usr/bin:/bin");
+    }
+
+    /// Chaque avatar livré a ses 15 expressions, et ses yeux suivent la souris.
+    #[test]
+    fn avatars_livres() {
+        assert!(super::builtin::BUILTIN.len() >= 20);
+        for (id, files) in super::builtin::BUILTIN {
+            let faces = super::load_faces(&super::Source::Builtin(files)).expect(id);
+            assert_eq!(faces.len(), super::FACES.len(), "{id}");
+            assert!(faces["neutral"].contains(r#"<g id="eye-left">"#) && faces["neutral"].contains(r#"<g id="eye-right">"#), "{id}");
+        }
+        // Pooka est intégré à part (`FACES`) ; les autres sont livrés.
+        assert!(super::builtin::BUILTIN.iter().all(|(id, _)| *id != super::DEFAULT_PROFILE));
+        assert!(super::builtin::BUILTIN.iter().any(|(id, _)| *id == "dragon"));
+    }
+
+    #[test]
+    fn carte_de_saisie_en_ligne_de_commande() {
+        fr();
+        let Some(Command::Ask { input: Some(field), choices, seconds, focus, submit, .. }) =
+            parse_command(&args("pooka-app ask --input choice --value beta --submit Enregistrer --focus -- stable beta off"))
+        else {
+            panic!("carte de saisie attendue");
+        };
+        assert_eq!(field.kind, "choice");
+        assert_eq!(field.value, Some("beta".into()));
+        assert_eq!(field.options, vec!["stable", "beta", "off"]);
+        assert!(choices.is_empty() && focus && submit.as_deref() == Some("Enregistrer"));
+        assert_eq!(seconds, super::INPUT_SECONDS);
+        let Some(Command::Ask { input: Some(field), .. }) = parse_command(&args("pooka-app ask --input number --min 1 --max 10 --step 0.5")) else {
+            panic!("carte de saisie attendue");
+        };
+        assert_eq!((field.min, field.max, field.step), (Some(1.0), Some(10.0), Some(0.5)));
+        // Sans --input : les boutons Oui / Non, comme avant.
+        let Some(Command::Ask { input: None, choices, .. }) = parse_command(&args("pooka-app ask --title Q")) else { panic!() };
+        assert_eq!(choices, vec!["Oui", "Non"]);
+    }
+
+    #[test]
+    fn un_secret_n_arrive_jamais_a_la_page() {
+        let secret = |value: Option<serde_json::Value>| Field { kind: "secret".into(), value, ..Default::default() }.masked();
+        let shown = secret(Some("jeton".into()));
+        assert!(shown.value.is_none() && shown.set);
+        assert!(!secret(Some("".into())).set && !secret(None).set);
+        let text = Field { kind: "text".into(), value: Some("MAISON".into()), ..Default::default() }.masked();
+        assert_eq!(text.value, Some("MAISON".into()));
+        let cmd = parse_command(&args("pooka-app ask --input secret --value jeton")).unwrap().masked();
+        assert!(!serde_json::to_string(&cmd).unwrap().contains("jeton"));
+    }
+
+    #[test]
+    fn valeur_saisie_dans_la_reponse() {
+        assert_eq!(relay::input_value(r#"{"value":"abc"}"#).as_deref(), Some("abc"));
+        assert_eq!(relay::input_value(r#"{"value":""}"#).as_deref(), Some(""));
+        assert_eq!(relay::input_value(r#"{"value":42.5}"#).as_deref(), Some("42.5"));
+        assert_eq!(relay::input_value(r#"{"value":false}"#).as_deref(), Some("false"));
+        assert_eq!(relay::input_value(r#"{"value":null}"#), None);
+        assert_eq!(relay::input_value("Oui"), None);
+    }
+
+    #[test]
+    fn valeurs_de_progress() {
+        assert_eq!(parse_progress("0.25"), Some((Some(0.25), None)));
+        assert_eq!(parse_progress("42%"), Some((Some(0.42), None)));
+        assert_eq!(parse_progress("30/120"), Some((Some(0.25), Some("30 / 120".into()))));
+        assert_eq!(parse_progress("-"), Some((None, None)));
+        assert_eq!(parse_progress("abc"), None);
+    }
+
+    #[test]
+    fn tailles_de_resize() {
+        assert_eq!(parse_size("200"), Some((200.0, false)));
+        assert_eq!(parse_size("150%"), Some((150.0, true)));
+        assert_eq!(parse_size("62.5 %"), Some((62.5, true)));
+        assert_eq!(parse_size("0"), None);
+        assert_eq!(parse_size("-20"), None);
+        assert_eq!(parse_size("grand"), None);
+        assert!(matches!(parse_command(&args("pooka-app -p dragon resize 50%")), Some(Command::Resize { size: 50.0, relative: true })));
+        assert!(parse_command(&args("pooka-app resize")).is_none());
+    }
+}

@@ -1,0 +1,67 @@
+# Plugin Claude Code de Pooka
+
+L'avatar Pooka réagit à ce que fait Claude Code. Le cœur de Pooka ne connaît pas Claude : ce plugin
+traduit les hooks de Claude Code en commandes génériques (`pooka-app say`, `emote` et `ask`).
+
+Le plugin ne contient que de la configuration (`hooks/hooks.json`, `.mcp.json`) : le travail est
+fait par `pooka-mcp`, installé avec Pooka (`pooka-mcp hook` pour les hooks, `pooka-mcp` pour le
+serveur MCP) et mis à jour avec lui. Ni Python ni autre dépendance.
+
+| Événement de Claude Code | Réaction de l'avatar |
+|---|---|
+| Début de session | content, 2 s |
+| Message envoyé à Claude | pensif, tant que Claude travaille |
+| Permission demandée | surpris, carte « Autoriser Bash ? » avec [Autoriser] [Refuser] : ton clic répond à Claude |
+| Claude t'attend (inactif) | endormi : « Je t'attends. » |
+| Un outil échoue | triste, 3 s, sans bulle |
+| Réponse terminée | joyeux : « J'ai fini ! » |
+| Réponse interrompue par une erreur | étourdi : « Aïe, une erreur m'a arrêté. » |
+
+Les hooks sont asynchrones : Claude n'attend jamais l'avatar, et une erreur du plugin n'a aucun
+effet sur lui. Si Pooka n'est pas lancé, le premier événement le lance.
+
+Seule exception, la permission : Claude Code attend ta réponse sur l'avatar pendant 25 s
+(`POOKA_ASK_SECONDS`). Pendant ce temps, la question n'est pas encore affichée dans le terminal.
+Sans réponse, ou si tu fermes la carte (×), Claude Code pose sa question habituelle dans le
+terminal.
+
+## Outils MCP
+
+Le plugin déclare aussi le serveur MCP de Pooka (`pooka-mcp`) : Claude peut piloter l'avatar
+lui-même.
+
+| Outil | Effet |
+|---|---|
+| `say` | bulle courte, avec une émotion facultative |
+| `set_emotion` | change l'expression (`auto` : animation automatique) |
+| `show_card` | carte d'information (titre, texte, boutons qui la ferment) |
+| `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
+| `move` | déplace l'avatar : coin, centre, ou position en pixels |
+| `resize` | redimensionne l'avatar : taille en pixels (`size`), ou pourcentage de l'actuelle (`percent`) ; retenue pour ce personnage, comme par « Redimensionner » |
+| `progress` | barre de progression d'une tâche longue (`value`, ou `done`/`total`) ; l'avatar est content à la fin, triste en cas d'erreur |
+
+## Installer
+
+1. Installer Pooka (installeur de `npm run bundle`, voir le README à la racine) : `pooka-mcp` est
+   alors dans le PATH. Redémarrer Claude Code (sous VS Code, VS Code entier) pour qu'il le voie.
+2. Dans Claude Code, ajouter la marketplace de Pooka (le dépôt : `.claude-plugin/marketplace.json`
+   à sa racine) puis le plugin :
+
+   ```text
+   /plugin marketplace add StudioHalley/pooka
+   /plugin install pooka@pooka
+   ```
+
+   Avec une copie locale du dépôt, son chemin à la place de `StudioHalley/pooka`.
+
+Pour l'essayer sans l'installer : `claude --plugin-dir <dépôt>/plugins/claude-code`. Pour
+les outils seuls, sans les hooks (Claude Code ou un autre client MCP) :
+`claude mcp add pooka -- pooka-mcp`.
+
+## Réglages
+
+Variables d'environnement, facultatives :
+
+- `POOKA_APP` : chemin de pooka-app. Sinon : à côté de pooka-mcp, puis dans le PATH.
+- `POOKA_PROFILE` : profil de Pooka (`-p`).
+- `POOKA_ASK_SECONDS` : délai de réponse sur l'avatar pour une permission (25 s par défaut).

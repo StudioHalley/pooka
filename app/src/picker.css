@@ -1,0 +1,132 @@
+/* Fenêtre de sélection d'un réglage en liste : filtre et groupes en haut, une case par valeur,
+   Annuler et Enregistrer en bas ; aux couleurs du thème, comme le Journal. */
+@import "./theme.css";
+
+:root {
+  --bar: #26272d;
+  /* Barres de défilement et cases du système en sombre. */
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--surface-solid);
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  overflow: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+}
+header,
+footer {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bar);
+}
+header {
+  flex-direction: column;
+  border-bottom: 1px solid var(--line-strong);
+}
+footer {
+  align-items: center;
+  border-top: 1px solid var(--line-strong);
+}
+input[type="search"] {
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-solid);
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+input[type="search"]:focus {
+  border-color: var(--accent);
+}
+button {
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-solid);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--fg-faint);
+}
+button.primary,
+button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+/* Groupes : des pastilles, avec leur nombre, toutes visibles (elles passent à la ligne). */
+#groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#groups button {
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+#groups .n {
+  margin-left: 5px;
+  color: var(--fg-faint);
+}
+#groups button.on .n {
+  color: inherit;
+  opacity: 0.8;
+}
+#list {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--surface-hover);
+}
+.row input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.row .name,
+.row .value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .name {
+  flex: 1;
+}
+/* L'id, discret, à droite : on le reconnaît sans qu'il prenne la place du nom. */
+.row .value {
+  flex: none;
+  max-width: 50%;
+  color: var(--fg-faint);
+  font-size: 12px;
+}
+.empty {
+  padding: 16px;
+  color: var(--fg-faint);
+  text-align: center;
+}
+#count {
+  flex: 1;
+  color: var(--fg-dim);
+}

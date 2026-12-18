@@ -1,0 +1,20 @@
+[package]
+name = "pooka-annotate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Éditeur des captures de pooka : recadrer, flèches, texte, cadres, surligneur, flou, pastilles"
+
+[dependencies]
+# Texte de l'image enregistrée : le même moteur de glyphes qu'egui, avec la même police.
+ab_glyph = "0.2.32"
+arboard = "3.7.0"
+# Rendu OpenGL (glow) plutôt que wgpu, par défaut dans eframe : 8 Mo au lieu de 16, et bien assez
+# pour une image et quelques formes. Polices d'egui seulement : l'image enregistrée a la même.
+eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+egui = "0.37.0"
+epaint_default_fonts = "0.37.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+pooka-i18n = { path = "../../i18n" }
+rfd = "0.17.2"
+tiny-skia = "0.12.0"

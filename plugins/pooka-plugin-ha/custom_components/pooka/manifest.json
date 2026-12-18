@@ -1,0 +1,12 @@
+{
+  "domain": "pooka",
+  "name": "pooka",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["mobile_app"],
+  "documentation": "https://github.com/StudioHalley/pooka/blob/main/plugins/pooka-plugin-ha/README.md",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

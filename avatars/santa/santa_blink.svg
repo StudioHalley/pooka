@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petit père Noël : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Bonnet rouge à pompon, grosse barbe blanche, moustache (bouche dessous), joues roses,
+     manteau rouge bordé de blanc, ceinture noire à boucle dorée, bottes, cadeau dans la main.
+     Pas d'orbite : les paupières ont la couleur de la peau, la zone des yeux reste unie. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z"/>
+    </clipPath>
+    <clipPath id="coat-clip">
+      <path d="M760 1190 C630 1280 590 1450 610 1650 Q1000 1730 1390 1650 C1410 1450 1370 1280 1240 1190 C1160 1220 840 1220 760 1190 Z"/>
+    </clipPath>
+    <clipPath id="hat-clip">
+      <path d="M540 470 C550 250 760 125 1000 125 C1230 125 1440 190 1560 330 C1620 400 1650 480 1650 560 C1600 520 1530 480 1460 470 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- pantalon et bottes -->
+  <g id="leg-left">
+    <path d="M740 1600 L985 1600 L975 1790 L760 1790 Z" fill="#C21F33"/>
+    <path d="M940 1610 L934 1785" stroke="#A81C2E" stroke-width="22"/>
+    <path d="M752 1760 L982 1760 L986 1880 C986 1902 968 1910 946 1910 L712 1910 C676 1910 668 1880 698 1862 L752 1846 Z" fill="#2A2A32"/>
+    <path d="M748 1752 L986 1752 L986 1800 L748 1800 Z" fill="#3E3E48"/>
+    <path d="M684 1896 L986 1896" stroke="#16161C" stroke-width="24" stroke-linecap="round"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- manteau rouge, bien rond -->
+  <path d="M760 1190 C630 1280 590 1450 610 1650 Q1000 1730 1390 1650 C1410 1450 1370 1280 1240 1190 C1160 1220 840 1220 760 1190 Z" fill="#D7263D"/>
+  <g clip-path="url(#coat-clip)">
+    <path d="M1250 1180 C1360 1300 1400 1460 1400 1700 L1250 1700 C1290 1480 1280 1330 1200 1200 Z" fill="#A81C2E"/>
+    <path d="M760 1300 C700 1400 676 1500 672 1600" fill="none" stroke="#E8475A" stroke-width="26" stroke-linecap="round"/>
+    <!-- bordure blanche au milieu et en bas -->
+    <rect x="950" y="1200" width="100" height="520" fill="#F7F7F7"/>
+    <rect x="1020" y="1200" width="30" height="520" fill="#DCE1E8"/>
+    <path d="M590 1610 Q1000 1690 1410 1610 L1410 1720 L590 1720 Z" fill="#F7F7F7"/>
+    <path d="M590 1660 Q1000 1740 1410 1660 L1410 1720 L590 1720 Z" fill="#DCE1E8"/>
+  </g>
+  <!-- ceinture et boucle -->
+  <path d="M614 1470 Q1000 1530 1386 1470 L1390 1550 Q1000 1610 610 1550 Z" fill="#26262E"/>
+  <rect x="925" y="1470" width="150" height="120" rx="16" fill="#F2B83A"/>
+  <rect x="955" y="1498" width="90" height="64" rx="8" fill="#26262E"/>
+  <rect x="992" y="1512" width="40" height="18" rx="6" fill="#F2B83A"/>
+
+  <!-- bras gauche, le long du corps, gant blanc -->
+  <path d="M780 1250 C690 1310 640 1400 615 1490" fill="none" stroke="#D7263D" stroke-width="124" stroke-linecap="round"/>
+  <path d="M760 1320 C700 1380 670 1430 650 1500" fill="none" stroke="#A81C2E" stroke-width="32" stroke-linecap="round" opacity=".6"/>
+  <path d="M552 1460 L676 1500" stroke="#F7F7F7" stroke-width="56" stroke-linecap="round"/>
+  <circle cx="600" cy="1555" r="64" fill="#F7F7F7"/>
+  <path d="M556 1546 Q600 1528 646 1548" fill="none" stroke="#DCE1E8" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- bras droit : il tend un cadeau -->
+  <path d="M1220 1250 Q1360 1310 1450 1400" fill="none" stroke="#D7263D" stroke-width="124" stroke-linecap="round"/>
+  <path d="M1250 1310 Q1350 1350 1420 1420" fill="none" stroke="#A81C2E" stroke-width="32" stroke-linecap="round" opacity=".6"/>
+  <rect x="1500" y="1250" width="300" height="260" rx="20" fill="#2FA35A"/>
+  <rect x="1680" y="1250" width="120" height="260" rx="20" fill="#24854A"/>
+  <rect x="1500" y="1250" width="300" height="40" rx="14" fill="#3DBA6C"/>
+  <rect x="1628" y="1250" width="44" height="260" fill="#E8394E"/>
+  <path d="M1650 1250 C1590 1170 1520 1180 1540 1230 C1555 1265 1620 1260 1650 1250 Z M1650 1250 C1710 1170 1780 1180 1760 1230 C1745 1265 1680 1260 1650 1250 Z" fill="#E8394E"/>
+  <circle cx="1650" cy="1248" r="22" fill="#C42A3E"/>
+  <path d="M1408 1392 L1482 1462" stroke="#F7F7F7" stroke-width="56" stroke-linecap="round"/>
+  <circle cx="1520" cy="1430" r="64" fill="#F7F7F7"/>
+  <path d="M1478 1446 Q1520 1468 1564 1446" fill="none" stroke="#DCE1E8" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- oreilles -->
+  <g id="ear-left">
+    <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7D3B8"/>
+    <ellipse cx="508" cy="775" rx="28" ry="50" fill="#EBA98C"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tête : ombre en bas à droite, loin des yeux -->
+  <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#F7D3B8"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#EDB89B"/>
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" transform="translate(-55 -50)" fill="#F7D3B8"/>
+  </g>
+
+  <!-- joues roses, sous la zone des yeux -->
+  <ellipse cx="655" cy="872" rx="62" ry="40" fill="#FF8FA0" opacity=".55"/>
+  <ellipse cx="1345" cy="872" rx="62" ry="40" fill="#FF8FA0" opacity=".55"/>
+
+  <!-- cheveux blancs aux tempes -->
+  <g id="hair-left" fill="#ECEFF3">
+    <circle cx="540" cy="560" r="58"/>
+    <circle cx="518" cy="640" r="46"/>
+    <circle cx="618" cy="530" r="46"/>
+  </g>
+  <use href="#hair-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- grosse barbe : elle laisse la bouche à découvert -->
+  <g fill="#DCE1E8" transform="translate(16 20)">
+    <path d="M495 760 C470 900 500 1080 600 1200 C680 1300 820 1380 1000 1390 C1180 1380 1320 1300 1400 1200 C1500 1080 1530 900 1505 760 C1475 860 1420 930 1330 960 C1250 985 1180 990 1140 1000 C1130 1080 1080 1112 1000 1112 C920 1112 870 1080 860 1000 C820 990 750 985 670 960 C580 930 525 860 495 760 Z"/>
+    <circle cx="640" cy="1250" r="90"/><circle cx="790" cy="1350" r="90"/><circle cx="1000" cy="1395" r="90"/>
+    <circle cx="1210" cy="1350" r="90"/><circle cx="1360" cy="1250" r="90"/>
+  </g>
+  <g fill="#F7F7F7">
+    <path d="M495 760 C470 900 500 1080 600 1200 C680 1300 820 1380 1000 1390 C1180 1380 1320 1300 1400 1200 C1500 1080 1530 900 1505 760 C1475 860 1420 930 1330 960 C1250 985 1180 990 1140 1000 C1130 1080 1080 1112 1000 1112 C920 1112 870 1080 860 1000 C820 990 750 985 670 960 C580 930 525 860 495 760 Z"/>
+    <circle cx="640" cy="1250" r="90"/><circle cx="790" cy="1350" r="90"/><circle cx="1000" cy="1395" r="90"/>
+    <circle cx="1210" cy="1350" r="90"/><circle cx="1360" cy="1250" r="90"/>
+  </g>
+  <path d="M760 1180 Q800 1260 880 1290 M1240 1180 Q1200 1260 1120 1290 M1000 1200 L1000 1300" fill="none" stroke="#DCE1E8" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- bonnet : pointe qui retombe à droite, bordure de fourrure, pompon -->
+  <path d="M540 470 C550 250 760 125 1000 125 C1230 125 1440 190 1560 330 C1620 400 1650 480 1650 560 C1600 520 1530 480 1460 470 Z" fill="#D7263D"/>
+  <g clip-path="url(#hat-clip)">
+    <path d="M1300 150 C1460 200 1580 300 1650 560 L1460 470 C1440 330 1400 230 1300 150 Z" fill="#A81C2E"/>
+    <path d="M640 330 C700 240 800 190 900 172 C820 220 760 270 720 340 Z" fill="#E8475A"/>
+  </g>
+  <rect x="488" y="395" width="1024" height="112" rx="56" fill="#F7F7F7"/>
+  <path d="M520 470 Q1000 520 1480 470 L1480 490 C1480 500 1470 507 1456 507 L544 507 C530 507 520 500 520 490 Z" fill="#DCE1E8"/>
+  <circle cx="1655" cy="600" r="88" fill="#DCE1E8"/>
+  <circle cx="1645" cy="590" r="80" fill="#F7F7F7"/>
+
+  <!-- nez rond et rouge -->
+  <ellipse cx="1000" cy="900" rx="58" ry="48" fill="#F2A08A"/>
+  <ellipse cx="984" cy="884" rx="18" ry="12" fill="#FFD5C6"/>
+
+  <!-- moustache -->
+  <path d="M842 998 C830 952 890 922 944 934 C970 940 990 950 1000 960 C1010 950 1030 940 1056 934 C1110 922 1170 952 1158 998 C1136 1020 1090 1020 1048 1010 C1026 1005 1012 1000 1000 1000 C988 1000 974 1005 952 1010 C910 1020 864 1020 842 998 Z" fill="#DCE1E8" transform="translate(6 8)"/>
+  <path d="M842 998 C830 952 890 922 944 934 C970 940 990 950 1000 960 C1010 950 1030 940 1056 934 C1110 922 1170 952 1158 998 C1136 1020 1090 1020 1048 1010 C1026 1005 1012 1000 1000 1000 C988 1000 974 1005 952 1010 C910 1020 864 1020 842 998 Z" fill="#F7F7F7"/>
+
+  <g id="eyes" data-expression="blink"><g id="eye-left"><rect x="752.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#4A2A16"/></g><g id="eye-right"><rect x="1120.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#4A2A16"/></g></g>
+  <g transform="translate(0 12)"><path d="M925 1040 Q1000 1078 1075 1040" fill="none" stroke="#4A2A16" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

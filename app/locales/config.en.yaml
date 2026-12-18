@@ -1,0 +1,46 @@
+# Pooka configuration, created the first time Pooka ran. Pooka reloads it as soon as it changes.
+# Most settings can also be changed from the avatar's menu: right-click › Settings.
+
+# Characters: Pooka's own are already in the “Character” menu. A profile adds one of your own: a
+# folder of SVG files named <name>_neutral.svg, <name>_happy.svg… (recipe: avatars/README.md in
+# the Pooka repository), or a single SVG file (a still image).
+# profiles:
+#   my-character:
+#     svg: C:/Users/me/my-character   # a relative path starts from this file
+#     size: 300                       # longest side, in pixels
+#     follow: true                    # the eyes follow the mouse
+
+# Shortcuts, at the top of the avatar's menu: app (+ args), url, terminal, or items (a submenu).
+# menu:
+#   - label: Notepad
+#     app: notepad
+#   - label: My website
+#     url: https://example.com
+
+# Your own actions for files dropped on the avatar; {path}, {paths} and {dir} in args (without
+# them, the paths are added at the end).
+# files:
+#   - label: Open in VS Code
+#     app: code
+#     dirs: true
+
+# hotkey: Win+Alt+Space    # opens the menu (Cmd+Shift+Space on macOS)
+# updates: stable          # updates: stable, beta or off
+# animations: true         # false: the character stays still
+# gravity: false           # true: small, it falls and lands on windows and the taskbar
+# walk: false              # in gravity mode, true: it walks around
+# teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
+# language: auto           # fr, en…; auto: the system's
+
+# Plugins: each one adds something to pooka. Settings › Plugins turns them on or off; a plugin
+# turned off keeps its entry and settings here (enabled: false).
+plugins:
+  - name: pooka-plugin-screenshot      # screenshots, to annotate
+  - name: pooka-plugin-files           # what to do with files dropped on the avatar
+  - name: pooka-plugin-terminal        # a terminal next to the avatar
+#  - name: pooka-plugin-notifications  # Windows: system notifications, as speech bubbles
+#  - name: pooka-plugin-context        # the active window, in the Log (debug)
+#  - name: pooka-plugin-ha             # Home Assistant (address and token: Settings)
+#  - name: pooka-plugin-keep-awake     # keep the computer awake: no sleep
+#  - name: pooka-plugin-clock          # time, timers, stopwatch and alarms
+#  - name: pooka-plugin-web            # mini web apps in cards (Settings › Web)

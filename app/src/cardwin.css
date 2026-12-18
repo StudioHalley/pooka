@@ -1,0 +1,40 @@
+/* Carte détachée (cardwin.ts) : seule dans sa fenêtre transparente, collée en haut à gauche ; la
+   fenêtre prend sa taille. Pas de fondu ni de hauteur bornée : c'est la fenêtre qui apparaît. */
+.cardwin .live-card,
+.cardwin .live-card.visible {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300px;
+  box-sizing: border-box;
+  max-height: none;
+  margin: 0;
+  transition: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+/* Carte web : elle remplit la fenêtre, qu'on redimensionne ; la page prend la place qui reste. */
+.cardwin .live-card.web {
+  width: 100%;
+  height: 100%;
+}
+.cardwin .live-card.web .text {
+  display: flex;
+  flex-direction: column;
+}
+.cardwin .live-card.web .webbox {
+  flex: 1;
+  min-height: 60px;
+}
+/* Coin pour redimensionner une carte web. */
+.cardwin .grip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+.cardwin .live-card.web .grip {
+  display: block;
+}

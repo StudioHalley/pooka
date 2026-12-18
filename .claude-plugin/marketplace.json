@@ -1,0 +1,14 @@
+{
+  "name": "pooka",
+  "description": "Plugins de pooka, l'avatar qui t'observe pendant que tu travailles.",
+  "owner": {
+    "name": "StudioHalley"
+  },
+  "plugins": [
+    {
+      "name": "pooka",
+      "source": "./plugins/claude-code",
+      "description": "L'avatar pooka réagit à ce que fait Claude Code."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "pooka",
+        "description": "Ajoute un lecteur média et un bouton « Lock » à chaque PC où tourne pooka avec « Contrôle du PC » activé (Réglages › Home Assistant dans pooka). Les PC sont trouvés tout seuls."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "pooka est déjà configuré."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "pooka-i18n"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Traductions de pooka (cœur, pooka-mcp, plugins), au format Fluent"
+
+[dependencies]
+fluent-bundle = "0.16.0"
+fluent-syntax = "0.12.0"
+sys-locale = "0.3.2"
+unic-langid = "0.9.6"

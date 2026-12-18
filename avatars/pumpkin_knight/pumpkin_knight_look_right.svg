@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chevalier à tête de citrouille (Halloween) : source sans yeux. make.py remplace les marqueurs eyes et mouth
+     (voir avatars/README.md). Citrouille à côtes, tige et vrille ; orbites creusées (sombres, bord éclairé
+     par la bougie) où brillent les yeux ; armure d'acier, tabard et cape violets, bouclier à la citrouille,
+     épée levée. Les orbites sont unies : les paupières en ont la couleur, l'encre est claire. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 292 C1080 262 1180 262 1260 290 C1450 300 1580 470 1580 720 C1580 960 1440 1140 1240 1160 C1160 1172 1080 1168 1000 1158 C920 1168 840 1172 760 1160 C560 1140 420 960 420 720 C420 470 550 300 740 290 C820 262 920 262 1000 292 Z"/>
+    </clipPath>
+    <clipPath id="plate-clip">
+      <path d="M760 1190 C690 1280 665 1430 660 1600 Q1000 1660 1340 1600 C1335 1430 1310 1280 1240 1190 C1160 1220 840 1220 760 1190 Z"/>
+    </clipPath>
+    <!-- petite citrouille des armoiries -->
+    <g id="crest">
+      <ellipse cx="-34" cy="6" rx="40" ry="50" fill="#D2691E"/>
+      <ellipse cx="34" cy="6" rx="40" ry="50" fill="#D2691E"/>
+      <ellipse cx="0" cy="4" rx="40" ry="54" fill="#F28C28"/>
+      <path d="M0 -48 Q4 -70 18 -80" fill="none" stroke="#5E7A2E" stroke-width="12" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <!-- cape violette, derrière -->
+  <path d="M730 1200 C620 1400 560 1650 520 1890 Q1000 1950 1480 1890 C1440 1650 1380 1400 1270 1200 Z" fill="#4A2A6A"/>
+  <path d="M1270 1200 C1380 1400 1440 1650 1480 1890 Q1400 1905 1330 1912 C1320 1680 1290 1420 1210 1210 Z" fill="#3A1F55"/>
+
+  <!-- jambières et solerets -->
+  <g id="leg-left">
+    <path d="M770 1650 L985 1650 L975 1800 L782 1800 Z" fill="#B8C2CC"/>
+    <path d="M930 1656 L926 1796" stroke="#8E99A6" stroke-width="26"/>
+    <circle cx="866" cy="1720" r="44" fill="#D5DCE3"/>
+    <circle cx="866" cy="1720" r="22" fill="#8E99A6"/>
+    <path d="M770 1790 L980 1790 L984 1880 C984 1902 966 1910 944 1910 L712 1910 C676 1910 668 1882 698 1864 L770 1846 Z" fill="#8E99A6"/>
+    <path d="M770 1820 L982 1820 M740 1854 L982 1854" stroke="#6E7884" stroke-width="10"/>
+    <path d="M684 1898 L984 1898" stroke="#4E5662" stroke-width="22" stroke-linecap="round"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tassettes sous la cuirasse -->
+  <path d="M690 1580 Q1000 1640 1310 1580 L1320 1660 Q1000 1720 680 1660 Z" fill="#A3AEB9"/>
+  <path d="M700 1650 Q1000 1710 1300 1650 L1306 1700 Q1000 1760 694 1700 Z" fill="#8E99A6"/>
+
+  <!-- cuirasse -->
+  <path d="M760 1190 C690 1280 665 1430 660 1600 Q1000 1660 1340 1600 C1335 1430 1310 1280 1240 1190 C1160 1220 840 1220 760 1190 Z" fill="#B8C2CC"/>
+  <g clip-path="url(#plate-clip)">
+    <path d="M1240 1170 C1320 1300 1350 1450 1360 1690 L1230 1690 C1262 1480 1252 1320 1190 1190 Z" fill="#8E99A6"/>
+    <path d="M790 1260 C750 1360 728 1460 720 1580" fill="none" stroke="#E1E7ED" stroke-width="24" stroke-linecap="round"/>
+  </g>
+  <!-- tabard violet, ceinture, armoiries -->
+  <path d="M870 1214 L1130 1214 L1150 1740 L1000 1800 L850 1740 Z" fill="#5B3485"/>
+  <path d="M1080 1214 L1130 1214 L1150 1740 L1100 1760 Z" fill="#4A2A6A"/>
+  <path d="M870 1214 L1130 1214" stroke="#F2B83A" stroke-width="14"/>
+  <use href="#crest" transform="translate(1000 1380) scale(1.3)"/>
+  <rect x="680" y="1530" width="640" height="56" rx="20" fill="#5A3A22"/>
+  <rect x="955" y="1520" width="90" height="76" rx="12" fill="#F2B83A"/>
+  <rect x="975" y="1538" width="50" height="40" rx="6" fill="#5A3A22"/>
+
+  <!-- gorgerin : la citrouille y est posée -->
+  <path d="M820 1150 Q1000 1120 1180 1150 L1200 1220 Q1000 1260 800 1220 Z" fill="#8E99A6"/>
+  <path d="M830 1170 Q1000 1145 1170 1170" fill="none" stroke="#D5DCE3" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- bras gauche : bouclier à la citrouille -->
+  <path d="M790 1250 C720 1310 680 1380 660 1450" fill="none" stroke="#A3AEB9" stroke-width="118" stroke-linecap="round"/>
+  <ellipse cx="760" cy="1250" rx="120" ry="90" fill="#B8C2CC"/>
+  <path d="M664 1240 Q760 1200 856 1240" fill="none" stroke="#E1E7ED" stroke-width="16" stroke-linecap="round"/>
+  <path d="M430 1320 L720 1320 L720 1480 C720 1600 650 1670 575 1712 C500 1670 430 1600 430 1480 Z" fill="#B8C2CC"/>
+  <path d="M456 1344 L694 1344 L694 1480 C694 1586 634 1646 575 1682 C516 1646 456 1586 456 1480 Z" fill="#5B3485"/>
+  <path d="M575 1344 L575 1682 C634 1646 694 1586 694 1480 L694 1344 Z" fill="#4A2A6A"/>
+  <use href="#crest" transform="translate(575 1490) scale(1.25)"/>
+
+  <!-- bras droit levé : l'épée -->
+  <path d="M1215 1250 Q1350 1290 1440 1250" fill="none" stroke="#A3AEB9" stroke-width="118" stroke-linecap="round"/>
+  <ellipse cx="1240" cy="1250" rx="120" ry="90" fill="#B8C2CC"/>
+  <path d="M1144 1240 Q1240 1200 1336 1240" fill="none" stroke="#E1E7ED" stroke-width="16" stroke-linecap="round"/>
+  <g transform="rotate(22 1490 1230)">
+    <path d="M1466 1170 L1466 700 L1490 640 L1514 700 L1514 1170 Z" fill="#E1E7ED"/>
+    <path d="M1490 650 L1514 700 L1514 1170 L1490 1170 Z" fill="#B8C2CC"/>
+    <rect x="1390" y="1160" width="200" height="40" rx="16" fill="#C9A23A"/>
+    <rect x="1472" y="1196" width="36" height="110" rx="10" fill="#5A3A22"/>
+    <circle cx="1490" cy="1320" r="26" fill="#C9A23A"/>
+  </g>
+  <circle cx="1466" cy="1236" r="62" fill="#6E7884"/>
+  <path d="M1424 1250 Q1466 1270 1508 1250" fill="none" stroke="#8E99A6" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- tige et vrille -->
+  <path d="M1040 230 C1100 180 1170 210 1160 262 C1150 300 1100 296 1108 266" fill="none" stroke="#6DA43A" stroke-width="16" stroke-linecap="round"/>
+  <path d="M970 304 C962 240 980 186 1028 152 L1074 182 C1040 212 1030 254 1036 304 Z" fill="#5E7A2E"/>
+  <path d="M1036 304 C1030 254 1040 212 1074 182 L1052 168 C1016 200 1004 250 1010 304 Z" fill="#4A6024"/>
+  <path d="M960 262 C900 200 820 200 790 240 C840 270 910 280 960 262 Z" fill="#6DA43A"/>
+  <path d="M955 258 Q880 236 805 240" fill="none" stroke="#4E8A2A" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- citrouille : ombre en bas à droite, côtes -->
+  <path d="M1000 292 C1080 262 1180 262 1260 290 C1450 300 1580 470 1580 720 C1580 960 1440 1140 1240 1160 C1160 1172 1080 1168 1000 1158 C920 1168 840 1172 760 1160 C560 1140 420 960 420 720 C420 470 550 300 740 290 C820 262 920 262 1000 292 Z" fill="#F28C28"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 292 C1080 262 1180 262 1260 290 C1450 300 1580 470 1580 720 C1580 960 1440 1140 1240 1160 C1160 1172 1080 1168 1000 1158 C920 1168 840 1172 760 1160 C560 1140 420 960 420 720 C420 470 550 300 740 290 C820 262 920 262 1000 292 Z" fill="#D2691E"/>
+    <path d="M1000 292 C1080 262 1180 262 1260 290 C1450 300 1580 470 1580 720 C1580 960 1440 1140 1240 1160 C1160 1172 1080 1168 1000 1158 C920 1168 840 1172 760 1160 C560 1140 420 960 420 720 C420 470 550 300 740 290 C820 262 920 262 1000 292 Z" transform="translate(-50 -40)" fill="#F28C28"/>
+    <path d="M740 292 C610 480 600 960 760 1162 M1260 292 C1390 480 1400 960 1240 1162 M1000 292 C960 480 960 960 1000 1160" fill="none" stroke="#C85E14" stroke-width="18" stroke-linecap="round" opacity=".55"/>
+    <path d="M560 470 C520 560 505 660 510 760 M860 330 C830 380 812 430 806 470" fill="none" stroke="#FFAD5C" stroke-width="22" stroke-linecap="round"/>
+  </g>
+
+  <!-- orbites creusées : bord éclairé par la bougie, puis le creux, uni -->
+  <g id="socket-left">
+    <ellipse cx="808" cy="702" rx="152" ry="218" fill="#FFC861"/>
+    <ellipse cx="798" cy="690" rx="152" ry="218" fill="#2A1205"/>
+  </g>
+  <use href="#socket-left" transform="translate(2000 0) scale(-1 1)"/>
+  <!-- nez creusé -->
+  <path d="M1000 872 L1046 948 L954 948 Z" fill="#FFC861" transform="translate(8 10)"/>
+  <path d="M1000 872 L1046 948 L954 948 Z" fill="#2A1205"/>
+
+  <g id="eyes" data-expression="look_right"><g id="eye-left"><rect x="775.2090909090908" y="559.1" width="127.4" height="261.8" rx="63.7" fill="#FFE066"/></g><g id="eye-right"><rect x="1179.209090909091" y="559.1" width="127.4" height="261.8" rx="63.7" fill="#FFE066"/></g></g>
+  <g transform="translate(8 10)" fill="#FFC861"><path d="M790 990 Q1000 1060 1210 990 Q1170 1110 1000 1122 Q830 1110 790 990 Z"/></g><g fill="#2A1205"><path d="M790 990 Q1000 1060 1210 990 Q1170 1110 1000 1122 Q830 1110 790 990 Z"/></g><rect x="878" y="1004" width="46" height="44" rx="6" fill="#F28C28"/><rect x="1076" y="1004" width="46" height="44" rx="6" fill="#F28C28"/><rect x="978" y="1078" width="44" height="48" rx="6" fill="#F28C28"/>
+</svg>

@@ -1,0 +1,47 @@
+[package]
+name = "pooka-app"
+version = "0.1.21"
+edition = "2021"
+license = "MIT"
+# L'avatar ; `cargo run` et `tauri dev` le lancent lui.
+default-run = "pooka-app"
+
+[[bin]]
+name = "pooka-app"
+path = "src/main.rs"
+
+# Serveur MCP et hooks de Claude Code, programme console à part (voir src/bin/pooka-mcp/).
+[[bin]]
+name = "pooka-mcp"
+path = "src/bin/pooka-mcp/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+serde_json = "1"
+dirs = "6"
+tauri-plugin-global-shortcut = "2"
+base64 = "0.22"
+# Traductions (cœur, page, pooka-mcp), partagées avec les plugins : voir LOCALES.md.
+pooka-i18n = { path = "../../i18n" }
+tauri-plugin-updater = "2"
+
+[profile.release]
+strip = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Console", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Chemins des fichiers déposés sur la webview (voir dragdrop.rs) : mêmes versions que wry.
+webview2-com = "0.39"
+windows-core = "0.62"
+
+# Bouts propres à macOS (module `platform` de main.rs) : mêmes versions que tao.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSGeometry", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", features = ["NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSWorkspace"] }

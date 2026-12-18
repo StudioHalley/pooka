@@ -1,0 +1,9 @@
+[package]
+name = "pooka-plugin-web"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+pooka-i18n = { path = "../../i18n" }
+serde_json = "1.0.154"

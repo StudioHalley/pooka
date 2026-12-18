@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Fenêtre de l'avatar : événements (le glisser passe par les commandes drag_start et drag_end).",
+  "windows": ["avatar"],
+  "permissions": ["core:default"]
+}

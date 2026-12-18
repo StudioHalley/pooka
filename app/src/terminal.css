@@ -1,0 +1,117 @@
+/* Fenêtre du terminal : sa barre de titre (modes, réduire, agrandir, fermer), puis xterm.js sur
+   le reste, sur le fond du thème. */
+@import "./theme.css";
+
+/* Propres au terminal : hauteur de la barre de titre, et son fond, plus sombre que le reste. */
+:root {
+  --bar: 32px;
+  --bar-bg: #16171b;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--surface-solid);
+  overflow: hidden;
+  font: 12px var(--font);
+  color: var(--fg);
+  user-select: none;
+}
+body[data-mode="mini"] {
+  --bar: 26px;
+}
+#titlebar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  background: var(--bar-bg);
+}
+#title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg-faint);
+  pointer-events: none;
+}
+#modes {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  overflow: hidden;
+}
+#modes button {
+  border: 0;
+  background: transparent;
+  color: var(--fg-faint);
+  font: inherit;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+#modes button:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
+#modes button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.win {
+  width: 44px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.win svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.win:hover {
+  background: #2c2e35;
+}
+#close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+/* Mini : réduire et agrandir n'ont pas de sens (hors de la barre des tâches, taille fixe) ; le titre
+   laisse la place aux modes. Dock : pas de réduire ni d'agrandir non plus. */
+body[data-mode="mini"] #minimize,
+body[data-mode="mini"] #maximize,
+body[data-mode="dock"] #minimize,
+body[data-mode="dock"] #maximize,
+body[data-mode="mini"] #title {
+  display: none;
+}
+body[data-mode="mini"] #modes {
+  margin-right: auto;
+}
+body[data-mode="mini"] .win {
+  width: 34px;
+}
+#edge {
+  display: none;
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  cursor: ns-resize;
+  z-index: 1;
+}
+body[data-mode="dock"] #edge {
+  display: block;
+}
+#term {
+  position: absolute;
+  inset: calc(var(--bar) + 6px) 4px 4px 8px;
+}

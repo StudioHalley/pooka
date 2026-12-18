@@ -1,0 +1,35 @@
+/* Thème de Pooka : police, couleurs, arrondis et ombres communs à toutes les surfaces du cœur (menu,
+   cartes, cartes vivantes, barres, Journal, terminal). Sombre, celui du menu. Chargé en tête de
+   style.css, debug.css et terminal.css. Plus tard : réglable dans config.yaml (carte « Thèmes
+   réglables »). */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Fonds : panneau (un peu transparent sur le bureau), plein (fenêtres), relief (champ, bouton,
+     filtre du menu), survol. */
+  --surface: rgb(30 31 36 / 0.97);
+  --surface-solid: #1e1f24;
+  --surface-raised: rgb(255 255 255 / 0.06);
+  --surface-hover: rgb(255 255 255 / 0.1);
+  /* Traits : bord d'un panneau, bord d'un champ ou d'un bouton, rail d'une barre. */
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.16);
+  --track: rgb(255 255 255 / 0.14);
+  /* Texte : principal, secondaire, discret. */
+  --fg: #e8e8ec;
+  --fg-dim: #9da3b4;
+  --fg-faint: #8b90a0;
+  /* Accent (ligne active, bouton principal, barre), ce qui s'écrit dessus, et sa version claire pour
+     du texte sur le fond sombre. */
+  --accent: #3d6ff2;
+  --on-accent: #fff;
+  --accent-soft: #7fa2ff;
+  --focus: rgb(61 111 242 / 0.35);
+  --ok: #2e9e5b;
+  --error: #e5534b;
+  --radius: 12px;
+  --radius-small: 8px;
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  /* Bulle : claire, comme une bulle de bande dessinée. */
+  --bubble: #fff;
+  --on-bubble: #111;
+}

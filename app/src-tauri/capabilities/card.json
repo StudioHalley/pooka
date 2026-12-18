@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "card",
+  "description": "Cartes détachées (card.html) : événements, commandes des cartes ; la fenêtre se déplace, se redimensionne (carte web) et prend la taille de sa carte.",
+  "windows": ["card-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-set-size"
+  ]
+}

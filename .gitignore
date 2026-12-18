@@ -1,0 +1,6 @@
+target/
+__pycache__/
+/i18n/Cargo.lock
+
+# Notes et scripts privés du mainteneur (dépôt à part)
+/local/

@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>pooka – journal</title>
+    <link rel="stylesheet" href="/src/debug.css" />
+  </head>
+  <body>
+    <header>
+      <input id="filter" type="search" data-i18n-placeholder="journal-filter" spellcheck="false" />
+      <button id="pause" type="button" data-i18n="journal-pause"></button>
+      <button id="clear" type="button" data-i18n="journal-clear"></button>
+      <span id="count"></span>
+      <button id="pin" class="icon" type="button" data-i18n-title="journal-pin" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 11v3.5M4 11h8V9.8a1.4 1.4 0 0 0-.8-1.25L10 8V4h.6a1 1 0 0 0 0-2H5.4a1 1 0 0 0 0 2H6v4l-1.2.55A1.4 1.4 0 0 0 4 9.8Z" />
+        </svg>
+      </button>
+    </header>
+    <main id="log"></main>
+    <script type="module" src="/src/debug.ts"></script>
+  </body>
+</html>

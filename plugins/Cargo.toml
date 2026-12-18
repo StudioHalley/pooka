@@ -1,0 +1,20 @@
+# Workspace des plugins Rust : un seul `cargo build --release` ici, un seul target/ (les
+# dépendances communes, xcap, ureq, serde_json…, ne sont compilées qu'une fois) et un seul
+# Cargo.lock. Les exe vont dans plugins/target/release/, où Pooka les trouve.
+[workspace]
+resolver = "2"
+members = [
+    "pooka-annotate",
+    "pooka-plugin-clock",
+    "pooka-plugin-context",
+    "pooka-plugin-files",
+    "pooka-plugin-ha",
+    "pooka-plugin-keep-awake",
+    "pooka-plugin-notifications",
+    "pooka-plugin-screenshot",
+    "pooka-plugin-terminal",
+    "pooka-plugin-web",
+]
+
+[profile.release]
+strip = true

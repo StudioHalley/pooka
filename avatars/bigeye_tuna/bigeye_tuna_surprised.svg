@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thon obèse (bigeye tuna) : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Poisson dressé sur sa queue, vu de face : corps rond et fuselé (la tête et le corps ne font qu'un), dos bleu
+     nuit, ventre argenté séparé par une bande bleue irisée, grands yeux dans des orbites marine cerclées,
+     première dorsale jaune, longues pectorales en faux, pinnules jaunes bordées de noir, queue en croissant. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="body-clip">
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z"/>
+    </clipPath>
+    <clipPath id="belly-clip">
+      <path d="M300 900 C520 720 1480 720 1700 900 L1700 1700 L300 1700 Z"/>
+    </clipPath>
+    <clipPath id="tail-clip">
+      <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- queue en croissant, carènes sur le pédoncule -->
+  <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z" fill="#1E3D73"/>
+  <g clip-path="url(#tail-clip)">
+    <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z" transform="translate(20 22)" fill="#16305C"/>
+    <path d="M600 1850 C700 1720 860 1640 1000 1600" fill="none" stroke="#2E5A9C" stroke-width="22" stroke-linecap="round"/>
+  </g>
+  <path d="M890 1570 L1110 1570 L1070 1620 L930 1620 Z" fill="#16305C"/>
+
+  <!-- longues pectorales en faux, derrière le corps -->
+  <g id="pectoral-left">
+    <path d="M500 860 C380 880 270 990 210 1250 C320 1130 430 1060 530 1010 Z" fill="#1E3D73"/>
+    <path d="M500 880 C400 910 300 1020 230 1210 C300 1080 400 990 490 950 Z" fill="#2E5A9C"/>
+  </g>
+  <use href="#pectoral-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- pinnules jaunes bordées de noir, le long du bas du corps -->
+  <g id="finlets-left">
+    <path d="M572 1262 L520 1318 L608 1300 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M630 1330 L580 1392 L668 1366 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M694 1394 L650 1458 L734 1426 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M762 1450 L726 1516 L804 1478 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M832 1498 L806 1566 L874 1522 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+  <use href="#finlets-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- première dorsale jaune, en faux, derrière le haut du corps -->
+  <path d="M930 240 C940 150 990 90 1080 66 C1050 130 1060 190 1090 236 Z" fill="#F4C20D"/>
+  <path d="M1010 230 C1010 170 1030 120 1080 66 C1050 130 1060 190 1090 236 Z" fill="#D9A400"/>
+
+  <!-- corps : dos bleu nuit, ombre en bas à droite, reflet en haut à gauche -->
+  <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#1E3D73"/>
+  <g clip-path="url(#body-clip)">
+    <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#16305C"/>
+    <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" transform="translate(-45 -40)" fill="#1E3D73"/>
+    <path d="M560 470 C620 340 760 250 900 226" fill="none" stroke="#2E5A9C" stroke-width="40" stroke-linecap="round"/>
+    <!-- ventre argenté et bande bleue irisée -->
+    <g clip-path="url(#belly-clip)">
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#BCC9D6"/>
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" transform="translate(-45 -40)" fill="#DCE5EE"/>
+    </g>
+    <path d="M330 880 C540 712 1460 712 1670 880" fill="none" stroke="#4A90E2" stroke-width="30"/>
+    <!-- barres argentées pâles sur le ventre -->
+    <path d="M760 1180 l-14 70 M860 1200 l-10 70 M1140 1200 l10 70 M1240 1180 l14 70" stroke="#C8D4E0" stroke-width="14" stroke-linecap="round"/>
+  </g>
+  <!-- opercules (ouïes) de chaque côté du visage -->
+  <path d="M520 600 C470 720 480 880 560 1000 M1480 600 C1530 720 1520 880 1440 1000" fill="none" stroke="#0F2347" stroke-width="16" stroke-linecap="round" opacity=".55"/>
+
+  <!-- orbites : cercle argenté autour, creux marine uni derrière l'œil -->
+  <g id="orbit-left">
+    <ellipse cx="770" cy="620" rx="175" ry="244" fill="#6F8FB8"/>
+    <ellipse cx="770" cy="620" rx="155" ry="222" fill="#0E2145"/>
+  </g>
+  <use href="#orbit-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <g id="eyes" data-expression="surprised"><g id="eye-left"><rect x="673.1" y="433.0" width="193.79999999999998" height="374.00000000000006" rx="96.89999999999999" fill="#E8B830"/><rect x="709.922" y="526.5" width="120.15599999999999" height="187.00000000000003" rx="60.077999999999996" fill="#0B1020"/><circle cx="802.946" cy="545.2" r="17.441999999999997" fill="#fff"/></g><g id="eye-right"><rect x="1133.1" y="433.0" width="193.79999999999998" height="374.00000000000006" rx="96.89999999999999" fill="#E8B830"/><rect x="1169.922" y="526.5" width="120.15599999999999" height="187.00000000000003" rx="60.077999999999996" fill="#0B1020"/><circle cx="1262.946" cy="545.2" r="17.441999999999997" fill="#fff"/></g></g>
+  <g transform="translate(0 -30)"><ellipse cx="1000" cy="1068" rx="44" ry="56" fill="#8C2F4A" stroke="#14284D" stroke-width="16"/></g>
+</svg>

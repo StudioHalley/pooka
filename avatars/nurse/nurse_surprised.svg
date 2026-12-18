@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petite infirmière : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Chignon, coiffe blanche à croix turquoise (pas rouge : la croix rouge sur fond blanc est un emblème protégé),
+     tunique et pantalon turquoise, stéthoscope au cou, stylos à la poche, pansement à la main, baskets.
+     Pas d'orbite : les paupières ont la couleur de la peau, la zone des yeux reste unie. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z"/>
+    </clipPath>
+    <clipPath id="top-clip">
+      <path d="M760 1180 C690 1270 660 1430 650 1650 Q1000 1700 1350 1650 C1340 1430 1310 1270 1240 1180 C1160 1215 840 1215 760 1180 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- chignon et cheveux, derrière la tête -->
+  <circle cx="1000" cy="175" r="128" fill="#2B1D16"/>
+  <path d="M920 110 C960 80 1030 78 1070 104" fill="none" stroke="#4A3328" stroke-width="18" stroke-linecap="round"/>
+  <path d="M1000 200 C1330 200 1540 420 1540 700 C1540 760 1530 800 1515 830 L485 830 C470 800 460 760 460 700 C460 420 670 200 1000 200 Z" fill="#2B1D16"/>
+
+  <!-- pantalon et baskets -->
+  <g id="leg-left">
+    <path d="M760 1600 L985 1600 L972 1790 L776 1790 Z" fill="#35A39D"/>
+    <path d="M940 1610 L934 1785" stroke="#2E8F8A" stroke-width="20"/>
+    <path d="M766 1780 L980 1780 L984 1872 C984 1896 966 1906 944 1906 L716 1906 C680 1906 672 1876 702 1858 L766 1842 Z" fill="#F4F6F8"/>
+    <path d="M690 1892 L984 1892" stroke="#C9D2DB" stroke-width="26" stroke-linecap="round"/>
+    <path d="M800 1812 L860 1800 M806 1840 L866 1828" stroke="#9AA5B1" stroke-width="12" stroke-linecap="round"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tunique turquoise, col en V -->
+  <path d="M760 1180 C690 1270 660 1430 650 1650 Q1000 1700 1350 1650 C1340 1430 1310 1270 1240 1180 C1160 1215 840 1215 760 1180 Z" fill="#3FB6B0"/>
+  <g clip-path="url(#top-clip)">
+    <path d="M1240 1170 C1320 1300 1350 1450 1360 1690 L1230 1690 C1262 1480 1252 1320 1190 1190 Z" fill="#2E948F"/>
+    <path d="M790 1260 C750 1360 728 1460 720 1580" fill="none" stroke="#6FCFC9" stroke-width="22" stroke-linecap="round"/>
+  </g>
+  <path d="M870 1188 L1000 1350 L1130 1188 C1090 1204 910 1204 870 1188 Z" fill="#2E948F"/>
+  <path d="M894 1192 L1000 1322 L1106 1192 C1070 1204 930 1204 894 1192 Z" fill="#A86F4C"/>
+  <!-- poche et stylos -->
+  <rect x="784" y="1300" width="22" height="90" rx="10" fill="#2F6FD0"/>
+  <rect x="816" y="1290" width="22" height="100" rx="10" fill="#E8546A"/>
+  <rect x="750" y="1360" width="130" height="110" rx="14" fill="#35A39D"/>
+  <!-- stéthoscope au cou -->
+  <path d="M884 1196 C846 1290 858 1390 928 1432 C968 1452 1000 1466 1000 1510 M1116 1196 C1154 1290 1142 1390 1072 1432 C1032 1452 1000 1466 1000 1510 L1000 1560" fill="none" stroke="#3A3F4B" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="1000" cy="1592" r="42" fill="#9AA5B1"/>
+  <circle cx="994" cy="1586" r="28" fill="#D5DCE3"/>
+
+  <!-- bras gauche, le long du corps -->
+  <path d="M640 1350 L626 1490" stroke="#A86F4C" stroke-width="96" stroke-linecap="round"/>
+  <path d="M790 1240 C730 1280 690 1320 660 1370" fill="none" stroke="#3FB6B0" stroke-width="124" stroke-linecap="round"/>
+  <path d="M600 1390 L716 1420" stroke="#2E948F" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="626" cy="1534" r="60" fill="#A86F4C"/>
+  <path d="M586 1524 Q626 1508 668 1526" fill="none" stroke="#8E5A3B" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- bras droit levé : un pansement à la main -->
+  <path d="M1330 1290 Q1400 1270 1450 1210" fill="none" stroke="#A86F4C" stroke-width="96" stroke-linecap="round"/>
+  <path d="M1215 1240 Q1280 1280 1330 1290" fill="none" stroke="#3FB6B0" stroke-width="124" stroke-linecap="round"/>
+  <path d="M1318 1230 L1340 1350" stroke="#2E948F" stroke-width="22" stroke-linecap="round"/>
+  <g transform="rotate(-35 1540 1080)">
+    <rect x="1380" y="1025" width="320" height="110" rx="55" fill="#F2B49A"/>
+    <rect x="1490" y="1037" width="100" height="86" rx="14" fill="#FBE3D6"/>
+    <g fill="#D99A80">
+      <circle cx="1420" cy="1060" r="7"/><circle cx="1450" cy="1080" r="7"/><circle cx="1420" cy="1100" r="7"/>
+      <circle cx="1630" cy="1060" r="7"/><circle cx="1660" cy="1080" r="7"/><circle cx="1630" cy="1100" r="7"/>
+    </g>
+  </g>
+  <circle cx="1466" cy="1186" r="60" fill="#A86F4C"/>
+  <path d="M1424 1196 Q1466 1214 1508 1194" fill="none" stroke="#8E5A3B" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- oreilles, petites boucles dorées -->
+  <g id="ear-left">
+    <ellipse cx="497" cy="770" rx="60" ry="86" fill="#A86F4C"/>
+    <ellipse cx="508" cy="775" rx="28" ry="50" fill="#8E5A3B"/>
+    <circle cx="492" cy="852" r="16" fill="#F2C14E"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- cou -->
+  <rect x="932" y="1120" width="136" height="100" rx="30" fill="#8E5A3B"/>
+
+  <!-- tête : ombre en bas à droite, loin des yeux -->
+  <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#A86F4C"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#8E5A3B"/>
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" transform="translate(-55 -50)" fill="#A86F4C"/>
+  </g>
+
+  <!-- frange sur le côté, au-dessus de la zone des yeux -->
+  <path d="M500 700 C470 520 560 330 760 260 C900 210 1100 210 1240 260 C1440 330 1530 520 1500 700 C1470 620 1430 560 1380 525 C1330 500 1290 498 1240 502 C1150 470 1080 430 1020 396 C960 456 860 496 760 502 C700 508 640 530 600 576 C560 620 530 660 500 700 Z" fill="#2B1D16"/>
+  <path d="M1020 396 C1100 450 1180 480 1280 488 M980 300 C900 360 820 400 720 430" fill="none" stroke="#4A3328" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- coiffe blanche -->
+  <path d="M770 330 L805 178 L1195 178 L1230 330 Q1000 352 770 330 Z" fill="#F7F9FB"/>
+  <path d="M770 330 L784 270 Q1000 292 1216 270 L1230 330 Q1000 352 770 330 Z" fill="#DDE4EA"/>
+  <rect x="984" y="186" width="32" height="74" rx="6" fill="#2BA3A8"/>
+  <rect x="963" y="207" width="74" height="32" rx="6" fill="#2BA3A8"/>
+
+  <!-- nez -->
+  <ellipse cx="1000" cy="905" rx="30" ry="20" fill="#8E5A3B"/>
+
+  <g id="eyes" data-expression="surprised"><g id="eye-left"><rect x="743.04" y="549.75" width="145.92" height="280.5" rx="72.96" fill="#5A3A24"/><rect x="775.872" y="619.875" width="80.256" height="140.25" rx="40.128" fill="#160C06"/><circle cx="840.8064" cy="633.9" r="13.132799999999998" fill="#fff"/><path d="M753.2,593.4 Q729.2,577.6 716.8,576.5" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/><path d="M771.4,569.6 Q752.7,546.9 745.7,538.9" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/><path d="M798.1,555.8 Q787.0,529.1 787.7,517.0" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/></g><g id="eye-right"><rect x="1111.04" y="549.75" width="145.92" height="280.5" rx="72.96" fill="#5A3A24"/><rect x="1143.872" y="619.875" width="80.256" height="140.25" rx="40.128" fill="#160C06"/><circle cx="1208.8064" cy="633.9" r="13.132799999999998" fill="#fff"/><path d="M1246.8,593.4 Q1270.8,577.6 1283.2,576.5" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/><path d="M1228.6,569.6 Q1247.3,546.9 1254.3,538.9" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/><path d="M1201.9,555.8 Q1213.0,529.1 1212.3,517.0" fill="none" stroke="#2A1A12" stroke-width="14.6" stroke-linecap="round"/></g></g>
+  <g transform="translate(0 -20)"><ellipse cx="1000" cy="1068" rx="44" ry="56" fill="#6E2236" stroke="#2A1A12" stroke-width="16"/></g>
+</svg>

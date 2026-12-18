@@ -1,0 +1,1096 @@
+@import "./theme.css";
+
+/* La fenêtre est transparente : seuls l'avatar, la bulle et la carte sont visibles.
+   Ailleurs, les clics traversent (voir `updateClickThrough` dans main.ts). */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font-family: var(--font);
+}
+
+/* --size : plus grand côté de l'avatar, posé par main.ts. Il est centré : la fenêtre laisse de la
+   place de chaque côté, et layout.ts y pose la bulle, les cartes et le menu là où l'écran en a.
+   Rust compte aussi sur ce centrage (`move_avatar`). Le z-index en fait un contexte
+   d'empilement : les z-index de ses variantes restent dessous la bulle et la carte, qui
+   débordent sur son cadre. */
+#avatar {
+  position: absolute;
+  z-index: 0;
+  left: calc(50% - var(--size) / 2);
+  top: calc(50% - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+}
+
+/* Enveloppes des variantes : ce sont elles qui bougent, pas #avatar, dont le cadre reste fixe pour
+   placer la bulle, les cartes et le menu (layout.ts, live.ts) et pour le redimensionnement. Pivot
+   en bas au centre : le personnage pose sur ses pieds.
+   - #rig : le repos, toujours (respiration sur `scale`, flottement sur `translate`), mené par
+     main.ts à faible cadence (`idle`) ;
+   - #pose : l'expression affichée (`data-expr` de #avatar, posé par main.ts) et le saut du
+     double-clic. Une pose tenue (tête penchée…) passe par `rotate`/`translate`/`scale`, avec une
+     transition ; un mouvement par `transform`. Les deux se composent.
+   Coût : chaque image de la fenêtre transparente est chère (mesuré sous WebView2 : une animation
+   CSS sans fin, même en `steps()`, prend environ 25 % d'un cœur). Un mouvement s'arrête donc de
+   lui-même après quelques cycles, et une pose tenue ne coûte plus rien une fois en place. */
+#rig,
+#pose {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+/* Un calque à lui : le repos et le dandinement de la marche (main.ts) le penchent et l'étirent
+   sans redessiner les SVG. Mesuré en marche (mode gravité) : ~27 % d'un cœur sans, ~15 % avec. */
+#rig {
+  will-change: transform;
+}
+/* Téléportation (mode gravité) : il s'étire en disparaissant vers ses pieds, puis réapparaît en
+   rebondissant. gravity.rs déplace la fenêtre à 125 ms, quand il est invisible (`WARP`). */
+#rig.teleport {
+  animation: rig-teleport 340ms ease-in-out;
+}
+@keyframes rig-teleport {
+  30%,
+  45% {
+    transform: scale(0.1, 1.5);
+    opacity: 0;
+  }
+  75% {
+    transform: scale(1.12, 0.9);
+    opacity: 1;
+  }
+}
+#pose {
+  transition:
+    rotate 400ms ease,
+    translate 400ms ease,
+    scale 400ms ease;
+}
+
+/* Saut du double-clic : il s'accroupit, monte, s'écrase un peu en retombant. Il passe avant
+   l'animation de l'expression que `react()` vient de montrer (joie, amour…), qui reprend après. */
+#avatar[data-expr] #pose.jump {
+  animation: pose-jump 560ms ease-in-out;
+}
+@keyframes pose-jump {
+  15% {
+    transform: scale(1.05, 0.93);
+  }
+  45% {
+    transform: translateY(-9%) scale(0.97, 1.04);
+    animation-timing-function: ease-in;
+  }
+  70% {
+    transform: scale(1.04, 0.95);
+  }
+  85% {
+    transform: scale(0.99, 1.01);
+  }
+}
+
+/* En colère : il trépigne, trois salves. */
+#avatar[data-expr="angry"] #pose {
+  animation: pose-shake 1.8s linear 3;
+}
+@keyframes pose-shake {
+  0%,
+  30%,
+  100% {
+    transform: none;
+  }
+  5%,
+  15%,
+  25% {
+    transform: translateX(-1.4%) rotate(-1deg);
+  }
+  10%,
+  20% {
+    transform: translateX(1.4%) rotate(1deg);
+  }
+}
+/* Réfléchit : tête penchée, qui oscille à peine. */
+#avatar[data-expr="thinking"] #pose {
+  rotate: -5deg;
+  animation: pose-ponder 3.2s ease-in-out 2;
+}
+@keyframes pose-ponder {
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+/* Étourdi : il tangue. */
+#avatar[data-expr="dizzy"] #pose {
+  animation: pose-sway 1.6s ease-in-out 3;
+}
+@keyframes pose-sway {
+  25% {
+    transform: rotate(-6deg) translateX(-1%);
+  }
+  75% {
+    transform: rotate(6deg) translateX(1%);
+  }
+}
+/* Surpris : un sursaut, une fois. */
+#avatar[data-expr="surprised"] #pose {
+  animation: pose-startle 380ms ease-out;
+}
+@keyframes pose-startle {
+  35% {
+    transform: translateY(-4%) scale(0.98, 1.03);
+  }
+}
+/* Ravi : il sautille, trois fois. */
+#avatar[data-expr="joy"] #pose {
+  animation: pose-hop 700ms ease-in-out 3;
+}
+@keyframes pose-hop {
+  50% {
+    transform: translateY(-3%);
+  }
+}
+/* Amoureux : il palpite, deux battements puis un repos, trois fois. */
+#avatar[data-expr="love"] #pose {
+  animation: pose-heartbeat 1.3s ease-in-out 3;
+}
+@keyframes pose-heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  12%,
+  30% {
+    transform: scale(1.035);
+  }
+}
+/* Triste : il s'affaisse. */
+#avatar[data-expr="sad"] #pose {
+  scale: 1.02 0.97;
+}
+/* Endormi : il pique du nez, lentement. */
+#avatar[data-expr="sleepy"] #pose {
+  rotate: 3deg;
+  animation: pose-doze 5s ease-in-out 2;
+}
+@keyframes pose-doze {
+  50% {
+    transform: rotate(2deg) translateY(1%);
+  }
+}
+
+/* Parties animées des personnages : classes `anim-*` de leurs SVG, pivot dans le SVG
+   (`transform-origin` en unités du dessin ; voir avatars/README.md). Les 15 faces bougent ensemble,
+   en phase : rien ne saute quand l'expression change. Jamais sans fin (le coût) : un petit geste de
+   temps en temps (`fidget`, posé par main.ts), ou le temps d'une expression ; les règles des
+   expressions viennent après, elles l'emportent. */
+#avatar.fidget .anim-tail {
+  animation: tail-wag 900ms ease-in-out 2;
+}
+#avatar[data-expr="happy"] .anim-tail,
+#avatar[data-expr="joy"] .anim-tail,
+#avatar[data-expr="love"] .anim-tail {
+  animation: tail-wag 600ms ease-in-out 4;
+}
+#avatar[data-expr="angry"] .anim-tail {
+  animation: tail-lash 300ms ease-in-out 8;
+}
+/* Queue : battement de part et d'autre de sa position, autour de sa base. */
+@keyframes tail-wag {
+  25% {
+    transform: rotate(-9deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes tail-lash {
+  50% {
+    transform: rotate(-6deg);
+  }
+}
+
+/* Réglage `animations: false` (main.ts) : plus rien ne bouge dans le personnage, ni ne penche. */
+.still #rig,
+.still #rig * {
+  animation: none !important;
+}
+.still #pose {
+  rotate: none !important;
+  translate: none !important;
+  scale: none !important;
+  transition: none;
+}
+
+/* Toutes les variantes sont empilées. `.on` apparaît en fondu court par-dessus `.under`,
+   l'ancienne, qui reste opaque dessous pendant le fondu ; les autres sont cachées d'un coup. */
+.face {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.face.under {
+  opacity: 1;
+  z-index: 0;
+}
+.face.on {
+  opacity: 1;
+  z-index: 1;
+  pointer-events: auto;
+  transition: opacity 70ms linear;
+}
+/* Aperçu d'un autre personnage (menu « Personnage ») : l'actuel est caché dessous, intact. */
+#avatar.previewing .face:not(.preview) {
+  visibility: hidden;
+}
+.face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Au-dessus de la pile des cartes des plugins (#live), qui peut les chevaucher : une question
+   attend sa réponse. */
+#bubble,
+#card {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  transform-origin: bottom left;
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+#bubble.visible,
+#card.visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+#bubble {
+  color: var(--on-bubble);
+  background: var(--bubble);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 0.28);
+  max-width: 260px;
+  padding: 12px 18px;
+  border-radius: 22px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+/* Queue de la bulle, vers la tête de l'avatar. */
+#bubble::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  bottom: -12px;
+  border-width: 14px 10px 0 4px;
+  border-style: solid;
+  border-color: var(--bubble) transparent transparent transparent;
+}
+/* Placées par layout.ts (`data-side`) : à gauche de la tête, la queue et l'origine du fondu
+   passent à droite ; à côté de l'avatar, pas de queue. */
+#bubble[data-side="above-left"],
+#card[data-side="above-left"] {
+  transform-origin: bottom right;
+}
+#bubble[data-side="above-left"]::after {
+  left: auto;
+  right: 14px;
+  border-width: 14px 4px 0 10px;
+}
+#bubble[data-side="left"]::after,
+#bubble[data-side="right"]::after {
+  display: none;
+}
+
+#card {
+  width: 300px;
+  padding: 14px 16px 12px;
+  border-radius: var(--radius);
+  color: var(--fg);
+  /* Plein : la carte passe sur la pile des cartes vivantes, qui se devinerait à travers. */
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+#card .title {
+  font-size: 16px;
+  font-weight: 600;
+  padding-right: 20px;
+}
+#card .body {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  color: var(--fg-dim);
+}
+#card .actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#card button {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--fg);
+  cursor: pointer;
+}
+#card button:hover {
+  background: var(--surface-hover);
+}
+#card button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+#card button.primary:hover {
+  filter: brightness(1.12);
+}
+#card .close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  font-size: 16px;
+  color: var(--fg-faint);
+}
+#card .close:hover {
+  background: none;
+  color: var(--fg);
+}
+
+/* Carte de saisie (field.ts) : le champ entre le texte et les boutons Valider / Annuler. */
+#card.input .body:empty {
+  display: none;
+}
+#card .field {
+  position: relative;
+  margin: 10px 0 12px;
+}
+#card .field input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: var(--surface-raised);
+  outline: none;
+  user-select: text;
+}
+#card .field.secret input {
+  padding-right: 72px;
+}
+#card .field input:focus,
+#card .options:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+#card .field.invalid input,
+#card .field.invalid.options {
+  border-color: var(--error);
+}
+#card .field.invalid input:focus,
+#card .field.invalid.options:focus {
+  box-shadow: 0 0 0 3px rgb(229 83 75 / 0.3);
+}
+#card .field .hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+#card .field .hint:empty {
+  display: none;
+}
+#card .field.invalid .hint {
+  color: var(--error);
+}
+#card .field .eye {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 3px 8px;
+  border: none;
+  background: none;
+  font-size: 12px;
+  color: var(--accent-soft);
+}
+/* Choix dans une liste : une ligne par valeur, la choisie en bleu ; au-delà de 5, elle défile. */
+#card .options {
+  position: relative;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  outline: none;
+}
+#card .options::-webkit-scrollbar {
+  width: 6px;
+}
+#card .options::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+#card .option {
+  height: 30px;
+  line-height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#card .option:hover {
+  background: var(--surface-hover);
+}
+#card .option.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* Oui / non : un interrupteur, la case elle-même cachée. */
+#card .switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#card .switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+#card .switch .track {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--line-strong);
+  transition: background 120ms ease;
+}
+#card .switch .track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 120ms ease;
+}
+#card .switch input:checked + .track {
+  background: var(--accent);
+}
+#card .switch input:checked + .track::after {
+  transform: translateX(16px);
+}
+#card .switch input:focus + .track {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* Cartes vivantes des plugins (live.ts), à côté de l'avatar (placées par layout.ts) : apparaissent
+   et disparaissent en fondu. La pile monte depuis le bas de l'avatar, ou descend (`.down`) quand
+   il est en haut de l'écran. */
+#live {
+  position: absolute;
+  z-index: 1;
+  width: 300px;
+  display: flex;
+  flex-direction: column-reverse;
+  pointer-events: none;
+}
+#live.down {
+  flex-direction: column;
+}
+.live-card {
+  display: flex;
+  gap: 10px;
+  border-radius: var(--radius);
+  color: var(--fg);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line), 0 3px 14px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  /* Cachée, elle ne prend pas de place : les autres cartes descendent pendant le fondu. */
+  overflow: hidden;
+  max-height: 0;
+  padding: 0 10px;
+  margin-top: 0;
+  transition: opacity 400ms ease, transform 400ms ease, max-height 400ms ease, padding 400ms ease, margin 400ms ease;
+}
+.live-card.visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  max-height: 200px;
+  padding: 10px;
+  margin-top: 8px;
+  /* Le menu de l'engrenage peut déborder de la carte ; le repli, lui, reste rogné. */
+  overflow: visible;
+}
+/* En haut à droite, discrets : l'engrenage (menu des actions secondaires et du mode d'affichage),
+   s'il y a lieu, puis × qui ferme la carte. */
+.live-card {
+  position: relative;
+}
+/* Carte au menu ouvert au-dessus de ses voisines, qui le couvriraient sinon. */
+.live-card:has(.menu.open) {
+  z-index: 2;
+}
+.live-card .corner {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+}
+.live-card .corner button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 20px;
+  padding: 0 5px;
+  border: none;
+  background: none;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--fg-faint);
+  cursor: pointer;
+}
+.live-card .corner button:hover {
+  color: var(--fg);
+}
+.live-card .corner svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.live-card .menu {
+  display: none;
+  position: absolute;
+  top: 24px;
+  right: 6px;
+  flex-direction: column;
+  padding: 3px;
+  border-radius: var(--radius-small);
+  background: var(--surface-solid);
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 10px rgb(0 0 0 / 0.35);
+}
+.live-card .menu.open {
+  display: flex;
+}
+.live-card .menu button {
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.live-card .menu button:hover {
+  background: var(--surface-hover);
+}
+/* Mode d'affichage : coché, comme dans le menu de l'avatar ; séparé des actions du plugin. */
+.live-card .menu .check {
+  display: inline-block;
+  width: 14px;
+  margin-right: 4px;
+  color: var(--accent-soft);
+}
+.live-card .menu .sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--line);
+}
+.live-card .art {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.live-card .text {
+  min-width: 0;
+  flex: 1;
+}
+/* Titre, et texte de la progression à droite ; place laissée au × (et à l'engrenage) en haut à
+   droite. */
+.live-card .head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-right: 24px;
+}
+.live-card.has-gear .head {
+  padding-right: 46px;
+}
+/* Carte web : une page dans un cadre, sous le titre ; un bouton de plus en haut à droite (le
+   clavier), allumé tant que la page l'a. La carte est aussi haute que son cadre le demande. */
+.live-card.web .head {
+  padding-right: 48px;
+}
+.live-card.web.has-gear .head {
+  padding-right: 70px;
+}
+.live-card.web.visible {
+  max-height: 660px;
+}
+.live-card .webbox {
+  display: none;
+  margin-top: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.live-card.web .webbox {
+  display: block;
+}
+.live-card .webbox iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.live-card .corner .kbd.on {
+  color: var(--accent-soft);
+}
+.live-card .ptext {
+  flex: none;
+  font-size: 12px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.live-card .ptext:empty {
+  display: none;
+}
+.live-card .title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-card .subtitle,
+.live-card .body {
+  font-size: 13px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Le texte d'une carte (une notification, par exemple) tient sur trois lignes au plus. */
+.live-card .body {
+  color: var(--fg-dim);
+  font-size: 12px;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+/* Valeurs en gros (`stats`) : une température et sa consigne, côte à côte, étiquette dessous. */
+.live-card .stats {
+  display: flex;
+  gap: 18px;
+  margin-top: 4px;
+}
+.live-card .stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.live-card .stat .value {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.live-card .stat.accent .value {
+  color: var(--accent-soft);
+}
+.live-card .stat .label {
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+/* Barre de progression : bleue, verte une fois finie, rouge en erreur ; sans valeur connue, un
+   segment va et vient. */
+.live-card .bar {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.live-card .fill {
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 300ms ease, background 300ms ease;
+}
+.live-card .bar.indeterminate .fill {
+  width: 35%;
+  animation: live-sweep 1.3s ease-in-out infinite;
+}
+@keyframes live-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+.live-card[data-state="done"] .fill {
+  background: var(--ok);
+}
+.live-card[data-state="error"] .fill {
+  background: var(--error);
+}
+/* En erreur, le rail aussi est rouge : visible même arrêtée à 0 %. */
+.live-card[data-state="error"] .bar {
+  background: rgb(229 83 75 / 0.3);
+}
+/* Forme compacte des barres : titre et barre, pour en empiler plusieurs. */
+.live-card.compact .art,
+.live-card.compact .body {
+  display: none;
+}
+.live-card.compact.visible {
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.live-card.compact .title {
+  font-size: 13px;
+}
+.live-card.over {
+  display: none;
+}
+/* « + N autres en cours », au bout de la pile. */
+.live-more {
+  display: none;
+  align-self: center;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--surface);
+}
+.live-more.visible {
+  display: block;
+}
+.live-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.live-card .buttons {
+  display: flex;
+  gap: 6px;
+}
+/* Curseurs (volume, luminosité…) : la place qui reste à côté des boutons, ou une ligne à eux
+   quand elle est trop étroite. */
+.live-card .sliders {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.live-card .buttons:empty,
+.live-card .sliders:empty,
+.live-card .slabel:empty,
+.live-card .svalue:empty {
+  display: none;
+}
+.live-card .slider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-card .slabel {
+  flex: none;
+  font-size: 13px;
+}
+.live-card .svalue {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Rail comme celui des barres de progression, rempli jusqu'au bouton (`--fill`, tenu par live.ts). */
+.live-card .slider input {
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.live-card .slider input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--fill, 0%) 100% no-repeat, var(--track);
+}
+.live-card .slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.live-card .slider input:focus-visible {
+  outline: none;
+}
+.live-card .slider input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.live-card button {
+  font: inherit;
+  font-size: 15px;
+  min-width: 34px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--fg);
+  cursor: pointer;
+}
+.live-card button:hover {
+  background: var(--surface-hover);
+}
+/* Bouton à icône (`icon` d'une action) : le libellé est dans l'infobulle. */
+.live-card button.icon {
+  display: grid;
+  place-items: center;
+  padding: 4px 9px;
+}
+.live-card button.icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Redimensionnement (resize.ts) : cadre pointillé autour de l'avatar, et l'aide à côté (placée par
+   layout.ts). */
+#avatar.resizing {
+  outline: 2px dashed rgb(61 111 242 / 0.85);
+  outline-offset: 6px;
+  border-radius: 10px;
+}
+#resize-hint {
+  position: absolute;
+  z-index: 3;
+  padding: 6px 12px;
+  border-radius: 10px;
+  color: var(--fg);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 110ms ease;
+  pointer-events: none;
+}
+#resize-hint.visible {
+  opacity: 1;
+}
+#resize-hint b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Menu maison (menu.ts) : panneau sombre compact, 4 lignes visibles, filtre en tête. */
+#menu {
+  position: absolute;
+  z-index: 3;
+  /* Au plus la place gardée de chaque côté de l'avatar (AROUND dans main.rs), moins l'écart. */
+  width: 320px;
+  padding: 6px;
+  border-radius: var(--radius);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  opacity: 0;
+  transform: scale(0.97);
+  transform-origin: top left;
+  transition: opacity 110ms ease, transform 110ms ease;
+  pointer-events: none;
+}
+#menu[data-side="left"] {
+  transform-origin: top right;
+}
+#menu.open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+#menu .search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+}
+#menu .back {
+  color: var(--fg-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+#menu .back:hover {
+  color: var(--on-accent);
+}
+/* Titre du menu des fichiers déposés : leur nom, coupé s'il est long. */
+#menu .back.heading {
+  cursor: default;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#menu .back.heading:hover {
+  color: var(--fg-dim);
+}
+#menu input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+#menu input::placeholder {
+  color: var(--fg-faint);
+}
+#menu .list {
+  position: relative;
+  margin-top: 6px;
+  transition: height 90ms ease;
+}
+#menu .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#menu .row.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+#menu .check {
+  width: 14px;
+  flex: none;
+  text-align: center;
+  color: var(--accent-soft);
+}
+#menu .row.active .check {
+  color: var(--on-accent);
+}
+/* Quand on filtre, chaque élément a son chemin sur une deuxième ligne (FILTER dans menu.ts). */
+#menu.filtering .row {
+  height: 42px;
+}
+#menu .label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#menu .line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#menu .path {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+/* Ligne active trop longue : elle défile jusqu'à sa fin, puis revient (`slideActive`). */
+#menu .line.slide {
+  text-overflow: clip;
+}
+#menu .line.slide .text {
+  display: inline-block;
+  animation: menu-slide var(--slide-time) ease-in-out 0.6s infinite alternate;
+}
+@keyframes menu-slide {
+  0%,
+  15% {
+    transform: none;
+  }
+  85%,
+  100% {
+    transform: translateX(var(--shift));
+  }
+}
+#menu .row.active .path {
+  color: rgb(255 255 255 / 0.75);
+}
+#menu .chev {
+  color: var(--fg-faint);
+}
+#menu .row.active .chev {
+  color: var(--on-accent);
+}
+#menu .empty {
+  padding: 8px 10px;
+  color: var(--fg-faint);
+}
+/* Barre de défilement : où l'on est dans la liste. */
+#menu .bar {
+  position: absolute;
+  right: -3px;
+  width: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.25);
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>pooka</title>
+    <link rel="stylesheet" href="/src/picker.css" />
+  </head>
+  <body>
+    <header>
+      <input id="filter" type="search" data-i18n-placeholder="picker-filter" spellcheck="false" />
+      <nav id="groups"></nav>
+    </header>
+    <main id="list"></main>
+    <footer>
+      <span id="count"></span>
+      <button id="cancel" type="button" data-i18n="button-cancel"></button>
+      <button id="save" class="primary" type="button" data-i18n="button-save"></button>
+    </footer>
+    <script type="module" src="/src/picker.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "picker",
+  "description": "Fenêtres des réglages, de sélection d'une liste (picker.html) et en grille d'une table (table.html) : leurs commandes et l'événement qui les recharge.",
+  "windows": ["picker", "table"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Petit astronaute : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Casque de verre rond, combinaison blanche, boîtier de commande, sac à dos, il fait coucou ;
+     une planète à anneau et des étoiles autour. Pas d'orbite : les paupières ont la couleur de la peau.
+     Les reflets du verre passent devant, loin des yeux. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="head-clip">
+      <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z"/>
+    </clipPath>
+    <clipPath id="suit-clip">
+      <path d="M720 1220 C660 1320 640 1460 650 1650 Q1000 1700 1350 1650 C1360 1460 1340 1320 1280 1220 Z"/>
+    </clipPath>
+    <clipPath id="glass-clip">
+      <circle cx="1000" cy="700" r="590"/>
+    </clipPath>
+    <!-- étoile scintillante à quatre branches, centrée sur l'origine -->
+    <path id="sparkle" d="M0 -60 Q8 -8 60 0 Q8 8 0 60 Q-8 8 -60 0 Q-8 -8 0 -60 Z" fill="#FFD447"/>
+  </defs>
+
+  <!-- l'espace autour : planète à anneau, étoiles -->
+  <circle cx="1730" cy="300" r="84" fill="#F2A04A"/>
+  <path d="M1730 216 A84 84 0 0 1 1814 300 A84 84 0 0 1 1740 383 C1790 330 1790 260 1730 216 Z" fill="#D9802B"/>
+  <ellipse cx="1730" cy="300" rx="150" ry="36" transform="rotate(-20 1730 300)" fill="none" stroke="#F7D27A" stroke-width="18"/>
+  <use href="#sparkle" transform="translate(270 280) scale(.8)"/>
+  <use href="#sparkle" transform="translate(1830 700) scale(.55)"/>
+  <use href="#sparkle" transform="translate(190 700) scale(.45)"/>
+  <use href="#sparkle" transform="translate(1560 110) scale(.4)"/>
+
+  <!-- sac à dos, derrière -->
+  <rect x="600" y="1210" width="800" height="380" rx="60" fill="#AEB8C6"/>
+  <rect x="1300" y="1210" width="100" height="380" rx="40" fill="#8C97A8"/>
+
+  <!-- jambes et bottes -->
+  <g id="leg-left">
+    <path d="M862 1620 L852 1790" fill="none" stroke="#CDD5E0" stroke-width="176" stroke-linecap="round"/>
+    <path d="M856 1610 L846 1780" fill="none" stroke="#F2F4F8" stroke-width="160" stroke-linecap="round"/>
+    <path d="M772 1712 Q850 1738 928 1712" fill="none" stroke="#AEB8C6" stroke-width="16" stroke-linecap="round"/>
+    <path d="M700 1868 C700 1810 760 1790 840 1790 C920 1790 970 1810 975 1868 Z" fill="#E4E9F0"/>
+    <rect x="690" y="1858" width="300" height="50" rx="25" fill="#8C97A8"/>
+  </g>
+  <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- combinaison -->
+  <path d="M720 1220 C660 1320 640 1460 650 1650 Q1000 1700 1350 1650 C1360 1460 1340 1320 1280 1220 Z" fill="#F2F4F8"/>
+  <g clip-path="url(#suit-clip)">
+    <path d="M1280 1200 C1350 1330 1370 1480 1360 1700 L1230 1700 C1262 1500 1250 1340 1200 1220 Z" fill="#CDD5E0"/>
+    <path d="M760 1300 C720 1400 705 1500 700 1600" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+    <path d="M640 1570 Q1000 1612 1360 1570 L1360 1620 Q1000 1662 640 1620 Z" fill="#3F7CC4"/>
+  </g>
+  <rect x="968" y="1582" width="64" height="50" rx="10" fill="#D7DCE4"/>
+  <!-- boîtier de commande -->
+  <rect x="870" y="1320" width="260" height="160" rx="26" fill="#AEB8C6"/>
+  <rect x="884" y="1334" width="232" height="132" rx="18" fill="#8C97A8"/>
+  <circle cx="935" cy="1375" r="22" fill="#E0453A"/>
+  <circle cx="1000" cy="1375" r="22" fill="#F2C531"/>
+  <circle cx="1065" cy="1375" r="22" fill="#5BB0F2"/>
+  <rect x="912" y="1418" width="176" height="28" rx="10" fill="#7BE07B"/>
+  <!-- écusson à fusée sur la poitrine -->
+  <g transform="translate(-445 90)">
+    <circle cx="1225" cy="1330" r="46" fill="#3F7CC4"/>
+    <path d="M1225 1298 C1240 1312 1244 1335 1238 1356 L1212 1356 C1206 1335 1210 1312 1225 1298 Z" fill="#FFFFFF"/>
+    <path d="M1212 1356 L1225 1372 L1238 1356 Z" fill="#F2A04A"/>
+  </g>
+
+  <!-- casque de verre, derrière la tête -->
+  <circle cx="1000" cy="700" r="590" fill="#D6ECFB"/>
+  <g clip-path="url(#glass-clip)">
+    <path d="M1590 700 A590 590 0 0 1 1000 1290 A590 590 0 0 1 560 1092 C760 1200 1300 1160 1590 700 Z" fill="#BFDDF4"/>
+  </g>
+  <circle cx="1000" cy="700" r="590" fill="none" stroke="#EEF4FA" stroke-width="26"/>
+  <!-- col du casque -->
+  <ellipse cx="1000" cy="1240" rx="340" ry="80" fill="#8C97A8"/>
+  <ellipse cx="1000" cy="1226" rx="310" ry="58" fill="#AEB8C6"/>
+
+  <!-- bras gauche : il fait coucou -->
+  <path d="M740 1270 Q560 1330 505 1150" fill="none" stroke="#CDD5E0" stroke-width="134" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M740 1262 Q570 1318 512 1150" fill="none" stroke="#F2F4F8" stroke-width="118" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M552 1236 Q600 1266 640 1236" fill="none" stroke="#AEB8C6" stroke-width="14" stroke-linecap="round"/>
+  <rect x="440" y="1108" width="136" height="44" rx="22" fill="#3F7CC4"/>
+  <ellipse cx="505" cy="1060" rx="72" ry="64" fill="#DDE3EC"/>
+  <rect x="446" y="964" width="34" height="84" rx="17" transform="rotate(-14 463 1006)" fill="#DDE3EC"/>
+  <rect x="486" y="948" width="34" height="92" rx="17" fill="#DDE3EC"/>
+  <rect x="526" y="954" width="34" height="88" rx="17" transform="rotate(10 543 998)" fill="#DDE3EC"/>
+  <rect x="566" y="1004" width="32" height="70" rx="16" transform="rotate(40 582 1039)" fill="#DDE3EC"/>
+
+  <!-- bras droit, main sur la hanche -->
+  <path d="M1262 1270 Q1440 1360 1380 1520" fill="none" stroke="#CDD5E0" stroke-width="134" stroke-linecap="round"/>
+  <path d="M1255 1262 Q1425 1350 1372 1512" fill="none" stroke="#F2F4F8" stroke-width="118" stroke-linecap="round"/>
+  <path d="M1360 1330 Q1400 1370 1380 1410" fill="none" stroke="#AEB8C6" stroke-width="14" stroke-linecap="round"/>
+  <rect x="1310" y="1508" width="136" height="44" rx="22" fill="#3F7CC4"/>
+  <ellipse cx="1370" cy="1580" rx="70" ry="60" fill="#DDE3EC"/>
+
+  <!-- oreilles -->
+  <g id="ear-left">
+    <ellipse cx="497" cy="770" rx="60" ry="86" fill="#B9805A"/>
+    <ellipse cx="508" cy="775" rx="28" ry="50" fill="#9C6844"/>
+  </g>
+  <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- tête : ombre en bas à droite, loin des yeux -->
+  <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#B9805A"/>
+  <g clip-path="url(#head-clip)">
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" fill="#9C6844"/>
+    <path d="M1000 230 C1310 230 1510 440 1510 710 C1510 925 1385 1090 1210 1148 C1140 1170 1070 1180 1000 1180 C930 1180 860 1170 790 1148 C615 1090 490 925 490 710 C490 440 690 230 1000 230 Z" transform="translate(-55 -50)" fill="#B9805A"/>
+  </g>
+
+  <!-- cheveux courts et frisés -->
+  <path d="M512 610 C495 380 700 222 1000 220 C1300 222 1505 380 1488 610 C1460 545 1425 505 1385 478 C1352 506 1302 506 1270 476 C1232 506 1182 510 1140 478 C1100 508 1050 508 1000 480 C950 508 900 508 860 478 C818 510 768 506 730 476 C698 506 648 506 615 478 C575 505 540 545 512 610 Z" fill="#2B1D14"/>
+  <g fill="#3E2B1E">
+    <circle cx="760" cy="330" r="34"/><circle cx="880" cy="290" r="30"/><circle cx="1010" cy="280" r="32"/>
+    <circle cx="1140" cy="296" r="30"/><circle cx="1260" cy="336" r="32"/><circle cx="680" cy="410" r="26"/>
+  </g>
+
+  <!-- nez -->
+  <ellipse cx="1000" cy="905" rx="34" ry="22" fill="#9C6844"/>
+
+  <g id="eyes" data-expression="blink"><g id="eye-left"><rect x="752.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#2A1A12"/></g><g id="eye-right"><rect x="1120.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#2A1A12"/></g></g>
+  <g transform="translate(0 -20)"><path d="M925 1040 Q1000 1078 1075 1040" fill="none" stroke="#2A1A12" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
+
+  <!-- reflets du verre, devant tout -->
+  <path d="M548 520 A500 500 0 0 1 770 236" fill="none" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" opacity=".75"/>
+  <path d="M850 196 A500 500 0 0 1 900 186" fill="none" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" opacity=".75"/>
+  <path d="M1520 900 A540 540 0 0 1 1446 1030" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" opacity=".6"/>
+</svg>
