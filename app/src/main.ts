@@ -9,8 +9,11 @@ import { cardCommand, Display, initLive, LiveCard, Placement, pluginGone, reposi
 import { hasOwn, initI18n, t } from "./i18n";
 import { closeMenu, initMenu, menuOpen, openMenu } from "./menu";
 import { initResize, repositionResize, resizing, startResize, stopResize } from "./resize";
+import { Motion, Puppet } from "./puppet/puppet";
 
-type Avatar = { profile: string; faces: Record<string, string>; follow: boolean; size: number };
+/** `rig` : la version paramétrique du personnage (Pooka), animée par puppet/ ; sinon (ou si elle ne
+ *  se monte pas), les variantes figées de `faces`. */
+type Avatar = { profile: string; faces: Record<string, string>; rig: string | null; follow: boolean; size: number };
 /** Carte : des boutons (`actions`), ou un champ à remplir (carte de saisie) validé par `submit`. */
 type Card = { title: string; body: string; actions: string[]; field?: Field | null; submit?: string | null };
 /** Commande de la ligne de commande (`Command` côté Rust). */
@@ -72,6 +75,8 @@ const bubble = document.getElementById("bubble")!;
 const card = document.getElementById("card")!;
 
 const faces = new Map<string, HTMLElement>();
+/** Personnage paramétrique affiché, à la place des variantes figées (`faces` reste alors vide). */
+let puppet: Puppet | null = null;
 let current = "neutral";
 /** Personnage affiché (profil de config.yaml). */
 let profile = "";
@@ -132,10 +137,29 @@ function prefixIds(svg: string, p: string): string {
 
 /** Réglage `animations` de config.yaml : coupé, plus rien ne bouge dans le personnage (`.still`). */
 let animate = true;
+/** Réglage du système « réduire les animations » (sous Windows : « Afficher les animations »
+ *  décoché) : plus de mouvement au repos, le personnage paramétrique cligne encore, rarement. */
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function setAnimations(on: boolean) {
   animate = on;
-  document.documentElement.classList.toggle("still", !on);
-  if (!on) rig.style.translate = rig.style.scale = rig.style.rotate = "";
+  applyMotion();
+}
+reducedMotion.addEventListener("change", applyMotion);
+
+/** Ce que le personnage s'autorise, d'après les deux réglages. */
+function motion(): Motion {
+  return !animate ? "still" : reducedMotion.matches ? "reduced" : "full";
+}
+function applyMotion() {
+  const still = motion() !== "full";
+  document.documentElement.classList.toggle("still", still);
+  if (still) rig.style.translate = rig.style.scale = rig.style.rotate = "";
+  puppet?.setMotion(motion());
+}
+
+/** Le personnage sait montrer cette expression. */
+function hasFace(name: string): boolean {
+  return puppet ? puppet.has(name) : faces.has(name);
 }
 
 /** Cadence du repos. Chaque image de la fenêtre transparente coûte cher : à 60 images/s (une
@@ -170,11 +194,14 @@ function fidget() {
 /** Repos : il respire (un peu plus haut, un peu moins large) et flotte (1,2 % de sa taille) ; de
  *  temps en temps, un petit geste. */
 function idle() {
-  if (!animate) return;
+  if (motion() !== "full") return;
   const now = performance.now();
   if (now >= fidgetAt) {
     fidgetAt = now + FIDGET_MS[0] + rand(FIDGET_MS[1] - FIDGET_MS[0]);
-    if (imposed() === null) fidget();
+    if (imposed() === null) {
+      fidget();
+      puppet?.fidget();
+    }
   }
   const t = performance.now() / 1000;
   const wave = (period: number) => (1 - Math.cos((2 * Math.PI * t) / period)) / 2;
@@ -199,6 +226,14 @@ function setSize(px: number) {
 function mount(av: Avatar) {
   // Taille déjà bornée par Rust, qui ajuste la fenêtre pour qu'elle ait de la place autour.
   setSize(av.size);
+  follow = av.follow;
+  profile = av.profile;
+  if (av.rig) mountPuppet(av.rig);
+  if (puppet) {
+    show("neutral");
+    lookAtCursor();
+    return;
+  }
   for (const [name, src] of Object.entries(av.faces)) {
     const div = document.createElement("div");
     div.className = "face";
@@ -206,8 +241,6 @@ function mount(av: Avatar) {
     pose.appendChild(div);
     faces.set(name, div);
   }
-  follow = av.follow;
-  profile = av.profile;
   show("neutral");
 
   const neutral = faces.get("neutral")!;
@@ -238,11 +271,28 @@ function mount(av: Avatar) {
   });
 }
 
+/** Version paramétrique, toujours affichée (`.face.on` : la détection des clics la trouve). Si elle
+ *  ne se monte pas, `puppet` reste nul et l'appelant prend les variantes figées. */
+function mountPuppet(svg: string) {
+  const div = document.createElement("div");
+  div.className = "face on";
+  div.innerHTML = prefixIds(svg, "pk");
+  pose.appendChild(div);
+  try {
+    puppet = new Puppet(div, motion());
+  } catch (e) {
+    console.error(e);
+    div.remove();
+  }
+}
+
 /** Nouveau personnage (menu « Personnage ») : toutes les variantes sont remplacées. */
 function remount(av: Avatar) {
   stopResize();
   clearTimeout(emoteTimer);
   endPreview();
+  puppet?.destroy();
+  puppet = null;
   pose.replaceChildren();
   faces.clear();
   eyes = [];
@@ -261,6 +311,13 @@ let underTimer = 0;
 /** La nouvelle variante apparaît par-dessus l'ancienne, qui reste opaque dessous jusqu'à la fin du
  *  fondu : sans ça, à mi-fondu les deux sont à demi transparentes et l'avatar « flashe ». */
 function show(name: string) {
+  if (puppet) {
+    if (!puppet.has(name)) name = "neutral";
+    current = name;
+    avatarEl.dataset.expr = name;
+    puppet.setMood(name);
+    return;
+  }
   if (!faces.has(name)) name = "neutral";
   const prev = faces.get(current);
   const next = faces.get(name)!;
@@ -294,7 +351,8 @@ function refresh() {
 
 /** Animation automatique : clignements, et regards de côté quand les yeux ne suivent pas la souris. */
 function tick() {
-  if (imposed() !== null || performance.now() < nextAt) return;
+  // Le personnage paramétrique cligne et regarde autour de lui tout seul.
+  if (puppet || imposed() !== null || performance.now() < nextAt) return;
   if (current !== "neutral") {
     show("neutral");
     after(2000, 3500);
@@ -313,7 +371,7 @@ function tick() {
 }
 
 function react() {
-  const choices = REACTIONS.filter((f) => faces.has(f));
+  const choices = REACTIONS.filter(hasFace);
   if (imposed() !== null || !choices.length) return;
   show(choices[rand(choices.length)]);
   after(2000, 500);
@@ -348,6 +406,7 @@ rig.addEventListener("animationend", (e) => {
 let eyesShift = "";
 
 function lookAtCursor() {
+  if (puppet) return puppet.look(cursor.x, cursor.y, follow, walkDir);
   let dx = 0;
   let dy = 0;
   if (walkDir) {
@@ -433,7 +492,7 @@ function say(text: string): number {
  *  l'animation automatique. Une émotion absente de l'avatar est ignorée. */
 function emote(name: string, ms: number) {
   clearTimeout(emoteTimer);
-  if (name === "auto" || !faces.has(name)) {
+  if (name === "auto" || !hasFace(name)) {
     if (name === "auto") release();
     return;
   }

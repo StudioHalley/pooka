@@ -126,8 +126,9 @@ SVG = f"""<?xml version="1.0" encoding="utf-8"?>
     <clipPath id="cape-clip"><path id="cape-shape" d="M760 1190 C640 1260 560 1420 500 1620 C480 1700 500 1770 560 1790 L1440 1790 C1500 1770 1520 1700 1500 1620 C1440 1420 1360 1260 1240 1190 Z"/></clipPath>
   </defs>
 
-  <!-- queue rousse touffue, derrière tout ; animée par pooka (classe anim-tail), pivot à sa base -->
-  <g class="anim-tail" style="transform-origin: 1300px 1660px">
+  <!-- queue rousse touffue, derrière tout ; animée par pooka (classe anim-tail), pivot à sa base.
+       Les groupes data-part (queue, tête, oreille) sont ce que la version paramétrique fait bouger. -->
+  <g class="anim-tail" data-part="tail" style="transform-origin: 1300px 1660px">
     <path d="{tail_main}" fill="{HAIR}"/>
     <path d="{tail_shade_path}" fill="{HAIR_SH}"/>
     <path d="M1600 1480 Q1660 1340 1640 1170 M1520 1580 Q1570 1540 1600 1480 M1690 1300 Q1700 1200 1670 1110" fill="none" stroke="{HAIR_HI}" stroke-width="22" stroke-linecap="round"/>
@@ -176,17 +177,18 @@ SVG = f"""<?xml version="1.0" encoding="utf-8"?>
   </g>
   <circle cx="982" cy="1268" r="10" fill="#FFE29A"/>
 
+  <g data-part="head">
   <!-- tignasse rousse, derrière la tête -->
   <path d="{back_hair}" fill="{HAIR_SH}"/>
   <g clip-path="url(#hair-clip)"><path d="{back_hair}" transform="translate(-26 -22)" fill="{HAIR}"/></g>
   {"".join(f'<path d="{d}" fill="{HAIR}"/>' for d in strays)}
 
   <!-- longues oreilles pointues -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear">
     <path d="M565 690 C440 650 290 580 150 480 C210 620 340 800 548 905 Z" fill="{SKIN}"/>
     <path d="M150 480 C210 620 340 800 548 905 L540 860 C380 780 260 650 150 480 Z" fill="{SKIN_SH}"/>
     <path d="M535 740 C430 705 330 640 245 565 C300 660 390 760 525 840 Z" fill="{EAR_IN}"/>
-  </g>
+  </g></g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
   <!-- tête : la zone des yeux reste unie (les paupières ont la couleur de la peau) -->
@@ -217,6 +219,7 @@ SVG = f"""<?xml version="1.0" encoding="utf-8"?>
 
   <!--eyes-->
   <!--mouth-->
+  </g>
 </svg>
 """
 

@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Rig, Spec, generate, write_rig  # noqa: E402
 from mouths import standard_mouths  # noqa: E402
 
 INK = "#4A2414"
@@ -27,5 +27,16 @@ SPEC = Spec(
     preview_box=(100, 80, 1800, 1840),
 )
 
+# Version paramétrique (pooka_rig.svg), animée par l'avatar : les mêmes yeux, et de quoi dessiner
+# paupières, sourcils et bouche. Au repos, la bouche rejoint le sourire en coin (SMIRK).
+RIG = Rig(
+    lid_line="#C47A55", brow="#A63E1C", brow_y=606,
+    mouth_left=(925, 1030), mouth_right=(1078, 1020), mouth_mid=1036,
+    ink=INK, inner="#8C2F3A",
+    head_pivot=(1000, 1150), ear_pivot=(548, 800), tail_pivot=(1300, 1660),
+)
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

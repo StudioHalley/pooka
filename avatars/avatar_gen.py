@@ -37,6 +37,20 @@ class Spec:
     preview_box: tuple = (0, 0, 2000, 2000)      # zone du viewBox montrée par preview.html
 
 
+def _heart(spec: Spec, cx: float, cy: float) -> str:
+    """Œil en cœur (`love`)."""
+    s, k = spec.h / 310, spec.w / 154
+    return (f'<path transform="translate({cx},{cy-5*s}) scale({k})" fill="{spec.heart}" '
+            'd="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/>')
+
+
+def _xmark(spec: Spec, cx: float, cy: float) -> str:
+    """Œil en croix (`dizzy`)."""
+    d = .377 * spec.w
+    return (f'<path d="M{cx-d},{cy-d} L{cx+d},{cy+d} M{cx+d},{cy-d} L{cx-d},{cy+d}" '
+            f'stroke="{spec.stroke}" stroke-width="{.26*spec.w}" stroke-linecap="round"/>')
+
+
 def generate(spec: Spec, folder: Path) -> None:
     src = (folder / "source.svg").read_text(encoding="utf-8")
     assert "<!--eyes-->" in src, "source.svg doit contenir le marqueur <!--eyes-->"
@@ -110,13 +124,10 @@ def generate(spec: Spec, folder: Path) -> None:
         return f'<path d="M{cx-d},{cy-30*s} Q{cx},{cy+95*s} {cx+d},{cy-30*s}" fill="none" stroke="{spec.stroke}" stroke-width="{sw}" stroke-linecap="round"/>'
 
     def heart(cx, cy):
-        return (f'<path transform="translate({cx},{cy-5*s}) scale({k})" fill="{spec.heart}" '
-                'd="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/>')
+        return _heart(spec, cx, cy)
 
     def xmark(cx, cy):
-        d = .377 * w
-        return (f'<path d="M{cx-d},{cy-d} L{cx+d},{cy+d} M{cx+d},{cy-d} L{cx-d},{cy+d}" '
-                f'stroke="{spec.stroke}" stroke-width="{.26*w}" stroke-linecap="round"/>')
+        return _xmark(spec, cx, cy)
 
     def line(cx, cy):
         return f'<rect x="{cx-w/2}" y="{cy-.078*w}" width="{w}" height="{.156*w}" rx="{.078*w}" fill="{spec.stroke}"/>'
@@ -190,3 +201,87 @@ def generate(spec: Spec, folder: Path) -> None:
         'gap:12px;padding:12px;font:14px sans-serif;color:#fff}figure{margin:0;text-align:center}'
         'div{overflow:hidden;position:relative}img{position:absolute}</style>' + cells, encoding="utf-8")
     print(len(EXPRESSIONS), "variantes dans", folder)
+
+
+@dataclass
+class Rig:
+    """Version paramétrique d'un personnage (`<nom>_rig.svg`) : yeux, paupières, sourcils et bouche
+    recalculés par l'avatar (app/src/puppet/) à partir d'un petit état numérique, au lieu d'une
+    image par expression. Le reste du dessin vient de `source.svg`, qui marque ce qui bouge par des
+    groupes `data-part` : `head` (la tête, qui penche), `ear` (dans l'oreille gauche, recopiée en
+    miroir), `tail` (la queue). Les mesures vont au front en JSON (`data-rig` de la racine)."""
+    lid_line: str                 # trait du bord des paupières (le pli quand l'œil se ferme ou plisse)
+    brow: str                     # couleur des sourcils
+    brow_y: float                 # hauteur des sourcils au repos
+    mouth_left: tuple             # coin gauche de la bouche au repos
+    mouth_right: tuple            # coin droit
+    mouth_mid: float              # hauteur du point de contrôle (milieu) de la lèvre du haut
+    ink: str                      # contour de la bouche, fossette
+    inner: str                    # intérieur de la bouche ouverte
+    head_pivot: tuple             # pivot de la tête (le cou)
+    ear_pivot: tuple              # pivot de l'oreille gauche (sa base)
+    tail_pivot: tuple             # pivot de la queue (sa base)
+    brow_span: tuple = (230, 115) # bouts des sourcils (extérieur, intérieur), depuis l'axe du visage
+    mouth_open: float = 120       # écart des lèvres, bouche grande ouverte
+
+
+def write_rig(spec: Spec, rig: Rig, folder: Path) -> None:
+    """Écrit `<nom>_rig.svg` à partir de `source.svg` : les marqueurs <!--eyes--> et <!--mouth-->
+    deviennent les éléments que le front redessine (vides : il les dessine au montage)."""
+    import json
+    import re
+    src = (folder / "source.svg").read_text(encoding="utf-8")
+    for part in ("head", "ear", "tail"):
+        assert f'data-part="{part}"' in src, f'source.svg : il manque le groupe data-part="{part}"'
+    # La queue bouge par l'attribut transform : une animation CSS (`anim-tail`) l'écraserait.
+    src = re.sub(r'<g class="anim-tail" (data-part="tail") style="[^"]*">', r'<g \1>', src)
+    w, h = spec.w, spec.h
+    s, k = h / 310, w / 154
+    (lx, ly), (rx, ry) = spec.left, spec.right
+    iw, ih = w * spec.iris_size[0], h * spec.iris_size[1]
+    qw, qh = iw * spec.pupil_size[0], ih * spec.pupil_size[1]
+    hidden = 'opacity="0" visibility="hidden"'
+
+    def eye(side, cx, cy):
+        ix, iy = cx, cy + h * .1
+        line = f'fill="none" stroke="{rig.lid_line}" stroke-linecap="round"'
+        return (f'<g id="eye-{side}"><g clip-path="url(#eye-clip-{side})">'
+                f'<g data-part="ball" clip-path="url(#lids-{side})">'
+                f'<rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" fill="{spec.white or spec.fill}"/>'
+                f'<g data-part="iris"><ellipse cx="{ix}" cy="{iy}" rx="{iw/2}" ry="{ih/2}" fill="{spec.fill}"/>'
+                f'<ellipse data-part="pupil" cx="{ix}" cy="{iy}" rx="{qw/2}" ry="{qh/2}" fill="{spec.pupil}"/>'
+                f'<circle cx="{ix+iw*.2}" cy="{iy-ih*.22}" r="{iw*.13}" fill="{spec.shine}"/></g></g>'
+                f'<path data-part="lid-top" {line} stroke-width="{12*h/236:.1f}"/>'
+                f'<path data-part="lid-bottom" {line} stroke-width="{10*h/236:.1f}"/></g>'
+                f'<g data-part="heart" {hidden}>{_heart(spec, cx, cy)}</g>'
+                f'<g data-part="cross" {hidden}>{_xmark(spec, cx, cy)}</g></g>')
+
+    clips = "".join(
+        f'<clipPath id="eye-clip-{side}"><rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" rx="{w/2}"/></clipPath>'
+        f'<clipPath id="lids-{side}"><path data-part="lids-{side}"/></clipPath>'
+        for side, cx, cy in (("left", lx, ly), ("right", rx, ry)))
+    brow = f'fill="none" stroke="{rig.brow}" stroke-width="{26*h/236:.0f}" stroke-linecap="round"'
+    dx, dy = spec.cheek_off
+    extras = (f'<g data-part="blush" {hidden}>'
+              + "".join(f'<ellipse cx="{x}" cy="{ly+dy*s}" rx="{70*k}" ry="{30*k}" fill="{spec.cheek}" opacity=".75"/>'
+                        for x in (lx - dx * k, rx + dx * k))
+              + f'</g><g data-part="tear" {hidden}><path d="M{lx-30*k},{ly+150*s} q{-22*k},{50*s} 0,{80*s} q{22*k},{-30*s} 0,{-80*s}z" fill="{spec.tear}"/></g>'
+              + f'<g data-part="zzz" {hidden}>'
+              f'<text x="{rx+85*k}" y="{ry-8*s}" font-family="Arial Black,Arial" font-weight="900" font-size="{130*k}" fill="{spec.zzz}" opacity=".9">z</text>'
+              f'<text x="{rx+145*k}" y="{ry-98*s}" font-family="Arial Black,Arial" font-weight="900" font-size="{90*k}" fill="{spec.zzz}" opacity=".7">z</text></g>')
+    eyes = (f'<g id="eyes" data-expression="rig">{eye("left", lx, ly)}{eye("right", rx, ry)}</g>'
+            f'<path data-part="brow-left" {brow}/><path data-part="brow-right" {brow}/>{extras}')
+    mouth = (f'<path data-part="mouth" fill="{rig.inner}" stroke="{rig.ink}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>'
+             f'<path data-part="dimple" fill="none" stroke="{rig.ink}" stroke-width="14" stroke-linecap="round"/>')
+    data = {
+        "eyes": {"left": list(spec.left), "right": list(spec.right), "w": w, "h": h},
+        "brow": {"y": rig.brow_y, "outer": rig.brow_span[0], "inner": rig.brow_span[1]},
+        "mouth": {"left": list(rig.mouth_left), "right": list(rig.mouth_right), "mid": rig.mouth_mid, "open": rig.mouth_open},
+        "pivots": {"head": list(rig.head_pivot), "ear": list(rig.ear_pivot), "tail": list(rig.tail_pivot)},
+    }
+    attr = json.dumps(data, separators=(",", ":")).replace('"', "&quot;")
+    svg = (src.replace("</defs>", clips + "</defs>", 1)
+              .replace("<!--eyes-->", eyes).replace("<!--mouth-->", mouth)
+              .replace("<svg ", f'<svg data-rig="{attr}" overflow="visible" ', 1))
+    (folder / f"{spec.name}_rig.svg").write_text(svg, encoding="utf-8")
+    print("version paramétrique :", folder / f"{spec.name}_rig.svg")

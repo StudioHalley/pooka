@@ -60,6 +60,10 @@ macro_rules! faces {
 /// Expressions de Pooka, le personnage intégré ; un dossier de variantes utilise les mêmes noms.
 const FACES: &[(&str, &str)] = with_emotions!(faces);
 
+/// Version paramétrique de Pooka (`write_rig` de avatars/avatar_gen.py) : la webview l'anime à partir
+/// d'un état numérique (app/src/puppet/), au lieu de changer de variante.
+const POOKA_RIG: &str = include_str!("../../../avatars/pooka/pooka_rig.svg");
+
 /// Avatars livrés : les dossiers de `avatars/`, compilés dans l'exe par build.rs (`BUILTIN`).
 mod builtin {
     include!(concat!(env!("OUT_DIR"), "/avatars.rs"));
@@ -113,11 +117,13 @@ struct Profile {
     follow: Option<bool>,
 }
 
-/// Avatar envoyé à la webview : source SVG de chaque expression disponible.
+/// Avatar envoyé à la webview : source SVG de chaque expression disponible, et sa version
+/// paramétrique s'il en a une (Pooka), que la webview montre à la place des variantes.
 #[derive(Serialize, Clone)]
 struct Avatar {
     profile: String,
     faces: BTreeMap<String, String>,
+    rig: Option<String>,
     follow: bool,
     size: f32,
 }
@@ -729,7 +735,8 @@ fn load_avatar_of(profile: &str) -> Result<Avatar, String> {
     let profile = if profile == OLD_DEFAULT_PROFILE && matches!(source, Source::Pooka) { DEFAULT_PROFILE } else { profile };
     let chosen = saved::get("sizes")[profile].as_f64().map(|s| s as f32);
     let size = if gravity_on() { gravity::SIZE } else { chosen.or(p.size).unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, MAX_SIZE) };
-    Ok(Avatar { profile: profile.to_string(), faces: load_faces(&source)?, follow: p.follow.unwrap_or(true), size })
+    let rig = matches!(source, Source::Pooka).then(|| POOKA_RIG.to_string());
+    Ok(Avatar { profile: profile.to_string(), faces: load_faces(&source)?, rig, follow: p.follow.unwrap_or(true), size })
 }
 
 /// Mode gravité, d'après config.yaml.
@@ -2011,6 +2018,17 @@ mod tests {
         // Pooka est intégré à part (`FACES`) ; les autres sont livrés.
         assert!(super::builtin::BUILTIN.iter().all(|(id, _)| *id != super::DEFAULT_PROFILE));
         assert!(super::builtin::BUILTIN.iter().any(|(id, _)| *id == "dragon"));
+    }
+
+    /// La version paramétrique de Pooka a ce que la webview anime (app/src/puppet/puppet.ts).
+    #[test]
+    fn pooka_parametrique() {
+        let rig = super::POOKA_RIG;
+        assert!(rig.contains("data-rig=") && !rig.contains("<!--eyes-->") && !rig.contains("anim-tail\""));
+        for part in ["head", "ear", "tail", "ball", "iris", "pupil", "lids-left", "lids-right", "brow-left", "brow-right", "mouth", "dimple", "heart", "cross", "blush", "tear", "zzz"] {
+            assert!(rig.contains(&format!(r#"data-part="{part}""#)), "{part}");
+        }
+        assert!(rig.contains(r#"<g id="eye-left">"#) && rig.contains(r#"<g id="eye-right">"#));
     }
 
     #[test]

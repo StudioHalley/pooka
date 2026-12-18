@@ -174,9 +174,28 @@ les 15 variantes. Exemple, la queue du chat :
   en temps par l'avatar) ou d'une expression (`#avatar[data-expr="…"]`), quelques cycles, puis
   s'arrête.
 - **De la place autour** : le SVG coupe ce qui sort de son `viewBox`, y compris en mouvement.
-- **Parties en miroir** (`<use href="#…-left" …>`) : la copie suit-elle le mouvement de
-  l'original ? Pas encore vérifié (premier cas : les ailes du dragon). Un bras qui fait coucou seul
-  doit de toute façon sortir du miroir.
+- **Parties en miroir** (`<use href="#…-left" …>`) : un attribut `transform` posé sur un groupe
+  de l'original est suivi par la copie, en miroir (vu avec les oreilles de la version
+  paramétrique de Pooka). Avec une animation CSS (`anim-*`), pas encore vérifié (premier cas : les
+  ailes du dragon). Un bras qui fait coucou seul doit de toute façon sortir du miroir.
+
+## Version paramétrique (Pooka)
+
+Pooka n'est plus affiché par ses 15 variantes : `make.py` écrit aussi `pooka_rig.svg`
+(`write_rig` de `avatar_gen.py`, avec une `Rig` qui décrit sourcils, bouche et pivots), que
+l'avatar anime à partir d'un petit état numérique (`app/src/puppet/`). Une expression y est une
+humeur, un jeu de valeurs (`moods.ts`) vers lequel chaque paramètre glisse par un ressort. Les
+15 variantes restent générées : aperçu dans le menu « Personnage », icônes (`icon.py`), et repli si
+la version paramétrique ne se monte pas.
+
+- `source.svg` marque ce qui bouge par des groupes `data-part` : `head` (de la tignasse à la
+  bouche, il penche), `ear` (dans `ear-left`, la copie en miroir suit), `tail` (la queue).
+  `draw.py` les écrit ; ils ne changent rien aux variantes.
+- `write_rig` remplace `<!--eyes-->` et `<!--mouth-->` par des éléments vides (ouverture des
+  paupières, sourcils, bouche, cœurs, croix, joues, larme, « z ») que le front dessine, et retire
+  `anim-tail` de la queue : une animation CSS écraserait la rotation posée par le front.
+- Les mesures (yeux, sourcils, bouche, pivots) vont au front en JSON, dans l'attribut `data-rig`
+  de la racine.
 
 ## Demander un nouveau personnage à Claude
 
