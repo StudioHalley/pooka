@@ -60,17 +60,27 @@ where
     if window.is_minimized().unwrap_or(false) {
         let _ = window.unminimize();
     }
-    let _ = window.set_focus();
+    // Un panneau (terminal mini ou dock sous macOS) prend le clavier sans activer Pooka, ce qui
+    // ferait sortir macOS d'une appli en plein écran.
+    if super::platform::is_panel(&window) {
+        super::platform::focus(&window);
+    } else {
+        let _ = window.set_focus();
+    }
 }
 
 /// macOS : Pooka n'a pas d'icône dans le Dock (appli « accessoire ») tant que l'avatar est seul ;
 /// dès qu'une fenêtre ordinaire est ouverte (terminal, journal…), il en prend une, et entre dans
-/// Cmd+Tab, d'où on retrouve ces fenêtres. Appelée après chaque ouverture et fermeture.
+/// Cmd+Tab, d'où on retrouve ces fenêtres. Un panneau (terminal mini ou dock) n'en est pas une :
+/// toujours devant, comme l'avatar. Appelée après chaque ouverture et fermeture.
 pub fn dock_icon<R: Runtime>(app: &AppHandle<R>) {
     #[cfg(target_os = "macos")]
     {
         // Les cartes détachées (cards.rs) sont des widgets, comme l'avatar : pas d'icône pour elles.
-        let open = app.webview_windows().into_iter().any(|(label, w)| label != "avatar" && !label.starts_with("card-") && w.is_visible().unwrap_or(false));
+        let open = app
+            .webview_windows()
+            .into_iter()
+            .any(|(label, w)| label != "avatar" && !label.starts_with("card-") && !super::platform::is_panel(&w) && w.is_visible().unwrap_or(false));
         let policy = if open { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory };
         let _ = app.set_activation_policy(policy);
     }

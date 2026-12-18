@@ -1262,7 +1262,12 @@ mod platform {
             frame
         }
         extern "C-unwind" fn space_changed(this: &AnyObject, _: Sel, _: *mut AnyObject) {
-            let _: () = unsafe { msg_send![this, orderFrontRegardless] };
+            // Pas une fenêtre cachée (terminal fermé) : elle réapparaîtrait. `isVisible` reste
+            // vrai pour une fenêtre affichée sur un autre espace.
+            let visible: bool = unsafe { msg_send![this, isVisible] };
+            if visible {
+                let _: () = unsafe { msg_send![this, orderFrontRegardless] };
+            }
         }
         static PANEL: std::sync::OnceLock<Option<&'static AnyClass>> = std::sync::OnceLock::new();
         let panel = PANEL.get_or_init(|| {
@@ -1290,6 +1295,7 @@ mod platform {
             if let Some(panel) = panel {
                 if !std::ptr::eq(ns_window.class(), *panel) {
                     first = true;
+                    ORIGINAL.lock().unwrap().insert(object as usize, ns_window.class());
                     ffi::object_setClass(object, *panel);
                     let mask: usize = msg_send![ns_window, styleMask];
                     let _: () = msg_send![ns_window, setStyleMask: mask | NONACTIVATING_PANEL];
@@ -1322,6 +1328,84 @@ mod platform {
 
     #[cfg(not(target_os = "macos"))]
     pub fn everywhere<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) {}
+
+    /// Classe d'origine (celle de tao) des fenêtres devenues panneaux, par adresse de fenêtre :
+    /// `ordinary` la leur rend.
+    #[cfg(target_os = "macos")]
+    static ORIGINAL: std::sync::Mutex<std::collections::BTreeMap<usize, &'static objc2::runtime::AnyClass>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+    /// macOS : défait `everywhere`, pour une fenêtre qui redevient ordinaire (le terminal repassé
+    /// en mode normal) : sa classe d'origine, ni non activante ni sur tous les bureaux, niveau
+    /// normal. Ne plus écouter les changements d'espace d'abord : la classe de tao n'a pas
+    /// `pookaSpaceChanged:`, la notification suivante planterait.
+    #[cfg(target_os = "macos")]
+    pub fn ordinary<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+        use objc2::runtime::AnyObject;
+        use objc2::{ffi, msg_send};
+        const CAN_JOIN_ALL_SPACES: usize = 1 << 0;
+        const STATIONARY: usize = 1 << 4;
+        const IGNORES_CYCLE: usize = 1 << 6;
+        const FULL_SCREEN_AUXILIARY: usize = 1 << 8;
+        const NONACTIVATING_PANEL: usize = 1 << 7;
+
+        let Ok(ns_window) = window.ns_window() else { return };
+        let object = ns_window.cast::<AnyObject>();
+        let Some(class) = ORIGINAL.lock().unwrap().remove(&(object as usize)) else { return };
+        unsafe {
+            let ns_window = &*object;
+            if let Some(workspace) = objc2::runtime::AnyClass::get(c"NSWorkspace") {
+                let shared: *mut AnyObject = msg_send![workspace, sharedWorkspace];
+                let center: *mut AnyObject = msg_send![shared, notificationCenter];
+                let _: () = msg_send![center, removeObserver: ns_window];
+            }
+            let _: () = msg_send![ns_window, setFloatingPanel: false];
+            let mask: usize = msg_send![ns_window, styleMask];
+            let _: () = msg_send![ns_window, setStyleMask: mask & !NONACTIVATING_PANEL];
+            ffi::object_setClass(object, class);
+            let behavior: usize = msg_send![ns_window, collectionBehavior];
+            let _: () = msg_send![ns_window, setCollectionBehavior: behavior & !(CAN_JOIN_ALL_SPACES | STATIONARY | IGNORES_CYCLE | FULL_SCREEN_AUXILIARY)];
+            let _: () = msg_send![ns_window, setLevel: 0isize];
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn ordinary<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) {}
+
+    /// `everywhere` (`on`) ou `ordinary`, depuis n'importe quel fil : sur le fil principal, comme
+    /// tout appel à AppKit, et en attendant la fin, pour que la fenêtre soit déjà un panneau à son
+    /// premier affichage (voir `everywhere`).
+    pub fn set_panel<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, on: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            let apply = move |w: &tauri::WebviewWindow<R>| if on { everywhere(w) } else { ordinary(w) };
+            if objc2::MainThreadMarker::new().is_some() {
+                apply(window);
+                return;
+            }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let target = window.clone();
+            if window
+                .run_on_main_thread(move || {
+                    apply(&target);
+                    let _ = tx.send(());
+                })
+                .is_ok()
+            {
+                let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (window, on);
+    }
+
+    /// La fenêtre est un panneau d'`everywhere` (toujours faux hors de macOS).
+    pub fn is_panel<R: tauri::Runtime>(_window: &tauri::WebviewWindow<R>) -> bool {
+        #[cfg(target_os = "macos")]
+        if let Ok(ns_window) = _window.ns_window() {
+            return ORIGINAL.lock().unwrap().contains_key(&(ns_window as usize));
+        }
+        false
+    }
 
     /// Le clavier à l'avatar. macOS : le panneau devient la fenêtre clé sans activer Pooka
     /// (`set_focus` de tao active l'appli, ce qui ramènerait macOS hors d'une appli en plein

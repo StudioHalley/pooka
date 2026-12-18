@@ -169,6 +169,9 @@ fn apply<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, mode: Mode, 
         let _ = window.unmaximize();
     }
     let _ = window.set_always_on_top(mode != Mode::Normal);
+    // macOS : en mini et en dock, un panneau comme l'avatar, sur tous les bureaux et par-dessus
+    // les applis en plein écran ; une fenêtre ordinaire en mode normal.
+    super::platform::set_panel(window, mode != Mode::Normal);
     let _ = window.set_skip_taskbar(mode != Mode::Normal);
     let _ = window.set_resizable(mode != Mode::Mini);
     match mode {
@@ -356,6 +359,7 @@ pub fn terminal_set_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) {
     }
     super::saved::set("terminal_mode", json!(mode));
     apply(&app, &window, mode, true);
+    super::panel::dock_icon(&app);
     let _ = app.emit_to(LABEL, "terminal_mode", mode);
 }
 
