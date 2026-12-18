@@ -248,8 +248,12 @@ fn step<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, gravity: &Gra
         (body.x, body.y, body.vx, body.vy) = (here.0 as f64, here.1 as f64, 0.0, 0.0);
     }
     // Déplacé d'ailleurs (`move`, redimensionnement, autre écran…) : il repart de là, une fois le
-    // déplacement fini.
-    if (here.0 - body.x.round() as i32, here.1 - body.y.round() as i32) != (0, 0) && !body.ours.contains(&here) {
+    // déplacement fini. À moins d'un point près : macOS place la fenêtre en points, et arrondit
+    // une position impaire en pixels physiques sur un écran Retina ; sans cette marge, chaque pas
+    // de la chute passerait pour un déplacement venu d'ailleurs (vitesse perdue, `SETTLE`).
+    let slack = k.ceil() as i32 - 1;
+    let near = |(x, y): (i32, i32)| (here.0 - x).abs() <= slack && (here.1 - y).abs() <= slack;
+    if !near((body.x.round() as i32, body.y.round() as i32)) && !body.ours.iter().any(|&p| near(p)) {
         body.settle_until = Some(now + SETTLE);
         body.ours.clear();
         (body.x, body.y, body.vx, body.vy) = (here.0 as f64, here.1 as f64, 0.0, 0.0);
