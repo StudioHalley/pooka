@@ -9,8 +9,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import slugify
@@ -27,15 +26,17 @@ GONE = ("off", STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 @dataclass(frozen=True)
 class Pc:
-    """Un PC pooka : son entrée `mobile_app`, et l'entité de son capteur « Media »."""
+    """Un PC pooka : son entrée `mobile_app`, son appareil, et l'entité de son capteur « Media »."""
 
     entry: ConfigEntry
     sensor: str
+    device: dr.DeviceEntry | None
 
 
 def find_pcs(hass: HomeAssistant) -> list[Pc]:
     """Les PC pooka qui ont le capteur « Media » (réglage `remote_control` du plugin)."""
     registry = er.async_get(hass)
+    devices = dr.async_get(hass)
     pcs = []
     for entry in hass.config_entries.async_entries(MOBILE_APP):
         if entry.data.get("app_id") != APP_ID:
@@ -49,7 +50,8 @@ def find_pcs(hass: HomeAssistant) -> list[Pc]:
             None,
         )
         if sensor is not None:
-            pcs.append(Pc(entry, sensor))
+            device = next(iter(dr.async_entries_for_config_entry(devices, entry.entry_id)), None)
+            pcs.append(Pc(entry, sensor, device))
     return pcs
 
 
@@ -85,7 +87,9 @@ class PcEntity(Entity):
         self.pc = pc
         device_id = pc.entry.data["device_id"]
         self._attr_unique_id = f"{device_id}_{key}"
-        self._attr_device_info = DeviceInfo(identifiers={(MOBILE_APP, device_id)})
+        # L'appareil de `mobile_app` lui-même, pas un `DeviceInfo` : un `DeviceInfo` qui reprend ses
+        # identifiants crée un second appareil, propre à pooka, au lieu de s'y greffer (vu sur HA 2026.12).
+        self.device_entry = pc.device
 
     async def async_added_to_hass(self) -> None:
         self.follow(self.hass.states.get(self.pc.sensor))
