@@ -9,7 +9,7 @@
 //! transparente coûte cher en processeur). La
 //! page ne fait que le pas de la marche (`gravity`, `walk` : le sens), à faible cadence.
 //!
-//! Les fenêtres où se poser ne sont connues que sous Windows (`tops`) ; ailleurs, seulement la
+//! Les fenêtres où se poser sont connues sous Windows et macOS (`tops`) ; ailleurs, seulement la
 //! barre. Une fenêtre qui bouge emporte l'avatar posé dessus ; fermée, réduite ou cachée par une
 //! autre sous ses pieds, il retombe.
 //!
@@ -266,7 +266,7 @@ fn step<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, gravity: &Gra
     body.settle_until = None;
 
     if body.tops_at.is_none_or(|t| now.duration_since(t) >= TOPS_EVERY) {
-        body.tops = tops();
+        body.tops = tops(k);
         body.tops_at = Some(now);
     }
     let feet = |y: f64| y + off.1 + side * FEET;
@@ -275,12 +275,12 @@ fn step<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, gravity: &Gra
 
     // Téléportation : une autre fenêtre au premier plan. La page fait disparaître l'avatar, il
     // bouge pendant qu'il est invisible, puis il réapparaît, posé sur elle (`Ground` la suit).
-    let focus = foreground();
+    let focus = foreground(k);
     let changed = body.focus.is_some_and(|f| f != focus);
     body.focus = Some(focus);
     if changed && focus != 0 && gravity.teleport.load(Ordering::Relaxed) && !gravity.hold.load(Ordering::Relaxed) {
         let on_it = matches!(body.phase, Phase::Ground(Support::Window(t)) if t.id == focus);
-        body.tops = tops();
+        body.tops = tops(k);
         body.tops_at = Some(now);
         if let Some(i) = body.tops.iter().position(|t| t.id == focus).filter(|_| !on_it) {
             if let Some(cx) = spot(&body.tops, i, center(body.x), side, (al, at, ar, ab)) {
@@ -461,13 +461,34 @@ fn spot(tops: &[Top], i: usize, cx: f64, side: f64, (al, at, ar, ab): (f64, f64,
 
 /// La fenêtre au premier plan (0 : aucune).
 #[cfg(windows)]
-fn foreground() -> isize {
+fn foreground(_k: f64) -> isize {
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() as isize }
 }
 
+/// macOS : la fenêtre la plus en avant de l'appli au premier plan (0 : aucune, ou Pooka). La liste
+/// des fenêtres coûte ~1 ms : relue au plus au rythme de `TOPS_EVERY`, ou quand l'appli change.
+#[cfg(target_os = "macos")]
+fn foreground(k: f64) -> isize {
+    static LAST: std::sync::Mutex<Option<(Instant, isize, isize)>> = std::sync::Mutex::new(None);
+    // Hors du fil principal, sans réserve d'objets libérés : une par appel, pour ne rien y laisser.
+    let pid = objc2::rc::autoreleasepool(|_| super::platform::foreground());
+    if pid <= 0 || pid == std::process::id() as isize {
+        return 0;
+    }
+    let mut last = LAST.lock().unwrap();
+    if let Some((at, p, id)) = *last {
+        if p == pid && at.elapsed() < TOPS_EVERY {
+            return id;
+        }
+    }
+    let id = mac::windows(k).into_iter().find(|(_, owner)| *owner as isize == pid).map_or(0, |(t, _)| t.id);
+    *last = Some((Instant::now(), pid, id));
+    id
+}
+
 /// Ailleurs : pas encore (pas de fenêtres où se poser non plus, voir `tops`).
-#[cfg(not(windows))]
-fn foreground() -> isize {
+#[cfg(not(any(windows, target_os = "macos")))]
+fn foreground(_k: f64) -> isize {
     0
 }
 
@@ -482,7 +503,7 @@ fn visible(above: &[Top], t: &Top, x: f64) -> bool {
 /// et d'Alt+Tab (visibles, ni réduites, ni masquées par le système, ni outils), hors Pooka,
 /// bureau et barre ; leur cadre visible, sans l'ombre.
 #[cfg(windows)]
-pub fn tops() -> Vec<Top> {
+pub fn tops(_k: f64) -> Vec<Top> {
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -529,11 +550,90 @@ pub fn tops() -> Vec<Top> {
     list
 }
 
-/// Ailleurs : pas encore de fenêtres où se poser (macOS : `CGWindowListCopyWindowInfo`) ; seulement
-/// la barre.
-#[cfg(not(windows))]
-pub fn tops() -> Vec<Top> {
+/// macOS : les fenêtres ordinaires à l'écran (voir `mac::windows`). `k` : échelle de l'avatar.
+#[cfg(target_os = "macos")]
+pub fn tops(k: f64) -> Vec<Top> {
+    mac::windows(k).into_iter().map(|(t, _)| t).collect()
+}
+
+/// Ailleurs : pas de fenêtres où se poser ; seulement la barre.
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn tops(_k: f64) -> Vec<Top> {
     Vec::new()
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::Top;
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::NSString;
+    use std::ffi::c_void;
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> *mut c_void;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(cf: *const c_void);
+    }
+    const ON_SCREEN_ONLY: u32 = 1 << 0;
+    const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
+
+    /// Plus petit qu'un de ces côtés (points), ce n'est pas une fenêtre où se poser (bulles, menus
+    /// d'extras…).
+    const MIN_SIDE: f64 = 40.0;
+
+    /// Fenêtres ordinaires à l'écran (niveau 0 : ni Dock, ni barre des menus, ni panneaux
+    /// flottants), visibles, hors Pooka, de la plus en avant à la plus en arrière, avec le numéro
+    /// du processus qui les possède. Leur cadre, de points en pixels physiques par `k` : tao
+    /// compte de même, depuis le coin haut gauche de l'écran principal. L'identifiant est le
+    /// numéro de fenêtre de macOS. Lire ces informations ne demande aucune permission (les titres,
+    /// si, et on n'en a pas besoin).
+    pub fn windows(k: f64) -> Vec<(Top, i32)> {
+        objc2::rc::autoreleasepool(|_| unsafe {
+            let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP_ELEMENTS, 0);
+            if list.is_null() {
+                return Vec::new();
+            }
+            let array = &*(list as *const AnyObject);
+            let key = |name: &str| NSString::from_str(name);
+            let (k_layer, k_pid, k_number, k_alpha, k_bounds) =
+                (key("kCGWindowLayer"), key("kCGWindowOwnerPID"), key("kCGWindowNumber"), key("kCGWindowAlpha"), key("kCGWindowBounds"));
+            let (k_x, k_y, k_w, k_h) = (key("X"), key("Y"), key("Width"), key("Height"));
+            let number = |dict: &AnyObject, key: &NSString| -> Option<f64> {
+                let value: *mut AnyObject = msg_send![dict, objectForKey: key];
+                (!value.is_null()).then(|| msg_send![&*value, doubleValue])
+            };
+            let own = std::process::id() as f64;
+            let count: usize = msg_send![array, count];
+            let mut out = Vec::with_capacity(count);
+            for i in 0..count {
+                let dict: *mut AnyObject = msg_send![array, objectAtIndex: i];
+                let Some(dict) = dict.as_ref() else { continue };
+                if number(dict, &k_layer) != Some(0.0) || number(dict, &k_alpha).is_some_and(|a| a <= 0.0) {
+                    continue;
+                }
+                let (Some(pid), Some(id)) = (number(dict, &k_pid), number(dict, &k_number)) else { continue };
+                if pid == own {
+                    continue;
+                }
+                let bounds: *mut AnyObject = msg_send![dict, objectForKey: &*k_bounds];
+                let Some(bounds) = bounds.as_ref() else { continue };
+                let (Some(x), Some(y), Some(w), Some(h)) = (number(bounds, &k_x), number(bounds, &k_y), number(bounds, &k_w), number(bounds, &k_h)) else {
+                    continue;
+                };
+                if w < MIN_SIDE || h < MIN_SIDE {
+                    continue;
+                }
+                let px = |v: f64| (v * k).round() as i32;
+                out.push((Top { id: id as isize, left: px(x), top: px(y), right: px(x + w), bottom: px(y + h) }, pid as i32));
+            }
+            CFRelease(list);
+            out
+        })
+    }
 }
 
 #[cfg(test)]
