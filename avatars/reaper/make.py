@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Spec, generate, lips, write_rig  # noqa: E402
 from mouths import standard_mouths  # noqa: E402
 
 GLOW = "#FFD95A"
@@ -21,5 +21,10 @@ SPEC = Spec(
     preview_box=(150, 50, 1700, 1900),
 )
 
+# Version paramétrique : la bouche luit dans l'ombre de la capuche, qui penche avec la tête.
+RIG = lips(965, GLOW, "#4B3570", tongue="#FF8FA5", lid_tilt=1)
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

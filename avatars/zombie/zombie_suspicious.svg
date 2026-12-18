@@ -56,7 +56,7 @@
   <path d="M782 1306 l16 16 M822 1300 l16 16 M862 1304 l16 16 M776 1370 l16 16 M816 1378 l16 16 M856 1384 l16 16" stroke="#9A6A33" stroke-width="9" stroke-linecap="round"/>
 
   <!-- bras tendus en avant, mains molles (côté gauche, puis symétrique) -->
-  <g id="arm-left">
+  <g id="arm-left"><g data-part="tail" data-pivot="720 1230" data-amp=".5">
     <path d="M720 1230 Q590 1215 470 1250" fill="none" stroke="#9FC48A" stroke-width="118" stroke-linecap="round"/>
     <path d="M700 1275 Q590 1262 480 1292" fill="none" stroke="#7FA56C" stroke-width="36" stroke-linecap="round" opacity=".7"/>
     <ellipse cx="438" cy="1290" rx="68" ry="58" fill="#9FC48A"/>
@@ -66,9 +66,11 @@
     <!-- manche déchirée -->
     <path d="M770 1135 C700 1150 640 1190 600 1240 L630 1262 L615 1300 L660 1300 L670 1335 L715 1312 L760 1330 Z" fill="#7E9CC0"/>
     <path d="M760 1330 L715 1312 L670 1335 L668 1310 C700 1300 740 1300 768 1280 Z" fill="#64809F"/>
+    </g>
   </g>
   <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1180">
   <!-- oreilles ; la droite a perdu un morceau -->
   <ellipse cx="362" cy="760" rx="74" ry="100" fill="#9FC48A"/>
   <ellipse cx="372" cy="765" rx="34" ry="58" fill="#7FA56C"/>
@@ -108,4 +110,5 @@
 
   <g id="eyes" data-expression="suspicious"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFF6C4"/><rect x="727.28" y="594.8" width="75.44" height="130.4" rx="37.72" fill="#2E3A2A"/><circle cx="792.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,334 860.8441558441558,334 860.8441558441558,654.741935483871 669.1558441558442,654.741935483871" fill="#857FA0"/><rect x="669.1558441558442" y="723.0967741935484" width="202.33766233766232" height="210.32258064516128" fill="#857FA0"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFF6C4"/><rect x="1197.28" y="594.8" width="75.44" height="130.4" rx="37.72" fill="#2E3A2A"/><circle cx="1262.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,334 1139.155844155844,334 1139.155844155844,654.741935483871 1330.844155844156,654.741935483871" fill="#857FA0"/><rect x="1139.155844155844" y="723.0967741935484" width="202.33766233766232" height="210.32258064516128" fill="#857FA0"/></g></g></g>
   <g transform="translate(0 -30)"><path d="M930 1058 L1070 1040" fill="none" stroke="#2E3A2A" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

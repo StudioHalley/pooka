@@ -7,16 +7,18 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1270 1700">
   <!-- queue -->
   <path d="M1270 1700 C1560 1800 1810 1700 1830 1480 C1838 1410 1800 1360 1745 1370" fill="none" stroke="#4DB36E" stroke-width="130" stroke-linecap="round"/>
   <path d="M1270 1745 C1560 1830 1830 1730 1870 1500" fill="none" stroke="#3E9C5C" stroke-width="46" stroke-linecap="round" opacity=".7"/>
   <path d="M1745 1370 L1690 1250 L1840 1290 Z M1745 1370 L1860 1330 L1800 1450 Z" fill="#FFB04A" stroke="#FFB04A" stroke-width="30" stroke-linejoin="round"/>
-
+  </g>
   <!-- ailes (gauche, puis symétrique) -->
-  <g id="wing-left">
+  <g id="wing-left"><g data-part="tail" data-pivot="880 1150">
     <path d="M880 1150 L300 700 Q330 860 262 985 Q350 1010 380 1110 Q450 1130 480 1230 Q650 1260 860 1430 Z" fill="#8A6AE0"/>
     <path d="M880 1150 L300 700 Q330 860 262 985 Q350 1010 380 1110 Q450 1130 480 1230 Q650 1260 860 1430 Z" fill="none" stroke="#6A4BC0" stroke-width="22" stroke-linejoin="round"/>
     <path d="M880 1150 L262 985 M880 1150 L380 1110 M880 1150 L480 1230" stroke="#6A4BC0" stroke-width="26" stroke-linecap="round"/>
+    </g>
   </g>
   <use href="#wing-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -46,6 +48,7 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1180">
   <!-- cornes -->
   <g id="horn-left">
     <path d="M790 300 C730 170 650 110 590 70 C700 90 820 160 900 270 Z" fill="#FFD27A" stroke="#FFB04A" stroke-width="18" stroke-linejoin="round"/>
@@ -53,8 +56,9 @@
   <use href="#horn-left" transform="translate(2000 0) scale(-1 1)"/>
 
   <!-- nageoires sur les côtés de la tête -->
-  <g id="fin-left">
+  <g id="fin-left"><g data-part="ear" data-pivot="375 690">
     <path d="M375 560 L190 500 L250 625 L165 690 L290 730 L360 820 Z" fill="#8A6AE0" stroke="#6A4BC0" stroke-width="18" stroke-linejoin="round"/>
+    </g>
   </g>
   <use href="#fin-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -75,4 +79,5 @@
 
   <g id="eyes" data-expression="happy"><g id="eye-left"><path d="M699.4,692.0645161290322 Q765,560.6129032258065 830.6,692.0645161290322" fill="none" stroke="#2A1B3D" stroke-width="49.199999999999996" stroke-linecap="round"/></g><g id="eye-right"><path d="M1169.4,692.0645161290322 Q1235,560.6129032258065 1300.6,692.0645161290322" fill="none" stroke="#2A1B3D" stroke-width="49.199999999999996" stroke-linecap="round"/></g></g>
   <path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#8C2F4A" stroke="#2A1B3D" stroke-width="18" stroke-linejoin="round"/>
-</svg>
+  </g>
+  </svg>

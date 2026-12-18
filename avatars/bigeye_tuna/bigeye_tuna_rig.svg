@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thon obèse (bigeye tuna) : source sans yeux. make.py remplace les marqueurs eyes et mouth (voir avatars/README.md).
+     Poisson dressé sur sa queue, vu de face : corps rond et fuselé (la tête et le corps ne font qu'un), dos bleu
+     nuit, ventre argenté séparé par une bande bleue irisée, grands yeux dans des orbites marine cerclées,
+     première dorsale jaune, longues pectorales en faux, pinnules jaunes bordées de noir, queue en croissant. -->
+<svg data-rig="{&quot;eyes&quot;:{&quot;left&quot;:[770,620],&quot;right&quot;:[1230,620],&quot;w&quot;:170,&quot;h&quot;:340,&quot;style&quot;:&quot;pill&quot;,&quot;tilt&quot;:1},&quot;mouth&quot;:{&quot;left&quot;:[960,995],&quot;right&quot;:[1040,995],&quot;mid&quot;:1014,&quot;open&quot;:100,&quot;style&quot;:&quot;lips&quot;,&quot;min&quot;:0,&quot;teeth&quot;:null,&quot;width&quot;:22},&quot;rest&quot;:{}}" overflow="visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" width="2000" height="2000">
+  <defs>
+    <clipPath id="body-clip">
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z"/>
+    </clipPath>
+    <clipPath id="belly-clip">
+      <path d="M300 900 C520 720 1480 720 1700 900 L1700 1700 L300 1700 Z"/>
+    </clipPath>
+    <clipPath id="tail-clip">
+      <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z"/>
+    </clipPath>
+  <clipPath id="eye-clip-left"><rect x="685.0" y="450.0" width="170" height="340" rx="85.0"/></clipPath><clipPath id="lids-left"><path data-part="lids-left"/></clipPath><clipPath id="eye-clip-right"><rect x="1145.0" y="450.0" width="170" height="340" rx="85.0"/></clipPath><clipPath id="lids-right"><path data-part="lids-right"/></clipPath><clipPath id="mouth-clip"><path data-part="mouth-clip"/></clipPath></defs>
+
+  <g data-part="head" data-pivot="1000 1150">
+  <g data-part="tail" data-pivot="1000 1540" data-amp="1.4">
+  <!-- queue en croissant, carènes sur le pédoncule -->
+  <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z" fill="#1E3D73"/>
+  <g clip-path="url(#tail-clip)">
+    <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z" transform="translate(20 22)" fill="#16305C"/>
+    <path d="M600 1850 C700 1720 860 1640 1000 1600" fill="none" stroke="#2E5A9C" stroke-width="22" stroke-linecap="round"/>
+  </g>
+  <path d="M890 1570 L1110 1570 L1070 1620 L930 1620 Z" fill="#16305C"/>
+  </g>
+  <!-- longues pectorales en faux, derrière le corps -->
+  <g id="pectoral-left"><g data-part="ear" data-pivot="510 900">
+    <path d="M500 860 C380 880 270 990 210 1250 C320 1130 430 1060 530 1010 Z" fill="#1E3D73"/>
+    <path d="M500 880 C400 910 300 1020 230 1210 C300 1080 400 990 490 950 Z" fill="#2E5A9C"/>
+    </g>
+  </g>
+  <use href="#pectoral-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- pinnules jaunes bordées de noir, le long du bas du corps -->
+  <g id="finlets-left">
+    <path d="M572 1262 L520 1318 L608 1300 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M630 1330 L580 1392 L668 1366 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M694 1394 L650 1458 L734 1426 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M762 1450 L726 1516 L804 1478 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M832 1498 L806 1566 L874 1522 Z" fill="#F4C20D" stroke="#1A1A2E" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+  <use href="#finlets-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <!-- première dorsale jaune, en faux, derrière le haut du corps -->
+  <path d="M930 240 C940 150 990 90 1080 66 C1050 130 1060 190 1090 236 Z" fill="#F4C20D"/>
+  <path d="M1010 230 C1010 170 1030 120 1080 66 C1050 130 1060 190 1090 236 Z" fill="#D9A400"/>
+
+  <!-- corps : dos bleu nuit, ombre en bas à droite, reflet en haut à gauche -->
+  <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#1E3D73"/>
+  <g clip-path="url(#body-clip)">
+    <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#16305C"/>
+    <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" transform="translate(-45 -40)" fill="#1E3D73"/>
+    <path d="M560 470 C620 340 760 250 900 226" fill="none" stroke="#2E5A9C" stroke-width="40" stroke-linecap="round"/>
+    <!-- ventre argenté et bande bleue irisée -->
+    <g clip-path="url(#belly-clip)">
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" fill="#BCC9D6"/>
+      <path d="M1000 180 C1330 180 1580 420 1600 760 C1620 1080 1400 1380 1090 1560 L910 1560 C600 1380 380 1080 400 760 C420 420 670 180 1000 180 Z" transform="translate(-45 -40)" fill="#DCE5EE"/>
+    </g>
+    <path d="M330 880 C540 712 1460 712 1670 880" fill="none" stroke="#4A90E2" stroke-width="30"/>
+    <!-- barres argentées pâles sur le ventre -->
+    <path d="M760 1180 l-14 70 M860 1200 l-10 70 M1140 1200 l10 70 M1240 1180 l14 70" stroke="#C8D4E0" stroke-width="14" stroke-linecap="round"/>
+  </g>
+  <!-- opercules (ouïes) de chaque côté du visage -->
+  <path d="M520 600 C470 720 480 880 560 1000 M1480 600 C1530 720 1520 880 1440 1000" fill="none" stroke="#0F2347" stroke-width="16" stroke-linecap="round" opacity=".55"/>
+
+  <!-- orbites : cercle argenté autour, creux marine uni derrière l'œil -->
+  <g id="orbit-left">
+    <ellipse cx="770" cy="620" rx="175" ry="244" fill="#6F8FB8"/>
+    <ellipse cx="770" cy="620" rx="155" ry="222" fill="#0E2145"/>
+  </g>
+  <use href="#orbit-left" transform="translate(2000 0) scale(-1 1)"/>
+
+  <g id="eyes" data-expression="rig"><g id="eye-left"><g data-part="look"><g data-part="body"><g clip-path="url(#eye-clip-left)"><g data-part="ball" clip-path="url(#lids-left)"><rect x="651.0" y="416.0" width="238.0" height="408.0" fill="#E8B830"/><g data-part="iris"><ellipse data-part="pupil" cx="770" cy="620" rx="52.7" ry="85.0" fill="#0B1020"/><circle cx="798.9" cy="552.0" r="15.299999999999999" fill="#fff"/><circle cx="749.6" cy="674.4" r="6.8" fill="#fff" opacity=".6"/></g></g></g><path data-part="lid-top" fill="none" stroke="#EAF2FB" stroke-linecap="round" stroke-width="27.2"/><path data-part="lid-bottom" fill="none" stroke="#EAF2FB" stroke-linecap="round" stroke-width="44.2"/></g><g data-part="heart" opacity="0" visibility="hidden"><path transform="translate(770,614.516129032258) scale(1.103896103896104)" fill="#FF5C8A" d="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/></g><g data-part="cross" opacity="0" visibility="hidden"><path d="M705.91,555.91 L834.09,684.09 M834.09,555.91 L705.91,684.09" stroke="#EAF2FB" stroke-width="44.2" stroke-linecap="round"/></g></g></g><g id="eye-right"><g data-part="look"><g data-part="body"><g clip-path="url(#eye-clip-right)"><g data-part="ball" clip-path="url(#lids-right)"><rect x="1111.0" y="416.0" width="238.0" height="408.0" fill="#E8B830"/><g data-part="iris"><ellipse data-part="pupil" cx="1230" cy="620" rx="52.7" ry="85.0" fill="#0B1020"/><circle cx="1258.9" cy="552.0" r="15.299999999999999" fill="#fff"/><circle cx="1209.6" cy="674.4" r="6.8" fill="#fff" opacity=".6"/></g></g></g><path data-part="lid-top" fill="none" stroke="#EAF2FB" stroke-linecap="round" stroke-width="27.2"/><path data-part="lid-bottom" fill="none" stroke="#EAF2FB" stroke-linecap="round" stroke-width="44.2"/></g><g data-part="heart" opacity="0" visibility="hidden"><path transform="translate(1230,614.516129032258) scale(1.103896103896104)" fill="#FF5C8A" d="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/></g><g data-part="cross" opacity="0" visibility="hidden"><path d="M1165.91,555.91 L1294.09,684.09 M1294.09,555.91 L1165.91,684.09" stroke="#EAF2FB" stroke-width="44.2" stroke-linecap="round"/></g></g></g></g><g data-part="blush" opacity="0" visibility="hidden"><ellipse cx="703.7662337662338" cy="905.1612903225806" rx="77.27272727272728" ry="33.116883116883116" fill="#FF9EB5" opacity=".75"/><ellipse cx="1296.2337662337663" cy="905.1612903225806" rx="77.27272727272728" ry="33.116883116883116" fill="#FF9EB5" opacity=".75"/></g><g data-part="tear" opacity="0" visibility="hidden"><path d="M736.8831168831168,784.516129032258 q-24.285714285714285,54.83870967741935 0,87.74193548387096 q24.285714285714285,-32.90322580645161 0,-87.74193548387096z" fill="#9BE3FF"/></g><g data-part="zzz" opacity="0" visibility="hidden"><text x="1323.8311688311687" y="611.2258064516129" font-family="Arial Black,Arial" font-weight="900" font-size="143.5064935064935" fill="#9FD3FF" opacity=".9">z</text><text x="1390.064935064935" y="512.516129032258" font-family="Arial Black,Arial" font-weight="900" font-size="99.35064935064935" fill="#9FD3FF" opacity=".7">z</text></g>
+  <path data-part="mouth" fill="#8C2F4A"/><g clip-path="url(#mouth-clip)"><ellipse data-part="tongue" fill="#FF8FA5"/></g><path data-part="mouth-line" fill="none" stroke="#14284D" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  </svg>

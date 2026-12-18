@@ -63,6 +63,7 @@
   <circle cx="1520" cy="1430" r="64" fill="#F7F7F7"/>
   <path d="M1478 1446 Q1520 1468 1564 1446" fill="none" stroke="#DCE1E8" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7D3B8"/>
@@ -102,6 +103,7 @@
   </g>
   <path d="M760 1180 Q800 1260 880 1290 M1240 1180 Q1200 1260 1120 1290 M1000 1200 L1000 1300" fill="none" stroke="#DCE1E8" stroke-width="16" stroke-linecap="round"/>
 
+  <!--brows-->
   <!-- bonnet : pointe qui retombe à droite, bordure de fourrure, pompon -->
   <path d="M540 470 C550 250 760 125 1000 125 C1230 125 1440 190 1560 330 C1620 400 1650 480 1650 560 C1600 520 1530 480 1460 470 Z" fill="#D7263D"/>
   <g clip-path="url(#hat-clip)">
@@ -110,8 +112,8 @@
   </g>
   <rect x="488" y="395" width="1024" height="112" rx="56" fill="#F7F7F7"/>
   <path d="M520 470 Q1000 520 1480 470 L1480 490 C1480 500 1470 507 1456 507 L544 507 C530 507 520 500 520 490 Z" fill="#DCE1E8"/>
-  <circle cx="1655" cy="600" r="88" fill="#DCE1E8"/>
-  <circle cx="1645" cy="590" r="80" fill="#F7F7F7"/>
+  <g data-part="tail" data-pivot="1600 470"><circle cx="1655" cy="600" r="88" fill="#DCE1E8"/>
+  <circle cx="1645" cy="590" r="80" fill="#F7F7F7"/></g>
 
   <!-- nez rond et rouge -->
   <ellipse cx="1000" cy="900" rx="58" ry="48" fill="#F2A08A"/>
@@ -123,4 +125,5 @@
 
   <g id="eyes" data-expression="happy"><g id="eye-left"><path d="M764.8,722.9032258064516 Q816,620.0806451612904 867.2,722.9032258064516" fill="none" stroke="#4A2A16" stroke-width="38.4" stroke-linecap="round"/></g><g id="eye-right"><path d="M1132.8,722.9032258064516 Q1184,620.0806451612904 1235.2,722.9032258064516" fill="none" stroke="#4A2A16" stroke-width="38.4" stroke-linecap="round"/></g></g>
   <g transform="translate(0 12)"><path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#8C2F4A" stroke="#4A2A16" stroke-width="18" stroke-linejoin="round"/><path d="M955 1082 Q1000 1055 1045 1082 Q1000 1118 955 1082 Z" fill="#FF8FA5"/></g>
-</svg>
+  </g>
+  </svg>

@@ -63,6 +63,7 @@
     <circle cx="246" cy="1326" r="8"/><circle cx="240" cy="1356" r="8"/><circle cx="244" cy="1386" r="8"/><circle cx="252" cy="1415" r="7"/>
   </g>
 
+  <g data-part="head" data-pivot="1000 1260">
   <!-- capuche -->
   <path d="M960 105 C1000 130 1060 160 1110 182 C1430 230 1640 460 1660 760 C1675 1000 1580 1170 1450 1255 C1300 1335 700 1335 550 1255 C420 1170 325 1000 340 760 C360 450 600 210 905 178 C915 150 935 125 960 105 Z" fill="#463A63"/>
   <g clip-path="url(#hood-clip)">
@@ -75,4 +76,5 @@
 
   <g id="eyes" data-expression="happy"><g id="eye-left"><path d="M717.6,730.258064516129 Q780,604.4516129032259 842.4,730.258064516129" fill="none" stroke="#FFD95A" stroke-width="46.8" stroke-linecap="round"/></g><g id="eye-right"><path d="M1157.6,730.258064516129 Q1220,604.4516129032259 1282.4,730.258064516129" fill="none" stroke="#FFD95A" stroke-width="46.8" stroke-linecap="round"/></g></g>
   <g transform="translate(0 -75)"><path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#4B3570" stroke="#FFD95A" stroke-width="18" stroke-linejoin="round"/><path d="M955 1082 Q1000 1055 1045 1082 Q1000 1118 955 1082 Z" fill="#FF8FA5"/></g>
-</svg>
+  </g>
+  </svg>

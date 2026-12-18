@@ -8,7 +8,7 @@
   </defs>
 
   <!-- queue rayée, dressée ; animée par pooka (classe anim-tail), pivot à sa base, sous le corps -->
-  <g class="anim-tail" style="transform-origin: 1270px 1700px">
+  <g class="anim-tail" data-part="tail" data-pivot="1270 1700" style="transform-origin: 1270px 1700px">
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#F2A04A" stroke-width="120" stroke-linecap="round"/>
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#D9802B" stroke-width="124" stroke-dasharray="34 120" stroke-dashoffset="-40"/>
   </g>
@@ -38,10 +38,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1160">
   <!-- oreilles pointues -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="560 430">
     <path d="M470 470 L430 190 L730 330 Z" fill="#F2A04A" stroke="#F2A04A" stroke-width="44" stroke-linejoin="round"/>
     <path d="M505 425 L478 262 L640 340 Z" fill="#FFB3B3" stroke="#FFB3B3" stroke-width="20" stroke-linejoin="round"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -69,4 +71,5 @@
 
   <g id="eyes" data-expression="joy"><g id="eye-left"><path d="M699.4,681.5483870967741 Q765,550.0967741935484 830.6,681.5483870967741" fill="none" stroke="#6B3F1D" stroke-width="49.199999999999996" stroke-linecap="round"/></g><g id="eye-right"><path d="M1169.4,681.5483870967741 Q1235,550.0967741935484 1300.6,681.5483870967741" fill="none" stroke="#6B3F1D" stroke-width="49.199999999999996" stroke-linecap="round"/></g><g id="extras"><ellipse cx="642.5324675324675" cy="876.0967741935483" rx="74.54545454545453" ry="31.948051948051944" fill="#FF9EB5" opacity=".75"/><ellipse cx="1357.4675324675325" cy="876.0967741935483" rx="74.54545454545453" ry="31.948051948051944" fill="#FF9EB5" opacity=".75"/></g></g>
   <g transform="translate(0 -28)"><path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#8C2F4A" stroke="#6B3F1D" stroke-width="18" stroke-linejoin="round"/><path d="M955 1082 Q1000 1055 1045 1082 Q1000 1118 955 1082 Z" fill="#FF8FA5"/></g>
-</svg>
+  </g>
+  </svg>

@@ -65,6 +65,7 @@
   </g>
   <circle cx="1482" cy="1184" r="64" fill="#4A4A52"/>
   <path d="M1440 1200 Q1482 1222 1526 1200" fill="none" stroke="#5E5E68" stroke-width="14" stroke-linecap="round"/>
+  <g data-part="tail" data-pivot="1650 1040">
   <!-- jet d'eau -->
   <g fill="none" stroke="#7FD3F7" stroke-linecap="round">
     <path d="M1650 1030 Q1730 900 1870 860" stroke-width="30" stroke-dasharray="60 34"/>
@@ -72,7 +73,8 @@
   </g>
   <circle cx="1800" cy="1030" r="16" fill="#7FD3F7"/>
   <circle cx="1880" cy="790" r="14" fill="#7FD3F7"/>
-
+  </g>
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7CFA8"/>
@@ -98,6 +100,7 @@
   </g>
   <use href="#hair-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <!--brows-->
   <!-- casque : bord, calotte, crête, écusson -->
   <ellipse cx="1000" cy="452" rx="612" ry="62" fill="#B02A1E"/>
   <ellipse cx="1000" cy="442" rx="600" ry="50" fill="#D93A2B"/>
@@ -118,4 +121,5 @@
 
   <g id="eyes" data-expression="angry"><g id="eye-left"><clipPath id="clip-L"><rect x="746.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="752.0" y="562.5" width="128" height="255" rx="64.0" fill="#8A5A34"/><rect x="780.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#2A1A10"/><circle cx="837.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="741.1948051948052,435 890.8051948051948,435 890.8051948051948,731.1290322580645 741.1948051948052,657.0967741935484" fill="#F7CFA8"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1114.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="1120.0" y="562.5" width="128" height="255" rx="64.0" fill="#8A5A34"/><rect x="1148.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#2A1A10"/><circle cx="1205.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1258.8051948051948,435 1109.1948051948052,435 1109.1948051948052,731.1290322580645 1258.8051948051948,657.0967741935484" fill="#F7CFA8"/></g></g></g>
   <g transform="translate(0 -20)"><path d="M915 1052 L957 1034 L1000 1052 L1043 1034 L1085 1052" fill="none" stroke="#4A2A16" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

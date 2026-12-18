@@ -32,8 +32,10 @@ SPEC = Spec(
 RIG = Rig(
     lid_line="#C47A55", brow="#A63E1C", brow_y=606,
     mouth_left=(925, 1030), mouth_right=(1078, 1020), mouth_mid=1036,
-    ink=INK, inner="#8C2F3A",
-    head_pivot=(1000, 1150), ear_pivot=(548, 800), tail_pivot=(1300, 1660),
+    ink=INK, inner="#8C2F3A", tongue="#E86A7E", dimple=True,
+    # Au repos, le sourire en coin du farceur.
+    rest={"smile": .3, "smirk": .15},
+    pivots={"head": (1000, 1150), "ear": (548, 800), "tail": (1300, 1660)},
 )
 
 if __name__ == "__main__":

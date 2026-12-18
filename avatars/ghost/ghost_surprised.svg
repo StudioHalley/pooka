@@ -8,12 +8,14 @@
   </defs>
 
   <!-- petits bras -->
-  <g id="arm-left">
+  <g id="arm-left"><g data-part="tail" data-pivot="400 1010" data-amp="1.6">
     <ellipse cx="330" cy="1130" rx="95" ry="150" transform="rotate(-28 330 1130)" fill="#DDE3F7"/>
     <ellipse cx="338" cy="1122" rx="82" ry="135" transform="rotate(-28 338 1122)" fill="#F3F6FF"/>
+    </g>
   </g>
   <use href="#arm-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1650">
   <!-- corps : dôme + bas festonné -->
   <path d="M350 800 C350 460 620 250 1000 250 C1380 250 1650 460 1650 800 L1650 1700 A81.25 81.25 0 0 1 1487.5 1700 A81.25 81.25 0 0 1 1325 1700 A81.25 81.25 0 0 1 1162.5 1700 A81.25 81.25 0 0 1 1000 1700 A81.25 81.25 0 0 1 837.5 1700 A81.25 81.25 0 0 1 675 1700 A81.25 81.25 0 0 1 512.5 1700 A81.25 81.25 0 0 1 350 1700 Z" fill="#F3F6FF"/>
   <g clip-path="url(#body-clip)">
@@ -27,4 +29,5 @@
 
   <g id="eyes" data-expression="surprised"><g id="eye-left"><rect x="671.52" y="470.7" width="186.95999999999998" height="358.6" rx="93.47999999999999" fill="#232A4D"/><circle cx="796.7832" cy="578.28" r="16.826399999999996" fill="#fff"/></g><g id="eye-right"><rect x="1141.52" y="470.7" width="186.95999999999998" height="358.6" rx="93.47999999999999" fill="#232A4D"/><circle cx="1266.7832" cy="578.28" r="16.826399999999996" fill="#fff"/></g></g>
   <g transform="translate(0 -80)"><ellipse cx="1000" cy="1068" rx="44" ry="56" fill="#3A2F5C" stroke="#232A4D" stroke-width="16"/></g>
-</svg>
+  </g>
+  </svg>

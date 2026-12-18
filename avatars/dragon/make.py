@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Spec, generate, lips, write_rig  # noqa: E402
 
 INK = "#2A1B3D"
 MOUTH = "#8C2F4A"
@@ -37,5 +37,11 @@ SPEC = Spec(
     preview_box=(300, 200, 1400, 1000),
 )
 
+# Version paramétrique : deux petits crocs dans la bouche ouverte ; la queue et les ailes battent,
+# les nageoires frémissent.
+RIG = lips(1040, INK, MOUTH, tongue="#FF8FA5", teeth="fangs", lid_tilt=1)
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

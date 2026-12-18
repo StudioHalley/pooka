@@ -57,6 +57,7 @@
   <!-- clavicules -->
   <path d="M960 1268 Q840 1250 740 1272 M1040 1268 Q1160 1250 1260 1272" fill="none" stroke="#F2EEE3" stroke-width="40" stroke-linecap="round"/>
 
+  <g data-part="tail" data-pivot="728 1280" data-amp="1.8">
   <!-- bras gauche (côté gauche de l'image) : il fait coucou -->
   <path d="M728 1280 L600 1400 L520 1270" fill="none" stroke="#CDC4AE" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 8)"/>
   <path d="M728 1280 L600 1400 L520 1270" fill="none" stroke="#F2EEE3" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
@@ -70,7 +71,8 @@
     <rect x="548" y="1112" width="24" height="92" rx="12" transform="rotate(20 560 1196)"/>
     <rect x="556" y="1210" width="24" height="78" rx="12" transform="rotate(52 568 1240)"/>
   </g>
-
+  </g>
+  <g data-part="tail" data-pivot="1500 1450" data-amp=".6">
   <!-- seau-citrouille et ses bonbons, tenu par la main droite -->
   <path d="M1352 1700 C1340 1440 1700 1440 1688 1700" fill="none" stroke="#2F2A3A" stroke-width="22" stroke-linecap="round"/>
   <ellipse cx="1520" cy="1730" rx="180" ry="150" fill="#F28A1E"/>
@@ -95,7 +97,7 @@
   <!-- visage de citrouille -->
   <path d="M1438 1700 L1478 1700 L1458 1662 Z M1562 1700 L1602 1700 L1582 1662 Z" fill="#5A2A0A"/>
   <path d="M1430 1760 Q1520 1830 1610 1760 L1590 1752 L1572 1776 L1552 1758 L1520 1782 L1488 1758 L1468 1776 L1450 1752 Z" fill="#5A2A0A"/>
-
+  </g>
   <!-- bras droit : il tient l'anse du seau -->
   <path d="M1272 1280 L1390 1400 L1500 1450" fill="none" stroke="#CDC4AE" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 8)"/>
   <path d="M1272 1280 L1390 1400 L1500 1450" fill="none" stroke="#F2EEE3" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
@@ -108,6 +110,7 @@
   </g>
   <circle cx="1492" cy="1485" r="7" fill="#CDC4AE"/><circle cx="1496" cy="1511" r="7" fill="#CDC4AE"/>
 
+  <g data-part="head" data-pivot="1000 1200">
   <!-- crâne : grosse calotte, pommettes, mâchoire plus étroite -->
   <path d="M1000 230 C1420 230 1640 450 1640 730 C1640 900 1560 1000 1450 1050 C1400 1075 1370 1110 1340 1150 C1220 1195 780 1195 660 1150 C630 1110 600 1075 550 1050 C440 1000 360 900 360 730 C360 450 580 230 1000 230 Z" fill="#F2EEE3"/>
   <g clip-path="url(#head-clip)">
@@ -127,4 +130,5 @@
 
   <g id="eyes" data-expression="angry"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFFDF6"/><rect x="724.0" y="585.02" width="82.0" height="149.96" rx="41.0" fill="#5E4FA2"/><circle cx="792.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,334 860.8441558441558,334 860.8441558441558,712.5806451612904 669.1558441558442,617.9354838709678" fill="#2F2A3A"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="490.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="497.0" width="164" height="326" rx="82.0" fill="#FFFDF6"/><rect x="1194.0" y="585.02" width="82.0" height="149.96" rx="41.0" fill="#5E4FA2"/><circle cx="1262.88" cy="594.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,334 1139.155844155844,334 1139.155844155844,712.5806451612904 1330.844155844156,617.9354838709678" fill="#2F2A3A"/></g></g></g>
   <g transform="translate(0 0)"><path d="M915 1052 L957 1034 L1000 1052 L1043 1034 L1085 1052" fill="none" stroke="#2F2A3A" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

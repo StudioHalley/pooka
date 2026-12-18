@@ -15,10 +15,11 @@
     </clipPath>
   </defs>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- longs cheveux roux, derrière tout -->
   <path d="M480 620 C390 860 380 1150 450 1390 C500 1420 560 1400 600 1360 C620 1410 690 1420 730 1380 L1270 1380 C1310 1420 1380 1410 1400 1360 C1440 1400 1500 1420 1550 1390 C1620 1150 1610 860 1520 620 Z" fill="#E86A2C"/>
   <path d="M1520 620 C1610 860 1620 1150 1550 1390 C1500 1420 1440 1400 1400 1360 C1470 1150 1480 900 1440 700 Z" fill="#C8501C"/>
-
+  </g>
   <!-- balai : manche et paille, tenu à droite -->
   <path d="M1590 640 L1650 1660" fill="none" stroke="#8A5A2B" stroke-width="40" stroke-linecap="round"/>
   <path d="M1582 650 L1640 1640" fill="none" stroke="#A8743F" stroke-width="12" stroke-linecap="round"/>
@@ -73,6 +74,7 @@
   <!-- cou -->
   <rect x="932" y="1150" width="136" height="90" rx="30" fill="#ECB98F"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- tête : la zone des yeux reste unie (les paupières ont la couleur de la peau) -->
   <path d="M1000 330 C1330 330 1540 530 1540 780 C1540 990 1400 1140 1210 1192 C1140 1212 1070 1218 1000 1218 C930 1218 860 1212 790 1192 C600 1140 460 990 460 780 C460 530 670 330 1000 330 Z" fill="#F7D3B0"/>
   <g clip-path="url(#head-clip)">
@@ -91,6 +93,7 @@
   </g>
   <use href="#lock-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <!--brows-->
   <!-- chapeau pointu : bord, cône à la pointe tombante, ruban et boucle -->
   <path d="M330 520 C450 420 760 400 1000 400 C1240 400 1550 420 1670 520 C1560 580 1240 600 1000 600 C760 600 440 580 330 520 Z" fill="#3E2F5C"/>
   <path d="M330 520 C440 580 760 600 1000 600 C1240 600 1560 580 1670 520 C1560 556 1240 572 1000 572 C760 572 440 556 330 520 Z" fill="#2E2440"/>
@@ -102,9 +105,10 @@
   <path d="M716 412 Q1000 452 1284 412 L1310 472 Q1000 512 690 472 Z" fill="#7BC74D"/>
   <rect x="955" y="420" width="90" height="74" rx="12" fill="#F2B83A"/>
   <rect x="975" y="438" width="50" height="38" rx="6" fill="#7BC74D"/>
+  <g data-part="tail" data-pivot="1372 222" data-amp="2.2">
   <!-- petite étoile au bout du chapeau -->
   <path d="M1372 214 L1384 244 L1416 246 L1392 266 L1400 298 L1372 280 L1344 298 L1352 266 L1328 246 L1360 244 Z" fill="#FFD447"/>
-
+  </g>
   <!-- taches de rousseur et nez pointu -->
   <g fill="#E0A27A">
     <circle cx="672" cy="990" r="12"/><circle cx="712" cy="1010" r="12"/><circle cx="676" cy="1032" r="11"/>
@@ -114,4 +118,5 @@
 
   <g id="eyes" data-expression="thinking"><g id="eye-left"><rect x="762.1074675324676" y="689.4193548387096" width="122.85000000000001" height="216.0" rx="61.425000000000004" fill="#4FAF5A"/><rect x="789.7487175324675" y="743.4193548387096" width="67.56750000000001" height="108.0" rx="33.783750000000005" fill="#1C2B1E"/><circle cx="844.4169675324675" cy="754.2193548387096" r="11.0565" fill="#fff"/></g><g id="eye-right"><rect x="1144.0324675324675" y="619.4806451612903" width="135" height="286.2" rx="67.5" fill="#4FAF5A"/><rect x="1174.4074675324675" y="691.0306451612904" width="74.25" height="143.1" rx="37.125" fill="#1C2B1E"/><circle cx="1234.4824675324676" cy="705.3406451612904" r="12.15" fill="#fff"/></g></g>
   <g transform="translate(0 45)"><ellipse cx="1060" cy="1055" rx="22" ry="18" fill="#8C2F4A"/></g>
-</svg>
+  </g>
+  </svg>

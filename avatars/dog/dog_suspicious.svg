@@ -7,10 +7,11 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1290 1670">
   <!-- queue -->
   <path d="M1280 1660 C1520 1720 1680 1580 1630 1380" fill="none" stroke="#D9A15C" stroke-width="120" stroke-linecap="round"/>
   <path d="M1280 1700 C1530 1760 1700 1600 1665 1400" fill="none" stroke="#C48A47" stroke-width="40" stroke-linecap="round" opacity=".6"/>
-
+  </g>
   <!-- corps -->
   <ellipse cx="1000" cy="1480" rx="400" ry="430" fill="#D9A15C"/>
   <ellipse cx="970" cy="1455" rx="372" ry="402" fill="#E8B676"/>
@@ -32,10 +33,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1180">
   <!-- oreilles tombantes -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="470 430">
     <ellipse cx="385" cy="690" rx="150" ry="330" transform="rotate(14 385 690)" fill="#A8693A"/>
     <ellipse cx="400" cy="700" rx="105" ry="270" transform="rotate(14 400 700)" fill="#BE7B48"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -56,4 +59,5 @@
 
   <g id="eyes" data-expression="suspicious"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="487.0" width="164" height="326" rx="82.0" fill="#2B1B14"/><circle cx="792.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,324 860.8441558441558,324 860.8441558441558,644.741935483871 669.1558441558442,644.741935483871" fill="#D9A15C"/><rect x="669.1558441558442" y="713.0967741935484" width="202.33766233766232" height="210.32258064516128" fill="#D9A15C"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="487.0" width="164" height="326" rx="82.0" fill="#2B1B14"/><circle cx="1262.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,324 1139.155844155844,324 1139.155844155844,644.741935483871 1330.844155844156,644.741935483871" fill="#D9A15C"/><rect x="1139.155844155844" y="713.0967741935484" width="202.33766233766232" height="210.32258064516128" fill="#D9A15C"/></g></g></g>
   <g transform="translate(0 -30)"><path d="M930 1058 L1070 1040" fill="none" stroke="#3B2417" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

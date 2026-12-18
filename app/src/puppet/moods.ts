@@ -75,12 +75,13 @@ export const PARAMS = Object.keys(RANGES) as Param[];
  *  1 sur chaque axe, négatif : à gauche, en haut). */
 type Mood = Partial<Params> & { gaze?: [number, number] };
 
-/** Le repos : un petit sourire en coin de farceur. */
+/** Le repos : un petit sourire. Chaque personnage peut y ajouter le sien (`rest` de son
+ *  `data-rig` : le sourire en coin du farceur pour Pooka). */
 const NEUTRAL: Params = {
   open: 1,
   squint: 0,
   smile: 0.3,
-  smirk: 0.15,
+  smirk: 0,
   mouth: 0,
   browUp: 0,
   browTilt: 0,
@@ -101,8 +102,8 @@ const NEUTRAL: Params = {
 /** Les 15 expressions des personnages (`with_emotions!` de relay.rs), en humeurs. */
 const MOODS: Record<string, Mood> = {
   neutral: {},
-  happy: { open: 0.95, squint: 0.4, smile: 1, smirk: 0, mouth: 0.18, browUp: 14, browTilt: 0.1, pupil: 1.1, ear: 6, tilt: 3, tailAmp: 13, tailSpeed: 4 },
-  joy: { open: 0.9, squint: 0.85, smile: 1, smirk: 0, mouth: 0.5, browUp: 22, browTilt: 0.1, pupil: 1.1, ear: 10, tailAmp: 15, tailSpeed: 5, blush: 1 },
+  happy: { open: 0.95, squint: 0.4, smile: 1, smirk: 0, mouth: 0.3, browUp: 14, browTilt: 0.1, pupil: 1.1, ear: 6, tilt: 3, tailAmp: 13, tailSpeed: 4 },
+  joy: { open: 0.9, squint: 0.85, smile: 1, smirk: 0, mouth: 0.7, browUp: 22, browTilt: 0.1, pupil: 1.1, ear: 10, tailAmp: 15, tailSpeed: 5, blush: 1 },
   sad: { open: 0.7, smile: -0.75, smirk: 0, browUp: 6, browTilt: 0.95, pupil: 1.22, ear: -15, tilt: 6, tailAmp: 2, tailSpeed: 0.7, tear: 1 },
   angry: { open: 0.78, squint: 0.15, smile: -0.45, smirk: 0, mouth: 0.05, browUp: -12, browTilt: -1, pupil: 0.8, ear: -4, tailAmp: 5, tailSpeed: 5 },
   surprised: { smile: 0, smirk: 0, mouth: 0.75, browUp: 48, browTilt: 0.2, pupil: 0.62, ear: 10, tailAmp: 3, tailSpeed: 6 },
@@ -135,8 +136,9 @@ export function hasMood(name: string): boolean {
   return Object.hasOwn(MOODS, name);
 }
 
-/** Valeurs complètes d'une humeur (le repos pour une humeur inconnue) et son regard imposé. */
-export function preset(name: string): { params: Params; gaze: [number, number] | null } {
+/** Valeurs complètes d'une humeur (le repos pour une humeur inconnue), sur le repos `rest` du
+ *  personnage, et son regard imposé. */
+export function preset(name: string, rest: Partial<Params> = {}): { params: Params; gaze: [number, number] | null } {
   const { gaze, ...values } = MOODS[name] ?? {};
-  return { params: { ...NEUTRAL, ...values }, gaze: gaze ?? null };
+  return { params: { ...NEUTRAL, ...rest, ...values }, gaze: gaze ?? null };
 }

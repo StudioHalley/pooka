@@ -786,6 +786,22 @@ fn load_faces(source: &Source) -> Result<BTreeMap<String, String>, String> {
     Ok(faces)
 }
 
+/// Version paramétrique du personnage (`<nom>_rig.svg`, voir avatars/README.md), s'il en a une :
+/// l'avatar l'anime, et garde les variantes pour l'aperçu du menu et en repli.
+fn load_rig(source: &Source) -> Option<String> {
+    match source {
+        Source::Pooka => Some(POOKA_RIG.to_string()),
+        Source::Builtin(files) => files.iter().find(|(stem, _)| stem.ends_with("_rig")).map(|(_, svg)| svg.to_string()),
+        Source::Svg(dir) if dir.is_dir() => std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.file_stem().is_some_and(|s| s.to_string_lossy().ends_with("_rig")) && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")))
+            .and_then(|p| std::fs::read_to_string(p).ok()),
+        Source::Svg(_) => None,
+    }
+}
+
 /// Taille : celle choisie par « Redimensionner » (`sizes` de state.json), sinon `size` du profil ;
 /// en mode gravité, toujours `gravity::SIZE`.
 fn load_avatar_of(profile: &str) -> Result<Avatar, String> {
@@ -795,8 +811,7 @@ fn load_avatar_of(profile: &str) -> Result<Avatar, String> {
     let profile = if profile == OLD_DEFAULT_PROFILE && matches!(source, Source::Pooka) { DEFAULT_PROFILE } else { profile };
     let chosen = saved::get("sizes")[profile].as_f64().map(|s| s as f32);
     let size = if gravity_on() { gravity::SIZE } else { chosen.or(p.size).unwrap_or(DEFAULT_SIZE).clamp(MIN_SIZE, MAX_SIZE) };
-    let rig = matches!(source, Source::Pooka).then(|| POOKA_RIG.to_string());
-    Ok(Avatar { profile: profile.to_string(), faces: load_faces(&source)?, rig, follow: p.follow.unwrap_or(true), size })
+    Ok(Avatar { profile: profile.to_string(), faces: load_faces(&source)?, rig: load_rig(&source), follow: p.follow.unwrap_or(true), size })
 }
 
 /// Mode gravité, d'après config.yaml.
@@ -2080,15 +2095,33 @@ mod tests {
         assert!(super::builtin::BUILTIN.iter().any(|(id, _)| *id == "dragon"));
     }
 
-    /// La version paramétrique de Pooka a ce que la webview anime (app/src/puppet/puppet.ts).
+    /// Ce que la webview anime (app/src/puppet/puppet.ts) est dans une version paramétrique.
+    fn rig_complet(id: &str, rig: &str, parts: &[&str]) {
+        assert!(rig.contains("data-rig=") && !rig.contains("<!--eyes-->") && !rig.contains("<!--mouth-->") && !rig.contains("<!--brows-->"), "{id}");
+        assert!(!rig.contains("anim-tail\"") && !rig.contains("data-face-only"), "{id}");
+        assert!(rig.contains(r#"<g id="eye-left">"#) && rig.contains(r#"<g id="eye-right">"#), "{id}");
+        let communes = ["head", "look", "body", "ball", "iris", "lids-left", "lids-right", "mouth", "mouth-line", "heart", "cross", "blush", "tear", "zzz"];
+        for part in communes.iter().chain(parts) {
+            assert!(rig.contains(&format!(r#"data-part="{part}""#)), "{id} : {part}");
+        }
+        // Chaque partie qui pivote dit autour de quoi.
+        let pivots = rig.matches("data-pivot=").count();
+        let swings = ["head", "ear", "tail"].iter().map(|p| rig.matches(&format!(r#"data-part="{p}""#)).count()).sum::<usize>();
+        assert_eq!(pivots, swings, "{id}");
+    }
+
     #[test]
     fn pooka_parametrique() {
-        let rig = super::POOKA_RIG;
-        assert!(rig.contains("data-rig=") && !rig.contains("<!--eyes-->") && !rig.contains("anim-tail\""));
-        for part in ["head", "ear", "tail", "ball", "iris", "pupil", "lids-left", "lids-right", "brow-left", "brow-right", "mouth", "dimple", "heart", "cross", "blush", "tear", "zzz"] {
-            assert!(rig.contains(&format!(r#"data-part="{part}""#)), "{part}");
+        rig_complet("pooka", super::POOKA_RIG, &["ear", "tail", "pupil", "brow-left", "brow-right", "dimple", "tongue"]);
+    }
+
+    /// Tous les personnages livrés ont leur version paramétrique.
+    #[test]
+    fn personnages_parametriques() {
+        for (id, files) in super::builtin::BUILTIN {
+            let rig = files.iter().find(|(stem, _)| stem.ends_with("_rig")).map(|(_, svg)| *svg);
+            rig_complet(id, rig.unwrap_or_else(|| panic!("{id} : pas de version paramétrique")), &[]);
         }
-        assert!(rig.contains(r#"<g id="eye-left">"#) && rig.contains(r#"<g id="eye-right">"#));
     }
 
     #[test]

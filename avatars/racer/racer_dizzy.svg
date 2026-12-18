@@ -15,6 +15,7 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1560 1100" data-amp="1.4">
   <!-- drapeau à damier, derrière la tête -->
   <path d="M1600 470 L1556 1110" stroke="#8C97A8" stroke-width="24" stroke-linecap="round"/>
   <circle cx="1600" cy="466" r="22" fill="#F2B83A"/>
@@ -31,7 +32,7 @@
     </g>
     <use href="#flag-col" transform="translate(190 4)"/>
   </g>
-
+  </g>
   <!-- jambes et chaussures de course -->
   <g id="leg-left">
     <path d="M700 1620 L985 1620 L975 1810 L720 1810 Z" fill="#E0312B"/>
@@ -79,6 +80,7 @@
   <circle cx="1562" cy="1060" r="62" fill="#2A2A32"/>
   <path d="M1516 1040 Q1562 1022 1608 1042 M1516 1076 Q1562 1060 1608 1078" fill="none" stroke="#3E3E48" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7D3B0"/>
@@ -108,4 +110,5 @@
 
   <g id="eyes" data-expression="dizzy"><g id="eye-left"><path d="M767.744,641.744 L864.256,738.256 M864.256,641.744 L767.744,738.256" stroke="#4A2A16" stroke-width="33.28" stroke-linecap="round"/></g><g id="eye-right"><path d="M1135.744,641.744 L1232.256,738.256 M1232.256,641.744 L1135.744,738.256" stroke="#4A2A16" stroke-width="33.28" stroke-linecap="round"/></g></g>
   <g transform="translate(0 -20)"><path d="M915 1052 Q945 1020 975 1052 T1035 1052 T1090 1052" fill="none" stroke="#4A2A16" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

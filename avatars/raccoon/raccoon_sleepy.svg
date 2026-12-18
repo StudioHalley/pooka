@@ -7,11 +7,12 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1260 1720">
   <!-- queue annelée -->
   <path d="M1260 1720 C1620 1830 1830 1670 1770 1390" fill="none" stroke="#9EA3AE" stroke-width="190" stroke-linecap="round"/>
   <path d="M1260 1720 C1620 1830 1830 1670 1770 1390" fill="none" stroke="#3A3F4C" stroke-width="194" stroke-dasharray="44 110" stroke-dashoffset="-50"/>
   <circle cx="1770" cy="1390" r="95" fill="#3A3F4C"/>
-
+  </g>
   <!-- corps -->
   <ellipse cx="1000" cy="1480" rx="400" ry="430" fill="#868C98"/>
   <ellipse cx="970" cy="1455" rx="372" ry="402" fill="#9EA3AE"/>
@@ -33,10 +34,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles rondes -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="540 470">
     <circle cx="480" cy="380" r="140" fill="#4B5160"/>
     <circle cx="480" cy="385" r="78" fill="#D8B7C0"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -49,13 +52,14 @@
   </g>
   <!-- masque -->
   <path d="M410 590 C500 450 700 420 850 505 Q1000 590 1150 505 C1300 420 1500 450 1590 590 C1640 710 1530 880 1330 895 Q1200 900 1100 790 Q1000 735 900 790 Q800 900 670 895 C470 880 360 710 410 590 Z" fill="#3A3F4C"/>
-  <!-- sourcils blancs -->
-  <ellipse cx="715" cy="425" rx="95" ry="38" transform="rotate(-8 715 425)" fill="#F2F2F5"/>
-  <ellipse cx="1285" cy="425" rx="95" ry="38" transform="rotate(8 1285 425)" fill="#F2F2F5"/>
+  <!-- sourcils blancs (la version paramétrique dessine les siens, qui bougent) -->
+  <g data-face-only><ellipse cx="715" cy="425" rx="95" ry="38" transform="rotate(-8 715 425)" fill="#F2F2F5"/>
+  <ellipse cx="1285" cy="425" rx="95" ry="38" transform="rotate(8 1285 425)" fill="#F2F2F5"/></g>
   <!-- truffe -->
   <ellipse cx="1000" cy="925" rx="58" ry="40" fill="#2A2A32"/>
   <ellipse cx="982" cy="909" rx="20" ry="10" fill="#fff" opacity=".7"/>
 
   <g id="eyes" data-expression="sleepy"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="487.0" width="164" height="326" rx="82.0" fill="#FFF6DC"/><rect x="719.08" y="568.5" width="91.84" height="163.0" rx="45.92" fill="#1E1E28"/><circle cx="792.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,324 860.8441558441558,324 860.8441558441558,671.0322580645161 669.1558441558442,671.0322580645161" fill="#3A3F4C"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="487.0" width="164" height="326" rx="82.0" fill="#FFF6DC"/><rect x="1189.08" y="568.5" width="91.84" height="163.0" rx="45.92" fill="#1E1E28"/><circle cx="1262.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,324 1139.155844155844,324 1139.155844155844,671.0322580645161 1330.844155844156,671.0322580645161" fill="#3A3F4C"/></g></g><g id="extras"><text x="1325.5194805194806" y="641.5870967741936" font-family="Arial Black,Arial" font-weight="900" font-size="138.44155844155844" fill="#FFFFFF" opacity=".9">z</text><text x="1389.4155844155844" y="546.941935483871" font-family="Arial Black,Arial" font-weight="900" font-size="95.84415584415584" fill="#FFFFFF" opacity=".7">z</text></g></g>
   <g transform="translate(0 -28)"><path d="M955 1052 L1045 1052" fill="none" stroke="#2A2A32" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

@@ -36,10 +36,12 @@
   </g>
   <use href="#leg-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1240">
   <!-- oreilles -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="560 360">
     <ellipse cx="540" cy="330" rx="58" ry="46" transform="rotate(-25 540 330)" fill="#93613A"/>
     <ellipse cx="548" cy="336" rx="30" ry="22" transform="rotate(-25 548 336)" fill="#7A5030"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -58,6 +60,7 @@
   <path d="M884 830 C910 812 950 806 970 820 M1116 830 C1090 812 1050 806 1030 820" fill="none" stroke="#1E120B" stroke-width="18" stroke-linecap="round"/>
   <ellipse cx="930" cy="800" rx="44" ry="10" fill="#74513A"/>
 
+  <g data-part="tail" data-pivot="1000 300">
   <!-- mandarine sur la tête -->
   <circle cx="1008" cy="200" r="118" fill="#E07B10"/>
   <circle cx="1000" cy="192" r="112" fill="#F7941D"/>
@@ -65,7 +68,8 @@
   <path d="M1000 82 Q1006 60 1020 48" fill="none" stroke="#5A3820" stroke-width="12" stroke-linecap="round"/>
   <path d="M1012 64 C1050 24 1120 24 1150 54 C1110 84 1050 88 1012 64 Z" fill="#4CAF50"/>
   <path d="M1020 62 Q1080 52 1140 54" fill="none" stroke="#3A8F3E" stroke-width="8" stroke-linecap="round"/>
-
+  </g>
   <g id="eyes" data-expression="sleepy"><g id="eye-left"><clipPath id="clip-L"><rect x="741.8" y="424.8" width="140.4" height="270.4" rx="70.2"/></clipPath><rect x="747.0" y="430.0" width="130" height="260" rx="65.0" fill="#2B1B14"/><circle cx="834.1" cy="508.0" r="11.7" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="736.025974025974,300 887.974025974026,300 887.974025974026,576.7741935483871 736.025974025974,576.7741935483871" fill="#B07A4A"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1117.8" y="424.8" width="140.4" height="270.4" rx="70.2"/></clipPath><rect x="1123.0" y="430.0" width="130" height="260" rx="65.0" fill="#2B1B14"/><circle cx="1210.1" cy="508.0" r="11.7" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1263.974025974026,300 1112.025974025974,300 1112.025974025974,576.7741935483871 1263.974025974026,576.7741935483871" fill="#B07A4A"/></g></g><g id="extras"><text x="1259.7532467532467" y="553.2903225806451" font-family="Arial Black,Arial" font-weight="900" font-size="109.74025974025973" fill="#5A6BB5" opacity=".9">z</text><text x="1310.4025974025974" y="477.80645161290323" font-family="Arial Black,Arial" font-weight="900" font-size="75.97402597402596" fill="#5A6BB5" opacity=".7">z</text></g></g>
   <g transform="translate(0 -48)"><path d="M955 1052 L1045 1052" fill="none" stroke="#3B2417" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

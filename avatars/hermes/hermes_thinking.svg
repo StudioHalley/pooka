@@ -34,8 +34,8 @@
 
   <!-- sandales ailées (talaria) -->
   <g id="foot-left">
-    <use href="#feather" transform="translate(838 1792) rotate(22) scale(.5)"/>
-    <use href="#feather" transform="translate(842 1812) rotate(4) scale(.42)"/>
+    <g data-part="tail" data-pivot="850 1815" data-amp="2"><use href="#feather" transform="translate(838 1792) rotate(22) scale(.5)"/>
+    <use href="#feather" transform="translate(842 1812) rotate(4) scale(.42)"/></g>
     <ellipse cx="878" cy="1868" rx="132" ry="52" fill="#8A5A2B"/>
     <ellipse cx="872" cy="1850" rx="116" ry="42" fill="#F7CFA8"/>
     <path d="M790 1842 Q880 1812 965 1842" fill="none" stroke="#8A5A2B" stroke-width="22" stroke-linecap="round"/>
@@ -95,12 +95,14 @@
   <circle cx="1502" cy="1298" r="72" fill="#F7CFA8"/>
   <path d="M1455 1318 Q1502 1345 1550 1318" fill="none" stroke="#EBB088" stroke-width="16" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- ailes du casque, derrière la tête -->
-  <g id="helmet-wing-left">
+  <g id="helmet-wing-left"><g data-part="tail" data-pivot="600 390" data-amp="1.6">
     <use href="#feather" transform="translate(575 372) rotate(-6) scale(.72)"/>
     <use href="#feather" transform="translate(565 352) rotate(14) scale(.86)"/>
     <use href="#feather" transform="translate(560 330) rotate(33) scale(.95)"/>
     <use href="#feather" transform="translate(565 310) rotate(52) scale(.82)"/>
+    </g>
   </g>
   <use href="#helmet-wing-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -155,4 +157,5 @@
 
   <g id="eyes" data-expression="thinking"><g id="eye-left"><rect x="774.3833766233766" y="554.4516129032259" width="116.48" height="204.0" rx="58.24" fill="#3D6FB6"/><rect x="800.5913766233766" y="605.4516129032259" width="64.06400000000001" height="102.0" rx="32.032000000000004" fill="#14213D"/><circle cx="852.4249766233767" cy="615.6516129032259" r="10.4832" fill="#fff"/></g><g id="eye-right"><rect x="1136.6233766233765" y="488.3983870967742" width="128" height="270.3" rx="64.0" fill="#3D6FB6"/><rect x="1165.4233766233765" y="555.9733870967741" width="70.4" height="135.15" rx="35.2" fill="#14213D"/><circle cx="1222.3833766233765" cy="569.4883870967742" r="11.52" fill="#fff"/></g></g>
   <g transform="translate(0 -55)"><ellipse cx="1060" cy="1055" rx="22" ry="18" fill="#8C2F4A"/></g>
-</svg>
+  </g>
+  </svg>

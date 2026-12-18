@@ -68,6 +68,7 @@
   <path d="M575 1344 L575 1682 C634 1646 694 1586 694 1480 L694 1344 Z" fill="#4A2A6A"/>
   <use href="#crest" transform="translate(575 1490) scale(1.25)"/>
 
+  <g data-part="tail" data-pivot="1240 1250" data-amp=".6">
   <!-- bras droit levé : l'épée -->
   <path d="M1215 1250 Q1350 1290 1440 1250" fill="none" stroke="#A3AEB9" stroke-width="118" stroke-linecap="round"/>
   <ellipse cx="1240" cy="1250" rx="120" ry="90" fill="#B8C2CC"/>
@@ -81,14 +82,16 @@
   </g>
   <circle cx="1466" cy="1236" r="62" fill="#6E7884"/>
   <path d="M1424 1250 Q1466 1270 1508 1250" fill="none" stroke="#8E99A6" stroke-width="14" stroke-linecap="round"/>
-
+  </g>
+  <g data-part="head" data-pivot="1000 1240">
+  <g data-part="ear" data-pivot="1003 300">
   <!-- tige et vrille -->
   <path d="M1040 230 C1100 180 1170 210 1160 262 C1150 300 1100 296 1108 266" fill="none" stroke="#6DA43A" stroke-width="16" stroke-linecap="round"/>
   <path d="M970 304 C962 240 980 186 1028 152 L1074 182 C1040 212 1030 254 1036 304 Z" fill="#5E7A2E"/>
   <path d="M1036 304 C1030 254 1040 212 1074 182 L1052 168 C1016 200 1004 250 1010 304 Z" fill="#4A6024"/>
   <path d="M960 262 C900 200 820 200 790 240 C840 270 910 280 960 262 Z" fill="#6DA43A"/>
   <path d="M955 258 Q880 236 805 240" fill="none" stroke="#4E8A2A" stroke-width="8" stroke-linecap="round"/>
-
+  </g>
   <!-- citrouille : ombre en bas à droite, côtes -->
   <path d="M1000 292 C1080 262 1180 262 1260 290 C1450 300 1580 470 1580 720 C1580 960 1440 1140 1240 1160 C1160 1172 1080 1168 1000 1158 C920 1168 840 1172 760 1160 C560 1140 420 960 420 720 C420 470 550 300 740 290 C820 262 920 262 1000 292 Z" fill="#F28C28"/>
   <g clip-path="url(#head-clip)">
@@ -110,4 +113,5 @@
 
   <g id="eyes" data-expression="look_right"><g id="eye-left"><rect x="775.2090909090908" y="559.1" width="127.4" height="261.8" rx="63.7" fill="#FFE066"/></g><g id="eye-right"><rect x="1179.209090909091" y="559.1" width="127.4" height="261.8" rx="63.7" fill="#FFE066"/></g></g>
   <g transform="translate(8 10)" fill="#FFC861"><path d="M790 990 Q1000 1060 1210 990 Q1170 1110 1000 1122 Q830 1110 790 990 Z"/></g><g fill="#2A1205"><path d="M790 990 Q1000 1060 1210 990 Q1170 1110 1000 1122 Q830 1110 790 990 Z"/></g><rect x="878" y="1004" width="46" height="44" rx="6" fill="#F28C28"/><rect x="1076" y="1004" width="46" height="44" rx="6" fill="#F28C28"/><rect x="978" y="1078" width="44" height="48" rx="6" fill="#F28C28"/>
-</svg>
+  </g>
+  </svg>

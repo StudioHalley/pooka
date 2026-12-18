@@ -65,6 +65,7 @@
   </g>
   <circle cx="1482" cy="1184" r="64" fill="#4A4A52"/>
   <path d="M1440 1200 Q1482 1222 1526 1200" fill="none" stroke="#5E5E68" stroke-width="14" stroke-linecap="round"/>
+  <g data-part="tail" data-pivot="1650 1040">
   <!-- jet d'eau -->
   <g fill="none" stroke="#7FD3F7" stroke-linecap="round">
     <path d="M1650 1030 Q1730 900 1870 860" stroke-width="30" stroke-dasharray="60 34"/>
@@ -72,7 +73,8 @@
   </g>
   <circle cx="1800" cy="1030" r="16" fill="#7FD3F7"/>
   <circle cx="1880" cy="790" r="14" fill="#7FD3F7"/>
-
+  </g>
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7CFA8"/>
@@ -98,6 +100,7 @@
   </g>
   <use href="#hair-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <!--brows-->
   <!-- casque : bord, calotte, crête, écusson -->
   <ellipse cx="1000" cy="452" rx="612" ry="62" fill="#B02A1E"/>
   <ellipse cx="1000" cy="442" rx="600" ry="50" fill="#D93A2B"/>
@@ -118,4 +121,5 @@
 
   <g id="eyes" data-expression="thinking"><g id="eye-left"><rect x="774.3833766233766" y="604.4516129032259" width="116.48" height="204.0" rx="58.24" fill="#8A5A34"/><rect x="800.5913766233766" y="655.4516129032259" width="64.06400000000001" height="102.0" rx="32.032000000000004" fill="#2A1A10"/><circle cx="852.4249766233767" cy="665.6516129032259" r="10.4832" fill="#fff"/></g><g id="eye-right"><rect x="1136.6233766233765" y="538.3983870967742" width="128" height="270.3" rx="64.0" fill="#8A5A34"/><rect x="1165.4233766233765" y="605.9733870967741" width="70.4" height="135.15" rx="35.2" fill="#2A1A10"/><circle cx="1222.3833766233765" cy="619.4883870967742" r="11.52" fill="#fff"/></g></g>
   <g transform="translate(0 -20)"><ellipse cx="1060" cy="1055" rx="22" ry="18" fill="#8C2F4A"/></g>
-</svg>
+  </g>
+  </svg>

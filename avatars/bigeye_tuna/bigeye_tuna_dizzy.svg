@@ -16,6 +16,8 @@
     </clipPath>
   </defs>
 
+  <g data-part="head" data-pivot="1000 1150">
+  <g data-part="tail" data-pivot="1000 1540" data-amp="1.4">
   <!-- queue en croissant, carènes sur le pédoncule -->
   <path d="M1000 1530 C1150 1600 1360 1700 1450 1890 C1300 1800 1120 1762 1000 1772 C880 1762 700 1800 550 1890 C640 1700 850 1600 1000 1530 Z" fill="#1E3D73"/>
   <g clip-path="url(#tail-clip)">
@@ -23,11 +25,12 @@
     <path d="M600 1850 C700 1720 860 1640 1000 1600" fill="none" stroke="#2E5A9C" stroke-width="22" stroke-linecap="round"/>
   </g>
   <path d="M890 1570 L1110 1570 L1070 1620 L930 1620 Z" fill="#16305C"/>
-
+  </g>
   <!-- longues pectorales en faux, derrière le corps -->
-  <g id="pectoral-left">
+  <g id="pectoral-left"><g data-part="ear" data-pivot="510 900">
     <path d="M500 860 C380 880 270 990 210 1250 C320 1130 430 1060 530 1010 Z" fill="#1E3D73"/>
     <path d="M500 880 C400 910 300 1020 230 1210 C300 1080 400 990 490 950 Z" fill="#2E5A9C"/>
+    </g>
   </g>
   <use href="#pectoral-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -72,4 +75,5 @@
 
   <g id="eyes" data-expression="dizzy"><g id="eye-left"><path d="M705.91,555.91 L834.09,684.09 M834.09,555.91 L705.91,684.09" stroke="#EAF2FB" stroke-width="44.2" stroke-linecap="round"/></g><g id="eye-right"><path d="M1165.91,555.91 L1294.09,684.09 M1294.09,555.91 L1165.91,684.09" stroke="#EAF2FB" stroke-width="44.2" stroke-linecap="round"/></g></g>
   <g transform="translate(0 -30)"><path d="M915 1052 Q945 1020 975 1052 T1035 1052 T1090 1052" fill="none" stroke="#14284D" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

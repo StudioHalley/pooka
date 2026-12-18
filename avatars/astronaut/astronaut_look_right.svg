@@ -73,6 +73,7 @@
   <ellipse cx="1000" cy="1240" rx="340" ry="80" fill="#8C97A8"/>
   <ellipse cx="1000" cy="1226" rx="310" ry="58" fill="#AEB8C6"/>
 
+  <g data-part="tail" data-pivot="740 1265" data-amp="1.8">
   <!-- bras gauche : il fait coucou -->
   <path d="M740 1270 Q560 1330 505 1150" fill="none" stroke="#CDD5E0" stroke-width="134" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M740 1262 Q570 1318 512 1150" fill="none" stroke="#F2F4F8" stroke-width="118" stroke-linecap="round" stroke-linejoin="round"/>
@@ -83,7 +84,7 @@
   <rect x="486" y="948" width="34" height="92" rx="17" fill="#DDE3EC"/>
   <rect x="526" y="954" width="34" height="88" rx="17" transform="rotate(10 543 998)" fill="#DDE3EC"/>
   <rect x="566" y="1004" width="32" height="70" rx="16" transform="rotate(40 582 1039)" fill="#DDE3EC"/>
-
+  </g>
   <!-- bras droit, main sur la hanche -->
   <path d="M1262 1270 Q1440 1360 1380 1520" fill="none" stroke="#CDD5E0" stroke-width="134" stroke-linecap="round"/>
   <path d="M1255 1262 Q1425 1350 1372 1512" fill="none" stroke="#F2F4F8" stroke-width="118" stroke-linecap="round"/>
@@ -91,6 +92,7 @@
   <rect x="1310" y="1508" width="136" height="44" rx="22" fill="#3F7CC4"/>
   <ellipse cx="1370" cy="1580" rx="70" ry="60" fill="#DDE3EC"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#B9805A"/>
@@ -117,7 +119,7 @@
 
   <g id="eyes" data-expression="look_right"><g id="eye-left"><rect x="795.1625974025974" y="570.7875" width="116.48" height="238.425" rx="58.24" fill="#2A1A12"/><circle cx="873.2041974025974" cy="642.315" r="10.4832" fill="#fff"/></g><g id="eye-right"><rect x="1163.1625974025974" y="570.7875" width="116.48" height="238.425" rx="58.24" fill="#2A1A12"/><circle cx="1241.2041974025974" cy="642.315" r="10.4832" fill="#fff"/></g></g>
   <g transform="translate(0 -20)"><path d="M925 1040 Q1000 1078 1075 1040" fill="none" stroke="#2A1A12" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-
+  </g>
   <!-- reflets du verre, devant tout -->
   <path d="M548 520 A500 500 0 0 1 770 236" fill="none" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" opacity=".75"/>
   <path d="M850 196 A500 500 0 0 1 900 186" fill="none" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" opacity=".75"/>

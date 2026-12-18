@@ -8,7 +8,7 @@
   </defs>
 
   <!-- queue rayée, dressée ; animée par pooka (classe anim-tail), pivot à sa base, sous le corps -->
-  <g class="anim-tail" style="transform-origin: 1270px 1700px">
+  <g class="anim-tail" data-part="tail" data-pivot="1270 1700" style="transform-origin: 1270px 1700px">
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#F2A04A" stroke-width="120" stroke-linecap="round"/>
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#D9802B" stroke-width="124" stroke-dasharray="34 120" stroke-dashoffset="-40"/>
   </g>
@@ -38,10 +38,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1160">
   <!-- oreilles pointues -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="560 430">
     <path d="M470 470 L430 190 L730 330 Z" fill="#F2A04A" stroke="#F2A04A" stroke-width="44" stroke-linejoin="round"/>
     <path d="M505 425 L478 262 L640 340 Z" fill="#FFB3B3" stroke="#FFB3B3" stroke-width="20" stroke-linejoin="round"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -69,4 +71,5 @@
 
   <g id="eyes" data-expression="sad"><g id="eye-left"><clipPath id="clip-L"><rect x="676.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="683.0" y="487.0" width="164" height="326" rx="82.0" fill="#7BE0A0"/><rect x="743.68" y="542.42" width="42.64" height="215.16" rx="21.32" fill="#1E2B24"/><circle cx="792.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="669.1558441558442,324 860.8441558441558,324 860.8441558441558,544.8387096774194 669.1558441558442,671.0322580645161" fill="#E08A30"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1146.44" y="480.44" width="177.12" height="339.12" rx="88.56"/></clipPath><rect x="1153.0" y="487.0" width="164" height="326" rx="82.0" fill="#7BE0A0"/><rect x="1213.68" y="542.42" width="42.64" height="215.16" rx="21.32" fill="#1E2B24"/><circle cx="1262.88" cy="584.8" r="14.76" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1330.844155844156,324 1139.155844155844,324 1139.155844155844,544.8387096774194 1330.844155844156,671.0322580645161" fill="#E08A30"/></g></g><g id="extras"><path d="M733.0519480519481,807.741935483871 q-23.428571428571427,52.58064516129032 0,84.12903225806451 q23.428571428571427,-31.548387096774192 0,-84.12903225806451z" fill="#9BE3FF"/></g></g>
   <g transform="translate(0 -28)"><path d="M930 1075 Q1000 1022 1070 1075" fill="none" stroke="#6B3F1D" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

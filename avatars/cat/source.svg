@@ -8,7 +8,7 @@
   </defs>
 
   <!-- queue rayée, dressée ; animée par pooka (classe anim-tail), pivot à sa base, sous le corps -->
-  <g class="anim-tail" style="transform-origin: 1270px 1700px">
+  <g class="anim-tail" data-part="tail" data-pivot="1270 1700" style="transform-origin: 1270px 1700px">
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#F2A04A" stroke-width="120" stroke-linecap="round"/>
     <path d="M1270 1700 C1600 1800 1850 1650 1800 1360 C1780 1260 1700 1240 1680 1300" fill="none" stroke="#D9802B" stroke-width="124" stroke-dasharray="34 120" stroke-dashoffset="-40"/>
   </g>
@@ -38,10 +38,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1160">
   <!-- oreilles pointues -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="560 430">
     <path d="M470 470 L430 190 L730 330 Z" fill="#F2A04A" stroke="#F2A04A" stroke-width="44" stroke-linejoin="round"/>
     <path d="M505 425 L478 262 L640 340 Z" fill="#FFB3B3" stroke="#FFB3B3" stroke-width="20" stroke-linejoin="round"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -69,4 +71,5 @@
 
   <!--eyes-->
   <!--mouth-->
-</svg>
+  </g>
+  </svg>

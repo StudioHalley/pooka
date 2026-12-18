@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Rig, Spec, generate, write_rig  # noqa: E402
 
 GLOW = "#FFE066"     # les yeux, et l'encre des yeux dessinés (sur l'orbite sombre)
 VOID = "#2A1205"     # le creux des orbites et de la bouche
@@ -59,5 +59,13 @@ SPEC = Spec(
     preview_box=(300, 100, 1500, 1840),
 )
 
+# Version paramétrique : la bouche creusée, toujours ouverte, s'élargit et laisse voir la bougie ;
+# ses dents sculptées suivent les lèvres. La tige frétille, l'épée se lève quand il change d'humeur.
+RIG = Rig(mouth_style="carved", mouth_left=(790, 990), mouth_right=(1210, 990), mouth_mid=1000,
+          ink=VOID, inner=VOID, rim=RIM, glow=CANDLE, teeth="carved", teeth_color=FLESH,
+          min_open=120, mouth_open=110, lid_tilt=1, rest={"smile": .5})
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

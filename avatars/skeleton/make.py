@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Spec, generate, lips, write_rig  # noqa: E402
 from mouths import standard_mouths  # noqa: E402
 
 INK = "#2F2A3A"
@@ -24,5 +24,11 @@ SPEC = Spec(
     preview_box=(150, 50, 1700, 1900),
 )
 
+# Version paramétrique : un grand sourire de crâne, ses dents au trait qui claquent quand il parle ;
+# il fait coucou, et le seau-citrouille se balance.
+RIG = lips(1015, INK, "#5A3A4A", half=120, teeth="stitch", lid_tilt=1, mouth_open=90)
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

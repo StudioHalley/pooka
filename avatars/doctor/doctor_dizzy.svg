@@ -73,6 +73,7 @@
   <circle cx="1356" cy="1520" r="62" fill="#EFC19B"/>
   <path d="M1316 1530 Q1356 1548 1398 1528" fill="none" stroke="#DCA67E" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#EFC19B"/>
@@ -107,4 +108,5 @@
 
   <g id="eyes" data-expression="dizzy"><g id="eye-left"><path d="M767.744,641.744 L864.256,738.256 M864.256,641.744 L767.744,738.256" stroke="#3E2616" stroke-width="33.28" stroke-linecap="round"/></g><g id="eye-right"><path d="M1135.744,641.744 L1232.256,738.256 M1232.256,641.744 L1135.744,738.256" stroke="#3E2616" stroke-width="33.28" stroke-linecap="round"/></g></g>
   <g transform="translate(0 -20)"><path d="M915 1052 Q945 1020 975 1052 T1035 1052 T1090 1052" fill="none" stroke="#3E2616" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

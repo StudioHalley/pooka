@@ -63,6 +63,7 @@
     <circle cx="246" cy="1326" r="8"/><circle cx="240" cy="1356" r="8"/><circle cx="244" cy="1386" r="8"/><circle cx="252" cy="1415" r="7"/>
   </g>
 
+  <g data-part="head" data-pivot="1000 1260">
   <!-- capuche -->
   <path d="M960 105 C1000 130 1060 160 1110 182 C1430 230 1640 460 1660 760 C1675 1000 1580 1170 1450 1255 C1300 1335 700 1335 550 1255 C420 1170 325 1000 340 760 C360 450 600 210 905 178 C915 150 935 125 960 105 Z" fill="#463A63"/>
   <g clip-path="url(#hood-clip)">
@@ -75,4 +76,5 @@
 
   <g id="eyes" data-expression="angry"><g id="eye-left"><clipPath id="clip-L"><rect x="695.76" y="527.76" width="168.48" height="324.48" rx="84.24"/></clipPath><rect x="702.0" y="534.0" width="156" height="312" rx="78.0" fill="#FFD95A"/><g clip-path="url(#clip-L)"><polygon points="688.8311688311688,378 871.1688311688312,378 871.1688311688312,740.3225806451613 688.8311688311688,649.741935483871" fill="#1A1426"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1135.76" y="527.76" width="168.48" height="324.48" rx="84.24"/></clipPath><rect x="1142.0" y="534.0" width="156" height="312" rx="78.0" fill="#FFD95A"/><g clip-path="url(#clip-R)"><polygon points="1311.1688311688313,378 1128.8311688311687,378 1128.8311688311687,740.3225806451613 1311.1688311688313,649.741935483871" fill="#1A1426"/></g></g></g>
   <g transform="translate(0 -75)"><path d="M915 1052 L957 1034 L1000 1052 L1043 1034 L1085 1052" fill="none" stroke="#FFD95A" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

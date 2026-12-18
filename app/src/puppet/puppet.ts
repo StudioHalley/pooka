@@ -14,26 +14,60 @@ type Point = [number, number];
 
 /** Mesures du dessin (`data-rig` de la racine du SVG), en unités du viewBox. */
 type RigData = {
-  eyes: { left: Point; right: Point; w: number; h: number };
-  brow: { y: number; outer: number; inner: number };
-  mouth: { left: Point; right: Point; mid: number; open: number };
-  pivots: { head: Point; ear: Point; tail: Point };
+  eyes: {
+    left: Point;
+    right: Point;
+    w: number;
+    h: number;
+    /** `white` : un iris bouge dans le blanc (Pooka) ; `pill` : la pilule pleine bouge en entier. */
+    style: "white" | "pill";
+    /** Inclinaison des paupières avec l'angle des sourcils : la colère et la tristesse de ceux qui
+     *  n'ont pas de sourcils. */
+    tilt: number;
+  };
+  /** Absent : pas de sourcils. */
+  brow?: { y: number; outer: number; inner: number };
+  mouth: {
+    left: Point;
+    right: Point;
+    mid: number;
+    open: number;
+    /** `lips` : deux courbes ; `muzzle` : un « w » sous la truffe ; `carved` : un trou creusé. */
+    style: "lips" | "muzzle" | "carved";
+    /** Ouverture toujours là (bouche creusée). */
+    min: number;
+    teeth: "stitch" | "fangs" | "incisors" | "snaggle" | "carved" | null;
+    width: number;
+    /** `muzzle` : haut du trait qui descend de la truffe. */
+    nose?: Point;
+  };
+  /** Repos propre au personnage, sous chaque humeur. */
+  rest: Partial<Params>;
 };
 
 type Eye = {
   center: Point;
-  /** Tout l'œil dessiné (blanc, iris, bords des paupières) : il s'efface devant un cœur ou une croix. */
+  /** Côté extérieur du visage : -1 à gauche, 1 à droite. */
+  side: -1 | 1;
+  /** Ce qui suit le regard : tout l'œil (pilule), ou rien (l'iris bouge seul dans le blanc). */
+  look: SVGGElement;
+  /** Tout l'œil dessiné : il s'efface devant un cœur ou une croix. */
   body: SVGGElement;
   ball: SVGGElement;
   iris: SVGGElement;
-  pupil: SVGEllipseElement;
+  pupil: SVGEllipseElement | null;
   pupilSize: Point;
   lids: SVGPathElement;
   lidTop: SVGPathElement;
   lidBottom: SVGPathElement;
+  lashes: SVGPathElement | null;
   heart: SVGGElement;
   cross: SVGGElement;
 };
+
+/** Une partie qui tourne autour de son pivot (`data-pivot`), d'autant plus que `amp` (`data-amp`) :
+ *  un bras qui fait coucou bat plus large qu'une queue. */
+type Swing = { el: SVGElement; pivot: Point; amp: number };
 
 /** Ce que l'avatar s'autorise : tout, le minimum (`prefers-reduced-motion` : clignements rares, rien
  *  d'autre au repos), ou rien (réglage `animations: false`). Hors de `full`, une humeur ou un regard
@@ -65,12 +99,42 @@ const GAZE_REACH = 700;
 const between = ([a, b]: Point) => a + Math.random() * (b - a);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const f = (n: number) => n.toFixed(1);
+/** Point d'une courbe de Bézier quadratique, à `t` de 0 à 1. */
+const quad = (a: number, c: number, b: number, t: number) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+/** Morceau de `t0` à `t1` d'une courbe quadratique (p0, c, p1), en commande SVG `M … Q …`. */
+function slice(p0: Point, c: Point, p1: Point, t0: number, t1: number): string {
+  const at = (t: number): Point => [quad(p0[0], c[0], p1[0], t), quad(p0[1], c[1], p1[1], t)];
+  const w0 = (1 - t0) * (1 - t1);
+  const w1 = (1 - t0) * t1 + t0 * (1 - t1);
+  const w2 = t0 * t1;
+  const q: Point = [p0[0] * w0 + c[0] * w1 + p1[0] * w2, p0[1] * w0 + c[1] * w1 + p1[1] * w2];
+  const [a, b] = [at(t0), at(t1)];
+  return `M${f(a[0])} ${f(a[1])} Q${f(q[0])} ${f(q[1])} ${f(b[0])} ${f(b[1])}`;
+}
 
 export class Puppet {
   private readonly svg: SVGSVGElement;
   private readonly rig: RigData;
   private readonly eyes: [Eye, Eye];
-  private readonly parts: Record<"browLeft" | "browRight" | "mouth" | "dimple" | "blush" | "tear" | "zzz" | "head" | "ear" | "tail", SVGElement>;
+  private readonly parts: {
+    browLeft: SVGElement | null;
+    browRight: SVGElement | null;
+    mouth: SVGElement;
+    mouthClip: SVGElement;
+    mouthLine: SVGElement;
+    mouthRim: SVGElement | null;
+    tongue: SVGElement | null;
+    teeth: SVGElement | null;
+    glow: SVGElement | null;
+    dimple: SVGElement | null;
+    blush: SVGElement | null;
+    tear: SVGElement | null;
+    zzz: SVGElement | null;
+  };
+  /** La tête, et ce qui penche avec elle derrière le corps (cheveux longs, auréole). */
+  private readonly heads: Swing[];
+  private readonly ears: Swing[];
+  private readonly tails: Swing[];
   private mood = "neutral";
   /** Valeurs imposées par-dessus l'humeur (commande `mood`). */
   private overrides: Partial<Params> = {};
@@ -109,37 +173,52 @@ export class Puppet {
       return el;
     };
     const part = <T extends Element>(name: string, inside?: Element) => need<T>(`[data-part="${name}"]`, inside);
+    const maybe = <T extends Element>(name: string, inside: Element = svg) => inside.querySelector<T>(`[data-part="${name}"]`);
     const eye = (side: "left" | "right"): Eye => {
       const g = need<SVGGElement>(`[id$="eye-${side}"]`);
-      const pupil = part<SVGEllipseElement>("pupil", g);
+      const pupil = maybe<SVGEllipseElement>("pupil", g);
       return {
         center: this.rig.eyes[side],
-        body: need<SVGGElement>(":scope > g[clip-path]", g),
+        side: side === "left" ? -1 : 1,
+        look: part("look", g),
+        body: part("body", g),
         ball: part("ball", g),
         iris: part("iris", g),
         pupil,
-        pupilSize: [pupil.rx.baseVal.value, pupil.ry.baseVal.value],
+        pupilSize: pupil ? [pupil.rx.baseVal.value, pupil.ry.baseVal.value] : [0, 0],
         lids: part(`lids-${side}`),
         lidTop: part("lid-top", g),
         lidBottom: part("lid-bottom", g),
+        lashes: maybe("lashes", g),
         heart: part("heart", g),
         cross: part("cross", g),
       };
     };
     this.eyes = [eye("left"), eye("right")];
     this.parts = {
-      browLeft: part("brow-left"),
-      browRight: part("brow-right"),
+      browLeft: maybe("brow-left"),
+      browRight: maybe("brow-right"),
       mouth: part("mouth"),
-      dimple: part("dimple"),
-      blush: part("blush"),
-      tear: part("tear"),
-      zzz: part("zzz"),
-      head: part("head"),
-      ear: part("ear"),
-      tail: part("tail"),
+      mouthClip: part("mouth-clip"),
+      mouthLine: part("mouth-line"),
+      mouthRim: maybe("mouth-rim"),
+      tongue: maybe("tongue"),
+      teeth: maybe("teeth"),
+      glow: maybe("glow"),
+      dimple: maybe("dimple"),
+      blush: maybe("blush"),
+      tear: maybe("tear"),
+      zzz: maybe("zzz"),
     };
-    const rest = preset("neutral").params;
+    const swings = (name: string): Swing[] =>
+      [...svg.querySelectorAll<SVGElement>(`[data-part="${name}"]`)].map((el) => {
+        const [x, y] = (el.getAttribute("data-pivot") ?? "0 0").split(/[ ,]+/).map(Number);
+        return { el, pivot: [x, y], amp: Number(el.getAttribute("data-amp") ?? 1) };
+      });
+    this.heads = swings("head");
+    this.ears = swings("ear");
+    this.tails = swings("tail");
+    const rest = preset("neutral", this.rig.rest).params;
     this.target = { ...rest };
     this.value = { ...rest };
     this.speed = Object.fromEntries(PARAMS.map((p) => [p, 0])) as Params;
@@ -157,7 +236,7 @@ export class Puppet {
   /** Prend l'humeur `name` (une des 15 expressions) ; un changement fait battre la queue. */
   setMood(name: string) {
     if (!hasMood(name)) name = "neutral";
-    const { params, gaze } = preset(name);
+    const { params, gaze } = preset(name, this.rig.rest);
     Object.assign(this.target, params, this.overrides);
     this.imposedGaze = gaze;
     if (name !== this.mood && this.motion === "full") this.tailStart = performance.now();
@@ -168,7 +247,7 @@ export class Puppet {
   /** Valeurs brutes par-dessus l'humeur, jusqu'aux suivantes (`{}` : plus aucune). */
   setValues(values: Partial<Params>) {
     this.overrides = values;
-    Object.assign(this.target, preset(this.mood).params, values);
+    Object.assign(this.target, preset(this.mood, this.rig.rest).params, values);
     this.wake();
   }
 
@@ -247,7 +326,7 @@ export class Puppet {
     if (document.hidden) return;
     this.nextBlink();
     if (this.motion === "full") {
-      this.timers.twitch = window.setTimeout(() => this.twitch(), between(TWITCH_EVERY));
+      if (this.ears.length) this.timers.twitch = window.setTimeout(() => this.twitch(), between(TWITCH_EVERY));
       this.timers.wander = window.setTimeout(() => this.wander(), between(WANDER_EVERY));
     }
   }
@@ -319,7 +398,7 @@ export class Puppet {
         else Object.assign(g, { [a]: to, [v]: 0 });
       }
       if (this.tailStart >= 0 && now - this.tailStart >= TAIL_BURST_MS) this.tailStart = -1;
-      moving ||= this.tailStart >= 0 || this.talking;
+      moving ||= (this.tailStart >= 0 && this.tails.length > 0) || this.talking;
     }
     if (this.blinkStart >= 0 && now - this.blinkStart >= BLINK_MS) this.blinkStart = -1;
     return moving || this.blinkStart >= 0;
@@ -360,7 +439,8 @@ export class Puppet {
 
   /** Opacité ; à zéro, l'élément est aussi caché : la détection des clics (`elementFromPoint`) ne
    *  doit pas le trouver. */
-  private fade(el: Element, opacity: number) {
+  private fade(el: Element | null, opacity: number) {
+    if (!el) return;
     const o = clamp(opacity, 0, 1);
     this.set(el, "opacity", o.toFixed(2));
     this.set(el, "visibility", o < 0.01 ? "hidden" : "visible");
@@ -368,91 +448,246 @@ export class Puppet {
 
   private draw(now: number) {
     const v = this.value;
-    const { w, h } = this.rig.eyes;
-    const s = h / 236;
-    const k = w / 140;
     const blink = this.blinkStart >= 0 ? Math.abs(Math.cos((Math.min(1, (now - this.blinkStart) / BLINK_MS)) * Math.PI)) : 1;
     const open = clamp(v.open, 0, 1) * blink;
     const squint = clamp(v.squint, 0, 1);
     const wink = clamp(v.wink, 0, 1);
-    const dx = this.gaze.x * 30 * k;
-    const dy = this.gaze.y * (this.gaze.y < 0 ? 44 : 34) * s;
     const glyph = Math.max(v.heart, v.cross);
-    this.drawEye(this.eyes[0], open, squint, dx, dy, v.pupil, glyph);
-    this.drawEye(this.eyes[1], open * (1 - wink), Math.max(squint, wink * 0.5), dx, dy, v.pupil, glyph);
+    this.drawEye(this.eyes[0], open, squint, glyph);
+    this.drawEye(this.eyes[1], open * (1 - wink), Math.max(squint, wink * 0.5), glyph);
     for (const eye of this.eyes) {
       this.fade(eye.heart, v.heart);
       this.fade(eye.cross, v.cross);
     }
 
-    this.set(this.parts.browLeft, "d", this.brow(1, v));
-    this.set(this.parts.browRight, "d", this.brow(-1, v));
+    if (this.parts.browLeft) this.set(this.parts.browLeft, "d", this.brow(-1, v));
+    if (this.parts.browRight) this.set(this.parts.browRight, "d", this.brow(1, v));
 
-    // La parole : la bouche s'ouvre selon un bruit irrégulier.
-    const t = now / 1000;
-    const talk = this.talking && this.motion === "full" ? Math.max(0, 0.18 + 0.32 * Math.sin(t * 17) * Math.sin(t * 5.3 + 1) + 0.14 * Math.sin(t * 29)) : 0;
-    const m = this.rig.mouth;
-    const axis = (this.rig.eyes.left[0] + this.rig.eyes.right[0]) / 2;
-    const [lx, ly] = [m.left[0], m.left[1] - v.smile * 18 + v.smirk * 8];
-    const [rx, ry] = [m.right[0], m.right[1] - v.smile * 22 - v.smirk * 26];
-    const upper = m.mid + v.smile * 46 - v.smirk * 6;
-    const lower = upper + (clamp(v.mouth, 0, 1) + talk) * m.open;
-    this.set(this.parts.mouth, "d", `M${lx} ${f(ly)} Q${axis} ${f(upper)} ${rx} ${f(ry)} Q${axis} ${f(lower)} ${lx} ${f(ly)} Z`);
-    this.set(this.parts.dimple, "d", `M${rx - 8} ${f(ry - 14)} Q${rx + 14} ${f(ry - 4)} ${rx + 14} ${f(ry + 18)}`);
-    this.fade(this.parts.dimple, v.smile * 1.5 + v.smirk);
+    this.drawMouth(now, v);
 
     this.fade(this.parts.blush, v.blush);
     this.fade(this.parts.tear, v.tear);
     this.fade(this.parts.zzz, v.zzz);
 
-    const { head, ear, tail } = this.rig.pivots;
-    this.set(this.parts.ear, "transform", `rotate(${f(v.ear)} ${ear[0]} ${ear[1]})`);
-    this.set(this.parts.head, "transform", `rotate(${f(v.tilt + this.gaze.x * 3)} ${head[0]} ${head[1]})`);
-    let wag = 0;
-    if (this.tailStart >= 0) {
-      const u = Math.min(1, (now - this.tailStart) / TAIL_BURST_MS);
-      wag = Math.sin(Math.PI * u) * v.tailAmp * Math.sin(((now - this.tailStart) / 1000) * v.tailSpeed);
-    }
-    this.set(this.parts.tail, "transform", `rotate(${f(wag)} ${tail[0]} ${tail[1]})`);
+    for (const ear of this.ears) this.set(ear.el, "transform", `rotate(${f(v.ear)} ${ear.pivot[0]} ${ear.pivot[1]})`);
+    for (const head of this.heads) this.set(head.el, "transform", `rotate(${f(v.tilt + this.gaze.x * 3)} ${head.pivot[0]} ${head.pivot[1]})`);
+    this.tails.forEach((tail, i) => {
+      let wag = 0;
+      if (this.tailStart >= 0) {
+        // Plusieurs parties qui s'agitent : chacune un peu en retard sur la précédente.
+        const t = now - this.tailStart - i * 180;
+        const u = clamp(t / TAIL_BURST_MS, 0, 1);
+        wag = Math.sin(Math.PI * u) * v.tailAmp * tail.amp * Math.sin((Math.max(0, t) / 1000) * v.tailSpeed);
+      }
+      this.set(tail.el, "transform", `rotate(${f(wag)} ${tail.pivot[0]} ${tail.pivot[1]})`);
+    });
   }
 
   /** Un œil : pas de paupière dessinée, l'œil est découpé par l'ouverture entre deux courbes (la
-   *  peau de la tête sert de paupière) ; un trait marque le bord d'une paupière qui descend. */
-  private drawEye(eye: Eye, open: number, squint: number, dx: number, dy: number, pupil: number, glyph: number) {
-    const { w, h } = this.rig.eyes;
+   *  peau ou l'orbite sert de paupière) ; un trait marque le bord d'une paupière qui descend. Une
+   *  pilule bouge en entier vers ce qu'il regarde, sa pupille un peu plus (le relief) ; un iris
+   *  bouge seul dans le blanc. */
+  private drawEye(eye: Eye, open: number, squint: number, glyph: number) {
+    const { w, h, style, tilt } = this.rig.eyes;
+    const v = this.value;
     const s = h / 236;
     const k = w / 140;
     const [cx, cy] = eye.center;
+    const { x: gx, y: gy } = this.gaze;
+    const pill = style === "pill";
+    // Sourcils levés : les yeux s'agrandissent un peu (beaucoup sans sourcils, pour la surprise).
+    const grow = 1 + (clamp(v.browUp, 0, 60) / 48) * (this.rig.brow ? 0.03 : 0.12);
+    const [mx, my] = pill ? [gx * 0.3 * w, gy * (gy < 0 ? 0.14 : 0.11) * h] : [0, 0];
+    this.set(eye.look, "transform", `translate(${f(cx + mx)} ${f(cy + my)}) scale(${grow.toFixed(3)}) translate(${-cx} ${-cy})`);
+    const [ix, iy] = pill ? [gx * 0.1 * w, gy * 0.06 * h] : [gx * 30 * k, gy * (gy < 0 ? 44 : 34) * s];
+    this.set(eye.iris, "transform", `translate(${f(ix)} ${f(iy)})`);
+    if (eye.pupil) {
+      this.set(eye.pupil, "rx", f(eye.pupilSize[0] * v.pupil));
+      this.set(eye.pupil, "ry", f(eye.pupilSize[1] * v.pupil));
+    }
+
     const x0 = cx - w / 2;
     const xl = x0 - 15 * k;
     const xr = x0 + w + 15 * k;
-    // Paupière du bas, en arc (yeux rieurs), puis celle du haut, qui ne la croise pas.
+    // Paupière du bas, en arc (yeux rieurs), puis celle du haut, qui ne la croise pas ; penchée
+    // vers le nez (colère) ou vers l'extérieur (tristesse).
     const yb = cy + h / 2 + 24 * s - squint * 230 * s;
-    const yt = Math.min(cy - h / 2 - 18 * s + (1 - open) * 252 * s, yb - 34 * s);
-    const top = `Q${cx} ${f(yt + 20 * s)} ${f(xr)} ${f(yt)}`;
-    const bottom = `Q${cx} ${f(yb - 44 * s)} ${f(xl)} ${f(yb)}`;
-    this.set(eye.lids, "d", `M${f(xl)} ${f(yt)} ${top} L${f(xr)} ${f(yb)} ${bottom} Z`);
-    this.set(eye.iris, "transform", `translate(${f(dx)} ${f(dy)})`);
-    this.set(eye.pupil, "rx", f(eye.pupilSize[0] * pupil));
-    this.set(eye.pupil, "ry", f(eye.pupilSize[1] * pupil));
+    // Une pilule pleine se plisse en arc bien rond, comme le « ^ » des yeux rieurs dessinés.
+    const arch = (44 + (pill ? squint * 60 : 0)) * s;
+    const yt = cy - h / 2 - 18 * s + (1 - open) * 252 * s;
+    const lean = clamp(v.browTilt, -1, 1) * tilt * 58 * s * Math.min(1, open * 1.6);
+    const outer = yt + lean;
+    const inner = yt - lean;
+    const [yl, yr] = eye.side < 0 ? [outer, inner] : [inner, outer];
+    const floor = yb - 34 * s;
+    const ytl = Math.min(yl, floor);
+    const ytr = Math.min(yr, floor);
+    const yc = Math.min((ytl + ytr) / 2 + 20 * s, floor + 20 * s);
+    const top = `Q${cx} ${f(yc)} ${f(xr)} ${f(ytr)}`;
+    const bottom = `Q${cx} ${f(yb - arch)} ${f(xl)} ${f(yb)}`;
+    this.set(eye.lids, "d", `M${f(xl)} ${f(ytl)} ${top} L${f(xr)} ${f(yb)} ${bottom} Z`);
     this.set(eye.ball, "visibility", open < 0.04 && squint < 0.9 ? "hidden" : "visible");
-    this.set(eye.lidTop, "d", `M${f(xl)} ${f(yt)} ${top}`);
-    this.fade(eye.lidTop, (1 - open) * 5);
-    this.set(eye.lidBottom, "d", `M${f(xl)} ${f(yb)} Q${cx} ${f(yb - 44 * s)} ${f(xr)} ${f(yb)}`);
-    this.fade(eye.lidBottom, squint * 5);
+    if (pill) {
+      // Le bord des paupières, à la largeur de l'œil : seulement l'œil presque fermé (le trait du
+      // clignement), ou plissé (l'arc des yeux rieurs).
+      this.set(eye.lidTop, "d", slice([xl, ytl], [cx, yc], [xr, ytr], 0.1, 0.9));
+      this.fade(eye.lidTop, (0.45 - open) * 4);
+      this.set(eye.lidBottom, "d", slice([xl, yb], [cx, yb - arch], [xr, yb], 0.14, 0.86));
+      this.fade(eye.lidBottom, (squint - 0.2) * 3);
+    } else {
+      this.set(eye.lidTop, "d", `M${f(xl)} ${f(ytl)} ${top}`);
+      this.fade(eye.lidTop, (1 - open) * 5 + Math.abs(lean) / (20 * s));
+      this.set(eye.lidBottom, "d", `M${f(xl)} ${f(yb)} Q${cx} ${f(yb - 44 * s)} ${f(xr)} ${f(yb)}`);
+      this.fade(eye.lidBottom, squint * 5);
+    }
+    if (eye.lashes) this.set(eye.lashes, "d", this.lashes(eye, xl, xr, ytl, yc, ytr, squint));
     this.fade(eye.body, 1 - glyph);
   }
 
-  /** Sourcil gauche (`side` 1) ou droit (-1) ; seul le droit monte avec `browAsym`. */
-  private brow(side: 1 | -1, v: Params): string {
+  /** Trois cils sur le haut de l'œil, côté extérieur : sur l'arrondi de la pilule, ou sur le bord
+   *  de la paupière qui descend. */
+  private lashes(eye: Eye, xl: number, xr: number, yl: number, yc: number, yr: number, squint: number): string {
+    const { w, h } = this.rig.eyes;
+    const [cx, cy] = eye.center;
+    const r = w / 2;
+    const oy = cy - h / 2 + r;
+    let d = "";
+    for (const a of [25, 50, 75]) {
+      const t = (a * Math.PI) / 180;
+      const ux = eye.side * Math.cos(t);
+      const uy = -Math.sin(t);
+      const x = cx + ux * r * 0.95;
+      // Hauteur du bord de la paupière au-dessus de ce point (x linéaire en t : pivots symétriques).
+      const lid = quad(yl, yc, yr, (x - xl) / (xr - xl));
+      const y = Math.max(oy + uy * r * 0.95, Math.min(lid, cy + h / 2 + 24 - squint * 200));
+      const len = r * 0.55;
+      const x2 = x + ux * len;
+      const y2 = y + uy * len * 0.8;
+      d += `M${f(x)} ${f(y)} Q${f((x + x2) / 2 + eye.side * r * 0.08)} ${f((y + y2) / 2 - r * 0.1)} ${f(x2)} ${f(y2)}`;
+    }
+    return d;
+  }
+
+  /** Sourcil gauche (`side` -1) ou droit (1) ; seul le droit monte avec `browAsym`. */
+  private brow(side: -1 | 1, v: Params): string {
     const { left, right } = this.rig.eyes;
     const axis = (left[0] + right[0]) / 2;
-    const b = this.rig.brow;
-    const outer = axis - side * b.outer;
-    const inner = axis - side * b.inner;
-    const base = b.y - v.browUp - (side === -1 ? v.browAsym : 0);
+    const b = this.rig.brow!;
+    const outer = axis + side * b.outer;
+    const inner = axis + side * b.inner;
+    const base = b.y - v.browUp - (side === 1 ? v.browAsym : 0);
     const yi = base - v.browTilt * 36;
     const yo = base + v.browTilt * 12;
     return `M${outer} ${f(yo)} Q${(outer + inner) / 2} ${f(Math.min(yi, yo) - 24)} ${inner} ${f(yi)}`;
+  }
+
+  /** La bouche : son trou (`mouth`, qui découpe aussi la langue, les dents et la lueur), son
+   *  contour, et ce qui va avec son style. */
+  private drawMouth(now: number, v: Params) {
+    const m = this.rig.mouth;
+    // La parole : la bouche s'ouvre selon un bruit irrégulier.
+    const t = now / 1000;
+    const talk = this.talking && this.motion === "full" ? Math.max(0, 0.18 + 0.32 * Math.sin(t * 17) * Math.sin(t * 5.3 + 1) + 0.14 * Math.sin(t * 29)) : 0;
+    const opening = clamp(v.mouth, 0, 1) + talk;
+    const gap = m.min + opening * m.open;
+    // Les mouvements du dessin de référence (une bouche de 150 de large), à l'échelle de celle-ci.
+    const scale = (m.right[0] - m.left[0]) / 150;
+    const axis = (m.left[0] + m.right[0]) / 2;
+    // Grande ouverte, la bouche s'élargit un peu (le museau surtout, étroit au repos).
+    const spread = gap * (m.style === "muzzle" ? 0.45 : 0.1);
+    const lx = m.left[0] - spread;
+    const rx = m.right[0] + spread;
+    const ly = m.left[1] + (-v.smile * 18 + v.smirk * 8) * scale;
+    const ry = m.right[1] + (-v.smile * 22 - v.smirk * 26) * scale;
+    const p = this.parts;
+
+    if (m.style === "muzzle") {
+      // Un « w » : deux arcs des coins jusqu'au milieu, sous le trait qui descend de la truffe.
+      const cy = m.mid - v.smile * 4 * scale;
+      const dip = (26 + v.smile * 40) * scale;
+      const c1: Point = [(lx + axis) / 2, (ly + cy) / 2 + dip];
+      const c2: Point = [(rx + axis) / 2, (ry + cy) / 2 + dip];
+      const w = `M${lx} ${f(ly)} Q${f(c1[0])} ${f(c1[1])} ${axis} ${f(cy)} Q${f(c2[0])} ${f(c2[1])} ${rx} ${f(ry)}`;
+      const low = Math.max(c1[1], c2[1]) + 4 + gap * 1.5;
+      const shape = `${w} Q${axis} ${f(low)} ${lx} ${f(ly)} Z`;
+      const nose = m.nose ? `M${axis} ${m.nose[1]} L${axis} ${f(cy)}` : "";
+      this.set(p.mouth, "d", shape);
+      this.set(p.mouthClip, "d", shape);
+      this.fade(p.mouth, gap / 12);
+      this.set(p.mouthLine, "d", `${nose}${w}${gap > 1 ? `M${rx} ${f(ry)} Q${axis} ${f(low)} ${lx} ${f(ly)}` : ""}`);
+      this.inside(axis, (quad(ly, low, ry, 0.5) + cy) / 2, quad(ly, low, ry, 0.5), lx, rx, gap, opening, (x) => quad(ly, low, ry, (x - lx) / (rx - lx)), () => cy);
+      return;
+    }
+
+    // Grande ouverte, la lèvre du haut s'aplatit : un « D » qui rit plutôt qu'un croissant.
+    const upper = m.mid + (v.smile * 46 - v.smirk * 6) * scale * (1 - 0.55 * clamp(opening, 0, 1));
+    const lower = upper + gap;
+    const shape = `M${lx} ${f(ly)} Q${axis} ${f(upper)} ${rx} ${f(ry)} Q${axis} ${f(lower)} ${lx} ${f(ly)} Z`;
+    this.set(p.mouth, "d", shape);
+    this.set(p.mouthClip, "d", shape);
+    if (p.mouthRim) this.set(p.mouthRim, "d", shape);
+    this.set(p.mouthLine, "d", shape);
+    const yUp = (x: number) => quad(ly, upper, ry, (x - lx) / (rx - lx));
+    const yLow = (x: number) => quad(ly, lower, ry, (x - lx) / (rx - lx));
+    this.inside(axis, yUp(axis), yLow(axis), lx, rx, gap, opening, yLow, yUp);
+    if (p.dimple) {
+      this.set(p.dimple, "d", `M${rx - 8} ${f(ry - 14)} Q${rx + 14} ${f(ry - 4)} ${rx + 14} ${f(ry + 18)}`);
+      this.fade(p.dimple, v.smile * 1.5 + v.smirk);
+    }
+  }
+
+  /** Ce qu'on voit dans la bouche ouverte, et les dents : `top` et `bottom` donnent, pour un x,
+   *  la hauteur du haut et du bas de l'ouverture. */
+  private inside(axis: number, top: number, bottom: number, lx: number, rx: number, gap: number, opening: number, yLow: (x: number) => number, yUp: (x: number) => number) {
+    const p = this.parts;
+    const m = this.rig.mouth;
+    const half = (rx - lx) / 2;
+    if (p.tongue) {
+      this.set(p.tongue, "cx", f(axis + half * 0.12));
+      this.set(p.tongue, "cy", f(bottom - 4));
+      this.set(p.tongue, "rx", f(half * 0.42));
+      this.set(p.tongue, "ry", f(Math.max(4, gap * 0.32)));
+    }
+    if (p.glow) {
+      this.set(p.glow, "cx", f(axis));
+      this.set(p.glow, "cy", f((top + bottom) / 2 + gap * 0.15));
+      this.set(p.glow, "rx", f(half * 0.72));
+      this.set(p.glow, "ry", f(Math.max(4, gap * 0.3)));
+      this.fade(p.glow, 0.25 + opening * 0.8);
+    }
+    if (!p.teeth) return;
+    let d = "";
+    if (m.teeth === "stitch") {
+      // Des dents au trait, en travers de la bouche : une mâchoire qui claque quand il parle.
+      for (const u of [-0.66, -0.33, 0, 0.33, 0.66]) {
+        const x = axis + u * half;
+        d += `M${f(x)} ${f(yUp(x) - 6)} L${f(x)} ${f(yLow(x) + 40)}`;
+      }
+    } else if (m.teeth === "carved") {
+      // Deux dents qui pendent du haut, une qui monte du bas, comme sculptées.
+      const tooth = (x: number, y0: number, y1: number, tw: number) => `M${f(x - tw / 2)} ${f(y0)} H${f(x + tw / 2)} V${f(y1)} H${f(x - tw / 2)} Z`;
+      for (const u of [-0.47, 0.47]) {
+        const x = axis + u * half;
+        d += tooth(x, yUp(x) - 20, yUp(x) + 40, 42);
+      }
+      d += tooth(axis, yLow(axis) - 44, yLow(axis) + 20, 40);
+    } else if (m.teeth === "fangs") {
+      for (const u of [-0.42, 0.42]) {
+        const x = axis + u * half;
+        const y = yUp(x);
+        d += `M${f(x - 13)} ${f(y - 8)} L${f(x + 13)} ${f(y - 8)} L${f(x)} ${f(y + 30)} Z`;
+      }
+    } else if (m.teeth === "snaggle") {
+      // Une seule dent, de travers, qui dépasse de la lèvre (le zombie).
+      const x = axis + 0.3 * half;
+      const y = yUp(x);
+      d = `M${f(x - 13)} ${f(y - 4)} L${f(x + 12)} ${f(y - 1)} L${f(x + 9)} ${f(y + 30)} L${f(x - 11)} ${f(y + 27)} Z`;
+    } else if (m.teeth === "incisors") {
+      // Les deux grandes incisives, qui dépassent même bouche fermée.
+      const y = yUp(axis);
+      d = `M${axis - 34} ${f(y - 6)} H${axis - 3} V${f(y + 46)} Q${axis - 18} ${f(y + 52)} ${axis - 34} ${f(y + 46)} Z`;
+      d += `M${axis + 3} ${f(y - 6)} H${axis + 34} V${f(y + 46)} Q${axis + 18} ${f(y + 52)} ${axis + 3} ${f(y + 46)} Z`;
+    }
+    this.set(p.teeth, "d", d);
   }
 }

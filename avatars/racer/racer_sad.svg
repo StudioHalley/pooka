@@ -15,6 +15,7 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1560 1100" data-amp="1.4">
   <!-- drapeau à damier, derrière la tête -->
   <path d="M1600 470 L1556 1110" stroke="#8C97A8" stroke-width="24" stroke-linecap="round"/>
   <circle cx="1600" cy="466" r="22" fill="#F2B83A"/>
@@ -31,7 +32,7 @@
     </g>
     <use href="#flag-col" transform="translate(190 4)"/>
   </g>
-
+  </g>
   <!-- jambes et chaussures de course -->
   <g id="leg-left">
     <path d="M700 1620 L985 1620 L975 1810 L720 1810 Z" fill="#E0312B"/>
@@ -79,6 +80,7 @@
   <circle cx="1562" cy="1060" r="62" fill="#2A2A32"/>
   <path d="M1516 1040 Q1562 1022 1608 1042 M1516 1076 Q1562 1060 1608 1078" fill="none" stroke="#3E3E48" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#F7D3B0"/>
@@ -108,4 +110,5 @@
 
   <g id="eyes" data-expression="sad"><g id="eye-left"><clipPath id="clip-L"><rect x="746.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="752.0" y="562.5" width="128" height="255" rx="64.0" fill="#3D7FD9"/><rect x="780.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#14213D"/><circle cx="837.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="741.1948051948052,435 890.8051948051948,435 890.8051948051948,607.741935483871 741.1948051948052,706.4516129032259" fill="#F7D3B0"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1114.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="1120.0" y="562.5" width="128" height="255" rx="64.0" fill="#3D7FD9"/><rect x="1148.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#14213D"/><circle cx="1205.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1258.8051948051948,435 1109.1948051948052,435 1109.1948051948052,607.741935483871 1258.8051948051948,706.4516129032259" fill="#F7D3B0"/></g></g><g id="extras"><path d="M791.0649350649351,813.3870967741935 q-18.28571428571429,41.12903225806452 0,65.80645161290323 q18.28571428571429,-24.67741935483871 0,-65.80645161290323z" fill="#9BE3FF"/></g></g>
   <g transform="translate(0 -20)"><path d="M930 1075 Q1000 1022 1070 1075" fill="none" stroke="#4A2A16" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

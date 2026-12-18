@@ -34,8 +34,8 @@
 
   <!-- sandales ailées (talaria) -->
   <g id="foot-left">
-    <use href="#feather" transform="translate(838 1792) rotate(22) scale(.5)"/>
-    <use href="#feather" transform="translate(842 1812) rotate(4) scale(.42)"/>
+    <g data-part="tail" data-pivot="850 1815" data-amp="2"><use href="#feather" transform="translate(838 1792) rotate(22) scale(.5)"/>
+    <use href="#feather" transform="translate(842 1812) rotate(4) scale(.42)"/></g>
     <ellipse cx="878" cy="1868" rx="132" ry="52" fill="#8A5A2B"/>
     <ellipse cx="872" cy="1850" rx="116" ry="42" fill="#F7CFA8"/>
     <path d="M790 1842 Q880 1812 965 1842" fill="none" stroke="#8A5A2B" stroke-width="22" stroke-linecap="round"/>
@@ -95,12 +95,14 @@
   <circle cx="1502" cy="1298" r="72" fill="#F7CFA8"/>
   <path d="M1455 1318 Q1502 1345 1550 1318" fill="none" stroke="#EBB088" stroke-width="16" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- ailes du casque, derrière la tête -->
-  <g id="helmet-wing-left">
+  <g id="helmet-wing-left"><g data-part="tail" data-pivot="600 390" data-amp="1.6">
     <use href="#feather" transform="translate(575 372) rotate(-6) scale(.72)"/>
     <use href="#feather" transform="translate(565 352) rotate(14) scale(.86)"/>
     <use href="#feather" transform="translate(560 330) rotate(33) scale(.95)"/>
     <use href="#feather" transform="translate(565 310) rotate(52) scale(.82)"/>
+    </g>
   </g>
   <use href="#helmet-wing-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -155,4 +157,5 @@
 
   <g id="eyes" data-expression="love"><g id="eye-left"><path transform="translate(816,635.8870967741935) scale(0.8311688311688312)" fill="#FF5C8A" d="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/></g><g id="eye-right"><path transform="translate(1184,635.8870967741935) scale(0.8311688311688312)" fill="#FF5C8A" d="M0,95 C-150,-10 -85,-115 -38,-105 C-12,-100 0,-80 0,-65 C0,-80 12,-100 38,-105 C85,-115 150,-10 0,95Z"/></g></g>
   <g transform="translate(0 -55)"><path d="M900 1030 Q1000 1135 1100 1030 Z" fill="#8C2F4A" stroke="#4A2A16" stroke-width="18" stroke-linejoin="round"/><path d="M955 1082 Q1000 1055 1045 1082 Q1000 1118 955 1082 Z" fill="#FF8FA5"/></g>
-</svg>
+  </g>
+  </svg>

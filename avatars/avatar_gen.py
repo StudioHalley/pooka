@@ -208,21 +208,38 @@ class Rig:
     """Version paramétrique d'un personnage (`<nom>_rig.svg`) : yeux, paupières, sourcils et bouche
     recalculés par l'avatar (app/src/puppet/) à partir d'un petit état numérique, au lieu d'une
     image par expression. Le reste du dessin vient de `source.svg`, qui marque ce qui bouge par des
-    groupes `data-part` : `head` (la tête, qui penche), `ear` (dans l'oreille gauche, recopiée en
-    miroir), `tail` (la queue). Les mesures vont au front en JSON (`data-rig` de la racine)."""
-    lid_line: str                 # trait du bord des paupières (le pli quand l'œil se ferme ou plisse)
-    brow: str                     # couleur des sourcils
-    brow_y: float                 # hauteur des sourcils au repos
+    groupes `data-part` : `head` (la tête, qui penche), `ear` (dans une oreille recopiée en miroir),
+    `tail` (une queue, une couette, un pan de cape : ce qui s'agite par moments ; il peut y en
+    avoir plusieurs), chacun avec son pivot (`data-pivot="x y"`, ou `pivots` ici). Les mesures vont
+    au front en JSON (`data-rig` de la racine).
+
+    Les yeux suivent `Spec` : avec `white`, un iris qui bouge dans le blanc (Pooka) ; sinon une
+    pilule pleine, qui bouge en entier dans l'orbite (les autres). Sans sourcils, la colère et la
+    tristesse passent par l'inclinaison des paupières (`lid_tilt`)."""
     mouth_left: tuple             # coin gauche de la bouche au repos
     mouth_right: tuple            # coin droit
     mouth_mid: float              # hauteur du point de contrôle (milieu) de la lèvre du haut
     ink: str                      # contour de la bouche, fossette
     inner: str                    # intérieur de la bouche ouverte
-    head_pivot: tuple             # pivot de la tête (le cou)
-    ear_pivot: tuple              # pivot de l'oreille gauche (sa base)
-    tail_pivot: tuple             # pivot de la queue (sa base)
+    lid_line: str | None = None   # trait du bord des paupières (None : `stroke` de la Spec)
+    brow: str | None = None       # couleur des sourcils (None : pas de sourcils)
+    brow_y: float = 0             # hauteur des sourcils au repos
     brow_span: tuple = (230, 115) # bouts des sourcils (extérieur, intérieur), depuis l'axe du visage
+    brow_width: float | None = None  # épaisseur des sourcils (None : à l'échelle des yeux)
     mouth_open: float = 120       # écart des lèvres, bouche grande ouverte
+    mouth_style: str = "lips"     # lips : deux courbes ; muzzle : « w » sous la truffe ; carved : creusée
+    nose: tuple | None = None     # muzzle : haut du trait qui descend de la truffe
+    mouth_width: float = 22       # épaisseur du trait de la bouche
+    min_open: float = 0           # ouverture toujours là (bouche creusée)
+    tongue: str | None = None     # langue au fond de la bouche ouverte
+    teeth: str | None = None      # stitch (squelette), fangs (crocs), incisors (capybara), snaggle (une dent de travers), carved (citrouille)
+    teeth_color: str = "#FFFFFF"
+    rim: str | None = None        # carved : bord éclairé, décalé vers le bas
+    glow: str | None = None       # carved : lueur de la bougie au fond de la bouche ouverte
+    dimple: bool = False          # fossette au coin droit (le sourire en coin de Pooka)
+    lid_tilt: float = 0           # inclinaison des paupières avec l'angle des sourcils (colère, tristesse)
+    rest: dict = field(default_factory=dict)   # repos propre au personnage (paramètres de moods.ts)
+    pivots: dict = field(default_factory=dict) # pivot des groupes data-part qui n'ont pas de data-pivot
 
 
 def write_rig(spec: Spec, rig: Rig, folder: Path) -> None:
@@ -231,36 +248,65 @@ def write_rig(spec: Spec, rig: Rig, folder: Path) -> None:
     import json
     import re
     src = (folder / "source.svg").read_text(encoding="utf-8")
-    for part in ("head", "ear", "tail"):
-        assert f'data-part="{part}"' in src, f'source.svg : il manque le groupe data-part="{part}"'
-    # La queue bouge par l'attribut transform : une animation CSS (`anim-tail`) l'écraserait.
-    src = re.sub(r'<g class="anim-tail" (data-part="tail") style="[^"]*">', r'<g \1>', src)
+    # Ce qui bouge par l'attribut transform : une animation CSS (`anim-tail`) l'écraserait.
+    src = re.sub(r'<g class="anim-tail"([^>]*?) style="transform-origin[^"]*"', r'<g\1', src)
+    src = src.replace('<g class="anim-tail" ', '<g ')
+    # Ce qui n'appartient qu'aux variantes figées (des sourcils peints, que le rig fait bouger).
+    src = re.sub(r'\s*<g data-face-only>.*?</g>', '', src, flags=re.S)
+    for part, (x, y) in rig.pivots.items():
+        src = re.sub(rf'data-part="{part}"(?! data-pivot)', f'data-part="{part}" data-pivot="{x} {y}"', src)
+    for m in re.finditer(r'data-part="(head|ear|tail)"(?! data-pivot)', src):
+        raise AssertionError(f'source.svg : data-part="{m.group(1)}" sans pivot')
     w, h = spec.w, spec.h
     s, k = h / 310, w / 154
     (lx, ly), (rx, ry) = spec.left, spec.right
-    iw, ih = w * spec.iris_size[0], h * spec.iris_size[1]
-    qw, qh = iw * spec.pupil_size[0], ih * spec.pupil_size[1]
     hidden = 'opacity="0" visibility="hidden"'
+    white = spec.white is not None
+    lid_line = rig.lid_line or spec.stroke
+
+    def ball(cx, cy):
+        """Ce que les paupières découvrent : le blanc et l'iris, ou la pilule pleine."""
+        if white:
+            iw, ih = w * spec.iris_size[0], h * spec.iris_size[1]
+            qw, qh = iw * spec.pupil_size[0], ih * spec.pupil_size[1]
+            ix, iy = cx, cy + h * .1
+            return (f'<rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" fill="{spec.white}"/>'
+                    f'<g data-part="iris"><ellipse cx="{ix}" cy="{iy}" rx="{iw/2}" ry="{ih/2}" fill="{spec.fill}"/>'
+                    f'<ellipse data-part="pupil" cx="{ix}" cy="{iy}" rx="{qw/2}" ry="{qh/2}" fill="{spec.pupil}"/>'
+                    f'<circle cx="{ix+iw*.2}" cy="{iy-ih*.22}" r="{iw*.13}" fill="{spec.shine}"/></g>')
+        m = w * .2
+        out = f'<rect x="{cx-w/2-m}" y="{cy-h/2-m}" width="{w+2*m}" height="{h+2*m}" fill="{spec.fill}"/><g data-part="iris">'
+        if spec.pupil:
+            qw, qh = w * spec.pupil_size[0], h * spec.pupil_size[1]
+            out += f'<ellipse data-part="pupil" cx="{cx}" cy="{cy}" rx="{qw/2}" ry="{qh/2}" fill="{spec.pupil}"/>'
+        if spec.shine:
+            out += f'<circle cx="{cx+w*.17}" cy="{cy-h*.2}" r="{w*.09}" fill="{spec.shine}"/>'
+            out += f'<circle cx="{cx-w*.12}" cy="{cy+h*.16}" r="{w*.04}" fill="{spec.shine}" opacity=".6"/>'
+        return out + '</g>'
 
     def eye(side, cx, cy):
-        ix, iy = cx, cy + h * .1
-        line = f'fill="none" stroke="{rig.lid_line}" stroke-linecap="round"'
-        return (f'<g id="eye-{side}"><g clip-path="url(#eye-clip-{side})">'
-                f'<g data-part="ball" clip-path="url(#lids-{side})">'
-                f'<rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" fill="{spec.white or spec.fill}"/>'
-                f'<g data-part="iris"><ellipse cx="{ix}" cy="{iy}" rx="{iw/2}" ry="{ih/2}" fill="{spec.fill}"/>'
-                f'<ellipse data-part="pupil" cx="{ix}" cy="{iy}" rx="{qw/2}" ry="{qh/2}" fill="{spec.pupil}"/>'
-                f'<circle cx="{ix+iw*.2}" cy="{iy-ih*.22}" r="{iw*.13}" fill="{spec.shine}"/></g></g>'
-                f'<path data-part="lid-top" {line} stroke-width="{12*h/236:.1f}"/>'
-                f'<path data-part="lid-bottom" {line} stroke-width="{10*h/236:.1f}"/></g>'
+        line = f'fill="none" stroke="{lid_line}" stroke-linecap="round"'
+        top_w, bottom_w = (12 * h / 236, 10 * h / 236) if white else (.16 * w, .26 * w)
+        lashes = (f'<path data-part="lashes" fill="none" stroke="{spec.lashes}" stroke-width="{w*.1:.1f}" stroke-linecap="round"/>'
+                  if spec.lashes else "")
+        return (f'<g id="eye-{side}"><g data-part="look">'
+                f'<g data-part="body"><g clip-path="url(#eye-clip-{side})">'
+                f'<g data-part="ball" clip-path="url(#lids-{side})">{ball(cx, cy)}</g></g>'
+                f'<path data-part="lid-top" {line} stroke-width="{top_w:.1f}"/>'
+                f'<path data-part="lid-bottom" {line} stroke-width="{bottom_w:.1f}"/>{lashes}</g>'
                 f'<g data-part="heart" {hidden}>{_heart(spec, cx, cy)}</g>'
-                f'<g data-part="cross" {hidden}>{_xmark(spec, cx, cy)}</g></g>')
+                f'<g data-part="cross" {hidden}>{_xmark(spec, cx, cy)}</g></g></g>')
 
     clips = "".join(
         f'<clipPath id="eye-clip-{side}"><rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" rx="{w/2}"/></clipPath>'
         f'<clipPath id="lids-{side}"><path data-part="lids-{side}"/></clipPath>'
         for side, cx, cy in (("left", lx, ly), ("right", rx, ry)))
-    brow = f'fill="none" stroke="{rig.brow}" stroke-width="{26*h/236:.0f}" stroke-linecap="round"'
+    clips += '<clipPath id="mouth-clip"><path data-part="mouth-clip"/></clipPath>'
+    brows = ""
+    if rig.brow:
+        bw = rig.brow_width or 26 * h / 236
+        brow = f'fill="none" stroke="{rig.brow}" stroke-width="{bw:.0f}" stroke-linecap="round"'
+        brows = f'<path data-part="brow-left" {brow}/><path data-part="brow-right" {brow}/>'
     dx, dy = spec.cheek_off
     extras = (f'<g data-part="blush" {hidden}>'
               + "".join(f'<ellipse cx="{x}" cy="{ly+dy*s}" rx="{70*k}" ry="{30*k}" fill="{spec.cheek}" opacity=".75"/>'
@@ -269,19 +315,64 @@ def write_rig(spec: Spec, rig: Rig, folder: Path) -> None:
               + f'<g data-part="zzz" {hidden}>'
               f'<text x="{rx+85*k}" y="{ry-8*s}" font-family="Arial Black,Arial" font-weight="900" font-size="{130*k}" fill="{spec.zzz}" opacity=".9">z</text>'
               f'<text x="{rx+145*k}" y="{ry-98*s}" font-family="Arial Black,Arial" font-weight="900" font-size="{90*k}" fill="{spec.zzz}" opacity=".7">z</text></g>')
-    eyes = (f'<g id="eyes" data-expression="rig">{eye("left", lx, ly)}{eye("right", rx, ry)}</g>'
-            f'<path data-part="brow-left" {brow}/><path data-part="brow-right" {brow}/>{extras}')
-    mouth = (f'<path data-part="mouth" fill="{rig.inner}" stroke="{rig.ink}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>'
-             f'<path data-part="dimple" fill="none" stroke="{rig.ink}" stroke-width="14" stroke-linecap="round"/>')
+    # Les sourcils vont au marqueur <!--brows--> s'il y en a un (sous un chapeau, qui les cache quand
+    # ils montent), sinon avec les yeux.
+    if "<!--brows-->" in src:
+        src, brows = src.replace("<!--brows-->", brows), ""
+    eyes = f'<g id="eyes" data-expression="rig">{eye("left", lx, ly)}{eye("right", rx, ry)}</g>{brows}{extras}'
+
+    # La bouche : son trou (mouth), ce qu'on voit dedans (langue, dents, lueur, découpés par sa
+    # forme), puis son contour par-dessus.
+    inside = ""
+    if rig.glow:
+        inside += f'<ellipse data-part="glow" fill="{rig.glow}"/>'
+    if rig.tongue:
+        inside += f'<ellipse data-part="tongue" fill="{rig.tongue}"/>'
+    if rig.teeth in ("fangs", "carved"):
+        inside += f'<path data-part="teeth" fill="{rig.teeth_color}"/>'
+    mouth = ""
+    if rig.rim:
+        mouth += f'<path data-part="mouth-rim" fill="{rig.rim}" transform="translate(8 10)"/>'
+    stroke = f'stroke="{rig.ink}" stroke-width="{rig.mouth_width}"' if rig.mouth_style != "carved" else 'stroke="none"'
+    mouth += (f'<path data-part="mouth" fill="{rig.inner}"/>'
+              f'<g clip-path="url(#mouth-clip)">{inside}</g>'
+              f'<path data-part="mouth-line" fill="none" {stroke} stroke-linejoin="round" stroke-linecap="round"/>')
+    if rig.teeth in ("incisors", "snaggle"):
+        mouth += f'<path data-part="teeth" fill="{rig.teeth_color}" stroke="{rig.ink}" stroke-width="{rig.mouth_width*.5:.0f}" stroke-linejoin="round"/>'
+    if rig.teeth == "stitch":
+        mouth += f'<path data-part="teeth" fill="none" stroke="{rig.ink}" stroke-width="{rig.mouth_width*.64:.0f}" stroke-linecap="round"/>'
+    if rig.dimple:
+        mouth += f'<path data-part="dimple" fill="none" stroke="{rig.ink}" stroke-width="{rig.mouth_width*.64:.0f}" stroke-linecap="round"/>'
     data = {
-        "eyes": {"left": list(spec.left), "right": list(spec.right), "w": w, "h": h},
-        "brow": {"y": rig.brow_y, "outer": rig.brow_span[0], "inner": rig.brow_span[1]},
-        "mouth": {"left": list(rig.mouth_left), "right": list(rig.mouth_right), "mid": rig.mouth_mid, "open": rig.mouth_open},
-        "pivots": {"head": list(rig.head_pivot), "ear": list(rig.ear_pivot), "tail": list(rig.tail_pivot)},
+        "eyes": {"left": list(spec.left), "right": list(spec.right), "w": w, "h": h,
+                 "style": "white" if white else "pill", "tilt": rig.lid_tilt},
+        "mouth": {"left": list(rig.mouth_left), "right": list(rig.mouth_right), "mid": rig.mouth_mid,
+                  "open": rig.mouth_open, "style": rig.mouth_style, "min": rig.min_open, "teeth": rig.teeth,
+                  "width": rig.mouth_width, **({"nose": list(rig.nose)} if rig.nose else {})},
+        "rest": rig.rest,
     }
+    if rig.brow:
+        data["brow"] = {"y": rig.brow_y, "outer": rig.brow_span[0], "inner": rig.brow_span[1]}
     attr = json.dumps(data, separators=(",", ":")).replace('"', "&quot;")
+    assert "</defs>" in src, "source.svg : il faut un <defs>"
     svg = (src.replace("</defs>", clips + "</defs>", 1)
               .replace("<!--eyes-->", eyes).replace("<!--mouth-->", mouth)
               .replace("<svg ", f'<svg data-rig="{attr}" overflow="visible" ', 1))
     (folder / f"{spec.name}_rig.svg").write_text(svg, encoding="utf-8")
     print("version paramétrique :", folder / f"{spec.name}_rig.svg")
+
+
+def lips(y: float, ink: str, inner: str, half: float = 75, **kw) -> Rig:
+    """Rig d'une bouche standard (celle de `mouths.standard_mouths`, centrée en x = 1000, à `y`) :
+    au repos, le même petit sourire."""
+    return Rig(mouth_left=(1000 - half, y + 5), mouth_right=(1000 + half, y + 5), mouth_mid=y + 24,
+               ink=ink, inner=inner, **kw)
+
+
+def muzzle(nose_y: float, y: float, ink: str, inner: str, half: float = 62, drop: float = 8, **kw) -> Rig:
+    """Rig d'un museau : le trait part de la truffe (`nose_y`) jusqu'au milieu du « w » (`y`), dont
+    les coins sont à `half` de l'axe."""
+    kw.setdefault("mouth_open", 150)
+    kw.setdefault("mouth_width", 20)
+    return Rig(mouth_style="muzzle", nose=(1000, nose_y), mouth_left=(1000 - half, y + drop),
+               mouth_right=(1000 + half, y + drop), mouth_mid=y, ink=ink, inner=inner, **kw)

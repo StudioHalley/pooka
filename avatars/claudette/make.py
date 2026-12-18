@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from avatar_gen import Spec, generate  # noqa: E402
+from avatar_gen import Rig, Spec, generate, write_rig  # noqa: E402
 from mouths import standard_mouths  # noqa: E402
 
 GLOW = "#8FD8FF"      # yeux, traits dessinés et bouche : la lumière de l'écran
@@ -34,5 +34,12 @@ SPEC = Spec(
     preview_box=(200, 60, 1700, 1780),
 )
 
+# Version paramétrique : la bouche lumineuse de l'écran, plus petite que la standard ; la couette
+# suit la tête et se balance, les petits bras s'agitent quand elle change d'humeur.
+RIG = Rig(mouth_left=(948, 866), mouth_right=(1052, 866), mouth_mid=879, ink=GLOW, inner=INNER,
+          tongue="#FF8FB1", mouth_open=84, mouth_width=15, lid_tilt=1)
+
 if __name__ == "__main__":
-    generate(SPEC, Path(__file__).resolve().parent)
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)

@@ -7,10 +7,11 @@
     </clipPath>
   </defs>
 
+  <g data-part="tail" data-pivot="1290 1670">
   <!-- queue -->
   <path d="M1280 1660 C1520 1720 1680 1580 1630 1380" fill="none" stroke="#D9A15C" stroke-width="120" stroke-linecap="round"/>
   <path d="M1280 1700 C1530 1760 1700 1600 1665 1400" fill="none" stroke="#C48A47" stroke-width="40" stroke-linecap="round" opacity=".6"/>
-
+  </g>
   <!-- corps -->
   <ellipse cx="1000" cy="1480" rx="400" ry="430" fill="#D9A15C"/>
   <ellipse cx="970" cy="1455" rx="372" ry="402" fill="#E8B676"/>
@@ -32,10 +33,12 @@
   </g>
   <use href="#foot-left" transform="translate(2000 0) scale(-1 1)"/>
 
+  <g data-part="head" data-pivot="1000 1180">
   <!-- oreilles tombantes -->
-  <g id="ear-left">
+  <g id="ear-left"><g data-part="ear" data-pivot="470 430">
     <ellipse cx="385" cy="690" rx="150" ry="330" transform="rotate(14 385 690)" fill="#A8693A"/>
     <ellipse cx="400" cy="700" rx="105" ry="270" transform="rotate(14 400 700)" fill="#BE7B48"/>
+    </g>
   </g>
   <use href="#ear-left" transform="translate(2000 0) scale(-1 1)"/>
 
@@ -56,4 +59,5 @@
 
   <g id="eyes" data-expression="thinking"><g id="eye-left"><rect x="711.6787012987013" y="540.6322580645161" width="149.24" height="260.8" rx="74.62" fill="#2B1B14"/><circle cx="811.6695012987013" cy="618.8722580645161" r="13.4316" fill="#fff"/></g><g id="eye-right"><rect x="1174.2987012987012" y="456.1877419354839" width="164" height="345.56" rx="82.0" fill="#2B1B14"/><circle cx="1284.1787012987013" cy="559.8557419354839" r="14.76" fill="#fff"/></g></g>
   <g transform="translate(0 -30)"><ellipse cx="1060" cy="1055" rx="22" ry="18" fill="#8C2F4A"/></g>
-</svg>
+  </g>
+  </svg>

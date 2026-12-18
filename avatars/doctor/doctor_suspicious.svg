@@ -73,6 +73,7 @@
   <circle cx="1356" cy="1520" r="62" fill="#EFC19B"/>
   <path d="M1316 1530 Q1356 1548 1398 1528" fill="none" stroke="#DCA67E" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#EFC19B"/>
@@ -107,4 +108,5 @@
 
   <g id="eyes" data-expression="suspicious"><g id="eye-left"><clipPath id="clip-L"><rect x="746.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="752.0" y="562.5" width="128" height="255" rx="64.0" fill="#5C8A4E"/><rect x="780.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#1E2A18"/><circle cx="837.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-L)"><polygon points="741.1948051948052,435 890.8051948051948,435 890.8051948051948,685.8870967741935 741.1948051948052,685.8870967741935" fill="#EFC19B"/><rect x="741.1948051948052" y="739.3548387096774" width="157.92207792207793" height="164.51612903225808" fill="#EFC19B"/></g></g><g id="eye-right"><clipPath id="clip-R"><rect x="1114.88" y="557.38" width="138.24" height="265.24" rx="69.12"/></clipPath><rect x="1120.0" y="562.5" width="128" height="255" rx="64.0" fill="#5C8A4E"/><rect x="1148.8" y="626.25" width="70.4" height="127.5" rx="35.2" fill="#1E2A18"/><circle cx="1205.76" cy="639.0" r="11.52" fill="#fff"/><g clip-path="url(#clip-R)"><polygon points="1258.8051948051948,435 1109.1948051948052,435 1109.1948051948052,685.8870967741935 1258.8051948051948,685.8870967741935" fill="#EFC19B"/><rect x="1109.1948051948052" y="739.3548387096774" width="157.92207792207793" height="164.51612903225808" fill="#EFC19B"/></g></g></g>
   <g transform="translate(0 -20)"><path d="M930 1058 L1070 1040" fill="none" stroke="#3E2616" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

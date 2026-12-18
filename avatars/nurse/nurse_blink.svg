@@ -13,11 +13,12 @@
     </clipPath>
   </defs>
 
+  <g data-part="head" data-pivot="1000 1170">
   <!-- chignon et cheveux, derrière la tête -->
   <circle cx="1000" cy="175" r="128" fill="#2B1D16"/>
   <path d="M920 110 C960 80 1030 78 1070 104" fill="none" stroke="#4A3328" stroke-width="18" stroke-linecap="round"/>
   <path d="M1000 200 C1330 200 1540 420 1540 700 C1540 760 1530 800 1515 830 L485 830 C470 800 460 760 460 700 C460 420 670 200 1000 200 Z" fill="#2B1D16"/>
-
+  </g>
   <!-- pantalon et baskets -->
   <g id="leg-left">
     <path d="M760 1600 L985 1600 L972 1790 L776 1790 Z" fill="#35A39D"/>
@@ -52,6 +53,7 @@
   <circle cx="626" cy="1534" r="60" fill="#A86F4C"/>
   <path d="M586 1524 Q626 1508 668 1526" fill="none" stroke="#8E5A3B" stroke-width="14" stroke-linecap="round"/>
 
+  <g data-part="tail" data-pivot="1250 1260" data-amp="1.3">
   <!-- bras droit levé : un pansement à la main -->
   <path d="M1330 1290 Q1400 1270 1450 1210" fill="none" stroke="#A86F4C" stroke-width="96" stroke-linecap="round"/>
   <path d="M1215 1240 Q1280 1280 1330 1290" fill="none" stroke="#3FB6B0" stroke-width="124" stroke-linecap="round"/>
@@ -66,7 +68,8 @@
   </g>
   <circle cx="1466" cy="1186" r="60" fill="#A86F4C"/>
   <path d="M1424 1196 Q1466 1214 1508 1194" fill="none" stroke="#8E5A3B" stroke-width="14" stroke-linecap="round"/>
-
+  </g>
+  <g data-part="head" data-pivot="1000 1170">
   <!-- oreilles, petites boucles dorées -->
   <g id="ear-left">
     <ellipse cx="497" cy="770" rx="60" ry="86" fill="#A86F4C"/>
@@ -89,6 +92,7 @@
   <path d="M500 700 C470 520 560 330 760 260 C900 210 1100 210 1240 260 C1440 330 1530 520 1500 700 C1470 620 1430 560 1380 525 C1330 500 1290 498 1240 502 C1150 470 1080 430 1020 396 C960 456 860 496 760 502 C700 508 640 530 600 576 C560 620 530 660 500 700 Z" fill="#2B1D16"/>
   <path d="M1020 396 C1100 450 1180 480 1280 488 M980 300 C900 360 820 400 720 430" fill="none" stroke="#4A3328" stroke-width="16" stroke-linecap="round"/>
 
+  <!--brows-->
   <!-- coiffe blanche -->
   <path d="M770 330 L805 178 L1195 178 L1230 330 Q1000 352 770 330 Z" fill="#F7F9FB"/>
   <path d="M770 330 L784 270 Q1000 292 1216 270 L1230 330 Q1000 352 770 330 Z" fill="#DDE4EA"/>
@@ -100,4 +104,5 @@
 
   <g id="eyes" data-expression="blink"><g id="eye-left"><rect x="752.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#2A1A12"/></g><g id="eye-right"><rect x="1120.0" y="680.016" width="128" height="19.968" rx="9.984" fill="#2A1A12"/></g></g>
   <g transform="translate(0 -20)"><path d="M925 1040 Q1000 1078 1075 1040" fill="none" stroke="#2A1A12" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>
-</svg>
+  </g>
+  </svg>

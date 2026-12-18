@@ -130,7 +130,8 @@ SPEC = Spec(name="dragon", left=(765, 650), right=(1235, 650), w=164, h=326,
 python avatars/<nom>/make.py
 ```
 
-Le moteur écrit les 15 `<nom>_<expression>.svg` et un `preview.html`. Un personnage de plus =
+Le moteur écrit les 15 `<nom>_<expression>.svg` et un `preview.html`, puis, avec une `Rig`, la
+version que l'avatar anime (`<nom>_rig.svg`, voir [Version paramétrique](#version-paramétrique-tous-les-personnages)). Un personnage de plus =
 un nouveau dossier avec son `source.svg` et son `make.py` ; le moteur ne change pas.
 
 ### 5. Vérifier
@@ -145,7 +146,10 @@ un nouveau dossier avec son `source.svg` et son `make.py` ; le moteur ne change 
 3. `pooka-app say "texte"` : la bulle apparaît à côté de la tête.
 4. Ajouter une carte dans `todo.kanban.md` ou cocher celle du personnage.
 
-## Parties animées (facultatif)
+## Parties animées des variantes (facultatif)
+
+Ce qui suit ne vaut que pour les 15 variantes (le repli, et un profil sans version paramétrique) :
+la version paramétrique marque ses parties par `data-part` (voir plus bas).
 
 Tout le personnage respire, flotte et bouge selon l'expression sans rien dans son SVG. Une partie
 qui bouge seule (queue, ailes, cape…) se marque dans `source.svg`, puis `make.py` la recopie dans
@@ -179,28 +183,69 @@ les 15 variantes. Exemple, la queue du chat :
   paramétrique de Pooka). Avec une animation CSS (`anim-*`), pas encore vérifié (premier cas : les
   ailes du dragon). Un bras qui fait coucou seul doit de toute façon sortir du miroir.
 
-## Version paramétrique (Pooka)
+## Version paramétrique (tous les personnages)
 
-Pooka n'est plus affiché par ses 15 variantes : `make.py` écrit aussi `pooka_rig.svg`
-(`write_rig` de `avatar_gen.py`, avec une `Rig` qui décrit sourcils, bouche et pivots), que
-l'avatar anime à partir d'un petit état numérique (`app/src/puppet/`). Une expression y est une
-humeur, un jeu de valeurs (`moods.ts`) vers lequel chaque paramètre glisse par un ressort. Les
-15 variantes restent générées : aperçu dans le menu « Personnage », icônes (`icon.py`), et repli si
-la version paramétrique ne se monte pas.
+L'avatar n'affiche plus les 15 variantes : `make.py` écrit aussi `<nom>_rig.svg` (`write_rig` de
+`avatar_gen.py`), que l'avatar anime à partir d'un petit état numérique (`app/src/puppet/`). Une
+expression y est une humeur, un jeu de valeurs (`moods.ts`) vers lequel chaque paramètre glisse par
+un ressort. Les 15 variantes restent générées : aperçu dans le menu « Personnage », icônes
+(`icon.py`), et repli si la version paramétrique ne se monte pas (un profil de `config.yaml` sans
+`*_rig.svg` dans son dossier garde ses variantes).
 
-- `source.svg` marque ce qui bouge par des groupes `data-part` : `head` (de la tignasse à la
-  bouche, il penche), `ear` (dans `ear-left`, la copie en miroir suit), `tail` (la queue).
-  `draw.py` les écrit ; ils ne changent rien aux variantes.
-- `write_rig` remplace `<!--eyes-->` et `<!--mouth-->` par des éléments vides (ouverture des
-  paupières, sourcils, bouche, cœurs, croix, joues, larme, « z ») que le front dessine, et retire
-  `anim-tail` de la queue : une animation CSS écraserait la rotation posée par le front.
-- Les mesures (yeux, sourcils, bouche, pivots) vont au front en JSON, dans l'attribut `data-rig`
-  de la racine.
+### Dans `make.py` : une `Rig`
+
+```python
+from avatar_gen import Spec, generate, lips, muzzle, write_rig
+
+RIG = lips(1040, INK, MOUTH, tongue="#FF8FA5", teeth="fangs", lid_tilt=1)
+
+if __name__ == "__main__":
+    here = Path(__file__).resolve().parent
+    generate(SPEC, here)
+    write_rig(SPEC, RIG, here)
+```
+
+- **La bouche** : `lips(y, encre, intérieur, half=75)` pour une bouche standard (celle de
+  `mouths.py` à `y`), `muzzle(y_truffe, y, …)` pour un museau en « w » sous la truffe (chien, chat,
+  loup…). Une bouche à part se décrit par `Rig(...)` directement (`mouth_left`, `mouth_right`,
+  `mouth_mid`, voir Claudette et le chevalier citrouille).
+- **Les détails** : `tongue` (langue, bouche ouverte), `teeth` (`fangs` crocs, `incisors`
+  capybara, `snaggle` une dent de travers, `stitch` dents au trait du squelette, `carved`
+  citrouille), `dimple` (fossette), `mouth_style="carved"` avec `rim`, `glow` et `min_open` pour
+  une bouche creusée toujours ouverte.
+- **Les sourcils** : `brow` (couleur, souvent celle des cheveux), `brow_y`, `brow_span`
+  (écart et largeur), `brow_width` (épaisseur). Sans sourcils, `lid_tilt` penche les paupières
+  à leur place (triste, fâché) : c'est le choix des animaux et des yeux en orbite.
+- **Le repos** : `rest={"smile": .3}` s'ajoute sous chaque humeur (le sourire en coin de Pooka,
+  la bouche de travers du zombie, la petite bouche ronde du fantôme).
+
+### Dans `source.svg` : ce qui bouge
+
+Des groupes `data-part` avec leur pivot en unités du dessin (`data-pivot="x y"`), sans effet sur
+les variantes :
+
+| `data-part` | Mouvement | Exemples |
+|---|---|---|
+| `head` | penche avec l'humeur et le regard | de la tignasse à la bouche ; plusieurs groupes si des parties sont derrière le corps (cheveux longs, auréole, chignon) |
+| `ear` | frémit de temps en temps | oreilles, pectorales du thon, tige de la citrouille |
+| `tail` | se balance, plus fort quand l'humeur change | queues, bras qui fait coucou, drapeau, ailes, pompon, épée |
+
+- `data-amp` (défaut 1) règle l'amplitude d'un `tail` : `.6` pour une épée, `2` pour une petite
+  aile. Plusieurs `tail` se balancent en décalé.
+- Un groupe dans une partie en miroir (`<g id="arm-left">` recopié par `<use>`) : la copie suit,
+  en miroir.
+- `<g data-face-only>` : ce qui n'existe que dans les variantes (les sourcils dessinés du raton
+  laveur, remplacés par les sourcils animés).
+- `<!--brows-->` : où poser les sourcils, s'ils doivent passer sous un chapeau ou un casque (sinon
+  ils vont avec les yeux, au-dessus de tout).
+- `write_rig` retire `anim-tail` (une animation CSS écraserait la rotation posée par le front) et
+  vérifie que chaque partie a son pivot. Le test `personnages_parametriques` (`main.rs`) vérifie
+  que chaque personnage livré a sa version paramétrique complète.
 
 ## Demander un nouveau personnage à Claude
 
 > Crée un personnage « <description> » en suivant `avatars/README.md` : `avatars/<nom>/source.svg`,
-> `make.py`, les 15 expressions, vérifie l'aperçu et le rendu dans pooka.
+> `make.py`, les 15 expressions et la version paramétrique, vérifie l'aperçu et le rendu dans pooka.
 
 Préciser : l'espèce, la palette, les accessoires, et si les yeux sont pleins ou avec pupille.
 
