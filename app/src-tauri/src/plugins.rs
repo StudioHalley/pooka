@@ -29,7 +29,11 @@
 //!   ×. `display` : son mode d'affichage par défaut (`always`, `events`, `hidden`), que
 //!   l'engrenage propose de changer. `web` : une page web dans la carte, en `http(s)`, isolée du
 //!   cœur, rechargée quand `key` change. Voir app/src/live.ts.
-//! - L'avatar agit : notification `notifications/pooka/command`, paramètres = une `Command`.
+//! - L'avatar agit : notification `notifications/pooka/command`, paramètres = une `Command`. Une
+//!   commande illisible est écrite dans le journal du plugin. `{ kind: "mood", mood?, talking?,
+//!   values?, seconds? }` : humeur de fond (voir `mood` de la ligne de commande), par exemple
+//!   `{ "kind": "mood", "mood": "happy", "talking": true }` ou `{ "kind": "mood", "values":
+//!   { "smile": 0.8, "ear": -10 } }` ; elle part avec le plugin (fin de la parole comprise).
 //! - Réglage ajouté depuis l'avatar (une exception, par exemple) : notification
 //!   `notifications/pooka/config_add` `{ key, value }`. Pooka ajoute `value` à la liste `key` de
 //!   l'entrée du plugin dans config.yaml, sans toucher au reste du fichier. Son pendant,
@@ -766,11 +770,15 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
             }
         }
         Some("notifications/pooka/terminal") => super::terminal::notified(app, &msg["params"]),
-        Some("notifications/pooka/command") => {
-            if let Ok(cmd) = serde_json::from_value::<super::Command>(msg["params"].clone()) {
+        Some("notifications/pooka/command") => match serde_json::from_value::<super::Command>(msg["params"].clone()) {
+            Ok(mut cmd) => {
+                if let super::Command::Mood { from, .. } = &mut cmd {
+                    *from = Some(plugin.to_string());
+                }
                 super::run_command(app, cmd);
             }
-        }
+            Err(e) => log(plugin, &format!("commande illisible : {e}")),
+        },
         // Réponses à nos requêtes et autres notifications : rien à faire.
         _ => {}
     }

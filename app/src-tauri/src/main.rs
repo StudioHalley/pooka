@@ -149,7 +149,14 @@ struct Avatar {
 /// - `pooka-app progress id valeur [--title t] [--text x] [--done | --error]` : barre de
 ///   progression (carte vivante compacte, voir live.ts), mise à jour à chaque appel avec le même
 ///   `id`. `valeur` : `0.42`, `42%`, `128/300`, ou `-` (indéterminée). `--done` la fait
-///   disparaître peu après ; `--error` la garde jusqu'à ce qu'on la ferme.
+///   disparaître peu après ; `--error` la garde jusqu'à ce qu'on la ferme ;
+/// - `pooka-app mood [humeur] [nom=valeur…] [--talking | --quiet] [--seconds s]` : humeur de fond,
+///   gardée jusqu'à la suivante (ou `s` secondes) ; une expression passagère (`emote`, `say -e`)
+///   passe par-dessus, puis l'avatar y revient. `humeur` : une expression, ou `auto` pour rendre
+///   l'animation automatique (et oublier valeurs et parole). `nom=valeur` : valeurs brutes de
+///   l'avatar paramétrique (`relay::PARAMS`, bornées), par-dessus l'humeur ; ignorées par un
+///   personnage en images. `--talking` : la bouche bouge comme s'il parlait, jusqu'à `--quiet`.
+///   Ce qui n'est pas donné ne change pas.
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Command {
@@ -174,6 +181,40 @@ enum Command {
     /// inconnu laisse l'avatar tel quel (il dit l'erreur).
     Profile { name: String },
     Progress { id: String, title: String, text: Option<String>, value: Option<f64>, state: String },
+    Mood {
+        mood: Option<String>,
+        talking: Option<bool>,
+        #[serde(default)]
+        values: Values,
+        /// 0 : jusqu'à la suivante.
+        #[serde(default)]
+        seconds: f64,
+        /// Plugin qui l'a envoyée, rempli par Pooka : son humeur part avec lui.
+        #[serde(default, skip_deserializing)]
+        from: Option<String>,
+    },
+}
+
+/// Valeurs brutes de `mood`, ramenées dans leurs bornes. Un nom absent de `relay::PARAMS` rend
+/// la commande illisible (le journal du plugin le dit) : une faute de frappe ne passe pas
+/// inaperçue. Un dictionnaire, équivalent d'un `Dictionary<string, double>`.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(try_from = "BTreeMap<String, f64>")]
+struct Values(BTreeMap<String, f64>);
+
+impl TryFrom<BTreeMap<String, f64>> for Values {
+    type Error = String;
+
+    fn try_from(map: BTreeMap<String, f64>) -> Result<Self, String> {
+        map.into_iter()
+            .map(|(name, value)| match relay::PARAMS.iter().find(|p| p.0 == name) {
+                Some(&(_, min, max, _)) if value.is_finite() => Ok((name, value.clamp(min, max))),
+                Some(_) => Err(format!("valeur non finie pour « {name} »")),
+                None => Err(format!("valeur inconnue « {name} »")),
+            })
+            .collect::<Result<_, _>>()
+            .map(Values)
+    }
 }
 
 impl Command {
@@ -227,7 +268,7 @@ impl Field {
 const ASK_SECONDS: f64 = 30.0;
 /// Délai par défaut d'une carte de saisie : le temps de taper.
 const INPUT_SECONDS: f64 = 120.0;
-const COMMANDS: [&str; 7] = ["say", "emote", "ask", "card", "move", "resize", "progress"];
+const COMMANDS: [&str; 8] = ["say", "emote", "ask", "card", "move", "resize", "progress", "mood"];
 
 /// Taille de `resize` : en pixels (`200`) ou en pourcentage de la taille actuelle (`150%`, renvoie
 /// `true`). `None` si illisible ou pas plus grande que zéro.
@@ -288,6 +329,25 @@ fn parse_command(args: &[String]) -> Option<Command> {
                 }
             }
             Some(Command::Progress { id, title, text, value, state })
+        }
+        "mood" => {
+            let (mut mood, mut talking, mut values, mut seconds) = (None, None, BTreeMap::new(), 0.0);
+            let mut it = rest.iter();
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--talking" => talking = Some(true),
+                    "--quiet" => talking = Some(false),
+                    "--seconds" => seconds = it.next()?.parse().ok().filter(|s: &f64| s.is_finite() && *s >= 0.0)?,
+                    pair if pair.contains('=') => {
+                        let (name, value) = pair.split_once('=')?;
+                        values.insert(name.trim().to_string(), value.trim().parse().ok()?);
+                    }
+                    name if mood.is_none() && !name.starts_with('-') => mood = Some(name.to_string()),
+                    _ => return None,
+                }
+            }
+            let values = Values::try_from(values).ok()?;
+            Some(Command::Mood { mood, talking, values, seconds, from: None })
         }
         kind => {
             let (mut title, mut body, mut choices) = (String::new(), String::new(), Vec::new());
@@ -2029,6 +2089,55 @@ mod tests {
             assert!(rig.contains(&format!(r#"data-part="{part}""#)), "{part}");
         }
         assert!(rig.contains(r#"<g id="eye-left">"#) && rig.contains(r#"<g id="eye-right">"#));
+    }
+
+    #[test]
+    fn humeur_en_ligne_de_commande() {
+        let Some(Command::Mood { mood, talking, values, seconds, from: None }) =
+            parse_command(&args("pooka-app mood happy smile=0.8 ear=-99 --talking --seconds 5"))
+        else {
+            panic!("humeur attendue");
+        };
+        assert_eq!((mood.as_deref(), talking, seconds), (Some("happy"), Some(true), 5.0));
+        // Hors bornes : ramenée dans les bornes.
+        assert_eq!(values.0, std::collections::BTreeMap::from([("ear".to_string(), -20.0), ("smile".to_string(), 0.8)]));
+        let Some(Command::Mood { mood: None, talking: Some(false), values, seconds, .. }) = parse_command(&args("pooka-app mood --quiet")) else {
+            panic!("humeur attendue");
+        };
+        assert!(values.0.is_empty() && seconds == 0.0);
+        for wrong in ["mood smiel=1", "mood smile=abc", "mood smile=NaN", "mood happy sad", "mood --seconds -1"] {
+            assert!(parse_command(&args(&format!("pooka-app {wrong}"))).is_none(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn humeur_d_un_plugin() {
+        let cmd: Command = serde_json::from_value(serde_json::json!({ "kind": "mood", "mood": "joy", "values": { "brow_up": 70 }, "from": "faux" })).unwrap();
+        // `from` est rempli par Pooka, jamais par le plugin.
+        let Command::Mood { values, from: None, talking: None, seconds, .. } = &cmd else { panic!() };
+        assert_eq!((values.0["brow_up"], *seconds), (60.0, 0.0));
+        let sent = serde_json::to_value(cmd).unwrap();
+        assert_eq!(sent["values"], serde_json::json!({ "brow_up": 60.0 }));
+        let err = serde_json::from_value::<Command>(serde_json::json!({ "kind": "mood", "values": { "smiel": 1 } })).err().unwrap();
+        assert!(err.to_string().contains("smiel"), "{err}");
+    }
+
+    /// Les valeurs de `mood` sont celles que dessine le front, avec les mêmes bornes.
+    #[test]
+    fn valeurs_comme_le_front() {
+        let ts = include_str!("../../src/puppet/moods.ts");
+        let start = ts.find("export const RANGES").unwrap();
+        let block = &ts[start..start + ts[start..].find("};").unwrap()];
+        let mut front: Vec<(String, f64, f64)> = Vec::new();
+        for line in block.lines().filter(|l| l.contains(": [")) {
+            let (name, range) = line.trim().split_once(": [").unwrap();
+            let (min, max) = range.trim_end_matches("],").split_once(", ").unwrap();
+            // camelCase du front, snake_case du protocole.
+            let snake: String = name.chars().flat_map(|c| if c.is_uppercase() { vec!['_', c.to_ascii_lowercase()] } else { vec![c] }).collect();
+            front.push((snake, min.parse().unwrap(), max.parse().unwrap()));
+        }
+        let back: Vec<(String, f64, f64)> = relay::PARAMS.iter().map(|&(n, min, max, _)| (n.to_string(), min, max)).collect();
+        assert_eq!(front, back);
     }
 
     #[test]

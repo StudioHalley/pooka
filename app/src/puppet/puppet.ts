@@ -72,6 +72,8 @@ export class Puppet {
   private readonly eyes: [Eye, Eye];
   private readonly parts: Record<"browLeft" | "browRight" | "mouth" | "dimple" | "blush" | "tear" | "zzz" | "head" | "ear" | "tail", SVGElement>;
   private mood = "neutral";
+  /** Valeurs imposées par-dessus l'humeur (commande `mood`). */
+  private overrides: Partial<Params> = {};
   private readonly target: Params;
   private readonly value: Params;
   private readonly speed: Params;
@@ -156,10 +158,17 @@ export class Puppet {
   setMood(name: string) {
     if (!hasMood(name)) name = "neutral";
     const { params, gaze } = preset(name);
-    Object.assign(this.target, params);
+    Object.assign(this.target, params, this.overrides);
     this.imposedGaze = gaze;
     if (name !== this.mood && this.motion === "full") this.tailStart = performance.now();
     this.mood = name;
+    this.wake();
+  }
+
+  /** Valeurs brutes par-dessus l'humeur, jusqu'aux suivantes (`{}` : plus aucune). */
+  setValues(values: Partial<Params>) {
+    this.overrides = values;
+    Object.assign(this.target, preset(this.mood).params, values);
     this.wake();
   }
 

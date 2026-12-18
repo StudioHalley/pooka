@@ -2,7 +2,7 @@
 //!
 //! Chaque client MCP (Claude Code, un autre agent…) lance le sien. Les outils sont relayés à
 //! l'avatar ouvert, lancé au besoin, par les commandes de la ligne de commande de pooka-app
-//! (`say`, `emote`, `card`, `ask`, `move`, `resize`, `progress`) : ce serveur n'ajoute aucune logique
+//! (`say`, `emote`, `mood`, `card`, `ask`, `move`, `resize`, `progress`) : ce serveur n'ajoute aucune logique
 //! d'affichage. Aucun port n'est ouvert.
 //!
 //! Un petit programme console à part, plutôt que `pooka-app mcp` : une session d'agent garde son
@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 mod relay;
 mod hook;
 
-use relay::{ask_blocking, input_value, relay};
+use relay::{ask_blocking, input_value, relay, PARAMS};
 
 /// Les expressions des personnages, telles que les outils les proposent.
 macro_rules! names {
@@ -164,6 +164,11 @@ fn tools() -> Value {
     });
     let choices = json!({ "type": "array", "items": { "type": "string" } });
     let emotion_or_auto = [emotions(), vec!["auto"]].concat();
+    // Valeurs brutes de set_mood : une propriété par paramètre, bornée.
+    let values: serde_json::Map<String, Value> = PARAMS
+        .iter()
+        .map(|&(name, min, max, what)| (name.to_string(), json!({ "type": "number", "minimum": min, "maximum": max, "description": what })))
+        .collect();
     json!([
         {
             "name": "say",
@@ -184,6 +189,19 @@ fn tools() -> Value {
                     "seconds": { "type": "number", "description": "Duration in seconds (3 by default; 0: until the next change)." }
                 },
                 "required": ["emotion"]
+            }
+        },
+        {
+            "name": "set_mood",
+            "description": "Sets the avatar's background mood, kept until the next set_mood: a brief expression (set_emotion, say) shows over it, then the avatar comes back to it. Only the given fields change. Raw values fine-tune the face, and only apply to characters drawn from parameters (pooka); other characters only take the mood.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mood": { "type": "string", "enum": emotion_or_auto, "description": "Expression; “auto” brings back the automatic animation and drops the values and talking." },
+                    "talking": { "type": "boolean", "description": "The mouth moves as if talking, until set to false." },
+                    "values": { "type": "object", "properties": values, "additionalProperties": false, "description": "Raw values over the mood; values out of range are clamped." },
+                    "seconds": { "type": "number", "description": "Duration in seconds (0 by default: until the next change)." }
+                }
             }
         },
         {
@@ -297,6 +315,32 @@ fn input_args(input: &serde_json::Map<String, Value>) -> Result<Vec<String>, Str
     Ok(args)
 }
 
+/// `set_mood` en arguments de `pooka-app mood` ; l'erreur, si une valeur est inconnue ou n'est pas
+/// un nombre (pooka-app ignorerait la commande sans rien dire).
+fn mood_args(args: &Value) -> Result<Vec<String>, String> {
+    let mut cmd = vec!["mood".to_string()];
+    if let Some(mood) = args["mood"].as_str() {
+        cmd.push(mood.into());
+    }
+    for (name, value) in args["values"].as_object().into_iter().flatten() {
+        if !PARAMS.iter().any(|p| p.0 == name) {
+            let known: Vec<&str> = PARAMS.iter().map(|p| p.0).collect();
+            return Err(format!("Unknown value “{name}”. Known values: {}.", known.join(", ")));
+        }
+        let Some(value) = value.as_f64() else { return Err(format!("“{name}” must be a number.")) };
+        cmd.push(format!("{name}={value}"));
+    }
+    match args["talking"].as_bool() {
+        Some(true) => cmd.push("--talking".into()),
+        Some(false) => cmd.push("--quiet".into()),
+        None => {}
+    }
+    if let Some(seconds) = args["seconds"].as_f64() {
+        cmd.extend(["--seconds".into(), seconds.max(0.0).to_string()]);
+    }
+    Ok(cmd)
+}
+
 /// Résultat d'un appel d'outil : texte, et `isError` si l'outil n'a pas pu agir.
 fn result(text: impl Into<String>, error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text.into() }], "isError": error })
@@ -318,6 +362,10 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
         "say" if !s("text").trim().is_empty() => with_emotion(vec!["say".into(), s("text")]),
         "say" => return result("The text is empty.", true),
         "set_emotion" => vec!["emote".into(), s("emotion"), args["seconds"].as_f64().unwrap_or(3.0).to_string()],
+        "set_mood" => match mood_args(args) {
+            Ok(cmd) => cmd,
+            Err(e) => return result(e, true),
+        },
         "show_card" => {
             let seconds = args["seconds"].as_f64().unwrap_or(30.0);
             let mut cmd = with_emotion(vec!["card".into()]);
@@ -389,7 +437,7 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::input_args;
+    use super::{input_args, mood_args};
     use serde_json::json;
 
     #[test]
@@ -402,5 +450,14 @@ mod tests {
         let input = json!({ "type": "choice", "value": "beta", "options": ["stable", "beta"] });
         assert_eq!(input_args(input.as_object().unwrap()).unwrap(), ["--input", "choice", "--value", "beta", "--", "stable", "beta"]);
         assert!(input_args(json!({ "type": "secret" }).as_object().unwrap()).is_err());
+    }
+
+    #[test]
+    fn outil_set_mood() {
+        let args = json!({ "mood": "happy", "values": { "smile": 0.8, "brow_up": 20 }, "talking": true, "seconds": 5 });
+        assert_eq!(mood_args(&args).unwrap(), ["mood", "happy", "brow_up=20", "smile=0.8", "--talking", "--seconds", "5"]);
+        assert_eq!(mood_args(&json!({ "talking": false })).unwrap(), ["mood", "--quiet"]);
+        assert!(mood_args(&json!({ "values": { "smiel": 1 } })).unwrap_err().contains("smile"));
+        assert!(mood_args(&json!({ "values": { "smile": "beaucoup" } })).is_err());
     }
 }

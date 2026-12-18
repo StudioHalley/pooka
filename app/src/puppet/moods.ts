@@ -117,6 +117,20 @@ const MOODS: Record<string, Mood> = {
   thinking: { open: 0.9, smile: 0, smirk: 0.5, browUp: 6, browTilt: 0.2, browAsym: 24, ear: 2, tilt: -5, tailAmp: 4, tailSpeed: 1, gaze: [0.5, -0.8] },
 };
 
+/** Valeurs brutes reçues d'un plugin ou de la ligne de commande (`brow_up`, nom du protocole :
+ *  `PARAMS` de relay.rs), en paramètres (`browUp`), ramenées dans leurs bornes. Un nom inconnu est
+ *  ignoré (Rust les a déjà refusés). */
+export function fromProtocol(values: Record<string, number>): Partial<Params> {
+  const out: Partial<Params> = {};
+  for (const [name, value] of Object.entries(values)) {
+    const param = name.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()) as Param;
+    if (!Object.hasOwn(RANGES, param) || !Number.isFinite(value)) continue;
+    const [min, max] = RANGES[param];
+    out[param] = Math.min(max, Math.max(min, value));
+  }
+  return out;
+}
+
 export function hasMood(name: string): boolean {
   return Object.hasOwn(MOODS, name);
 }

@@ -20,6 +20,32 @@ macro_rules! with_emotions {
     };
 }
 
+/// Valeurs brutes de l'avatar paramétrique (commande `mood`) : nom, bornes, et ce qu'elle règle
+/// (en anglais : pooka-mcp le montre aux agents). Les mêmes que `RANGES` de
+/// app/src/puppet/moods.ts, où les noms sont en camelCase (`brow_up` y est `browUp`) : un test
+/// de pooka-app vérifie qu'elles concordent.
+pub const PARAMS: &[(&str, f64, f64, &str)] = &[
+    ("open", 0.0, 1.0, "eye opening (0: closed)"),
+    ("squint", 0.0, 1.0, "lower eyelids rising (laughing eyes)"),
+    ("smile", -1.0, 1.0, "smile (negative: frown)"),
+    ("smirk", -1.0, 1.0, "one corner of the mouth raised"),
+    ("mouth", 0.0, 1.0, "mouth opening"),
+    ("brow_up", -30.0, 60.0, "brow height, in drawing units"),
+    ("brow_tilt", -1.0, 1.0, "brow angle (positive: worried, negative: frowning)"),
+    ("brow_asym", -40.0, 40.0, "right brow raised alone, in drawing units"),
+    ("pupil", 0.5, 1.4, "pupil size"),
+    ("ear", -20.0, 15.0, "ears, in degrees (negative: laid back)"),
+    ("tilt", -12.0, 12.0, "head tilt, in degrees"),
+    ("tail_amp", 0.0, 20.0, "tail wag amplitude, in degrees"),
+    ("tail_speed", 0.3, 8.0, "tail wag speed, in radians per second"),
+    ("wink", 0.0, 1.0, "right eye closed"),
+    ("blush", 0.0, 1.0, "pink cheeks"),
+    ("tear", 0.0, 1.0, "tear"),
+    ("heart", 0.0, 1.0, "heart eyes"),
+    ("cross", 0.0, 1.0, "cross eyes"),
+    ("zzz", 0.0, 1.0, "sleep Zs"),
+];
+
 /// Relance `app` avec ces arguments (sans l'exécutable), sans attendre, détaché de nous : s'il
 /// devient l'avatar, il survit à la fin de l'appelant (un hook de Claude Code, par exemple).
 pub fn relay(app: &Path, args: &[String]) -> std::io::Result<()> {

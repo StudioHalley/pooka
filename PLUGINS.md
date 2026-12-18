@@ -70,7 +70,7 @@ Toutes sont des notifications (`{"jsonrpc": "2.0", "method": "…", "params": {�
 | `notifications/pooka/settings` | `{ label, items: [{ key, label, type, help?, default?, options?, min?, max?, step?, placeholder?, columns? }] }` | Ses réglages dans le menu « Réglages ». `type` : `bool`, `choice`, `text`, `number`, `secret`, `list`, `table`. À envoyer au lancement, **avant** de vérifier ses réglages : une adresse fausse doit pouvoir se corriger par le menu. Un nouvel envoi remplace le précédent. `options` : les choix d'un `choice` ; pour une `list`, les valeurs qu'on peut cocher, `{ value, label, group? }` : « Sélectionner… » ouvre alors une fenêtre de cases à cocher, filtrée par `group` et par texte (sans `options`, « Ajouter… » demande la valeur). Une `table` est une liste de lignes (des applis, des raccourcis…) : `columns`, `[{ key, label, type?, options?, required?, default?, min?, max?, step?, placeholder?, grow? }]` (`type` : `text`, `number`, `bool` ou `choice` ; `grow` : la part de largeur d'une colonne de texte), dit ce que porte chaque ligne, et le menu ouvre une fenêtre en grille où en ajouter, en modifier, en retirer et les réordonner ; dans config.yaml, une liste de tables (`- name: …` puis ses autres colonnes). |
 | `notifications/pooka/menu` | `{ items: [{ id, label, checked?, items? }] }` | Ses éléments du menu de l'avatar (remplacent les précédents). `checked` : une case ; `items` : un sous-menu. |
 | `notifications/pooka/card` | `{ card: { id, title, subtitle?, body?, stats?: [{ value, label?, accent? }], image?, progress?, web?: { url, width?, height?, key? }, actions: [{ id, label, icon? }], sliders?: [{ id, value, min?, max?, step?, label?, unit? }], menu?: [{ id, label }], display? }, event?, open? }` | Une carte vivante à côté de l'avatar, remplacée par une autre du même `id` ; `{ card: { id, remove: true } }` la retire. `stats` : des valeurs en gros, côte à côte, chacune avec une petite étiquette dessous (« 20,5° Actuelle », « 21° Consigne ») ; `accent` met en couleur celle qu'on règle. `sliders` : des curseurs après les boutons (de 0 à 100 par pas de 1 par défaut ; `label`, un court texte devant, 🔊, ☀… ; `unit` : la valeur s'affiche après, avec cette unité, et suit le bouton) ; relâché, un curseur appelle `pooka_action` avec sa valeur. `event` : il vient de se passer quelque chose (la carte se montre, puis s'efface après 8 s). `open` : on vient de l'ouvrir depuis le menu du plugin (elle reste jusqu'à ce qu'on la ferme). `menu` : l'engrenage de la carte, à gauche du × ; `close` y est l'action du × (sans `close`, le × cache la carte jusqu'à son prochain événement). `display` : son mode par défaut, `always`, `events` ou `hidden` (seulement ouverte depuis le menu), que l'engrenage propose de changer ; Pooka garde le choix. `image` : une adresse, ou `data:` ; `icon` : `edit`, `open`, `folder`, `copy`… `web` : une page web dans la carte (une mini appli), en `http(s)`, dans un cadre de `width` × `height` pixels (280 × 200 par défaut, bornés par la place autour de l'avatar) ; elle est chargée au premier affichage de la carte, et rechargée quand `key` change. La page est isolée du cœur ; le clavier ne lui vient que par le bouton clavier de la carte. Un site qui refuse d'être affiché dans une autre page (`X-Frame-Options`, `frame-ancestors`) laisse le cadre vide. |
-| `notifications/pooka/command` | `{ kind: "say", text, emotion? }`, `{ kind: "emote", emotion, seconds }`, `{ kind: "card", title, body, choices, seconds, emotion? }`, `{ kind: "move", to }`, `{ kind: "resize", size, relative }`, `{ kind: "progress", id, title, text?, value?, state }` | L'avatar parle (bulle), change d'expression, montre une carte simple, se déplace (`to` : `top-left`… `center`, ou `"x,y"`), change de taille (`size` en pixels, ou en pourcentage avec `relative: true`), ou montre une barre de progression. |
+| `notifications/pooka/command` | `{ kind: "say", text, emotion? }`, `{ kind: "emote", emotion, seconds }`, `{ kind: "card", title, body, choices, seconds, emotion? }`, `{ kind: "move", to }`, `{ kind: "resize", size, relative }`, `{ kind: "progress", id, title, text?, value?, state }`, `{ kind: "mood", mood?, talking?, values?, seconds? }` | L'avatar parle (bulle), change d'expression, montre une carte simple, se déplace (`to` : `top-left`… `center`, ou `"x,y"`), change de taille (`size` en pixels, ou en pourcentage avec `relative: true`), montre une barre de progression, ou prend une humeur de fond (voir plus bas). Une commande illisible est écrite dans le journal du plugin. |
 | `notifications/pooka/input` | `{ id, title, body?, field: { type, value?, options?, min?, max?, step?, placeholder? }, submit?, focus?, seconds? }` | Une carte de saisie : demander une valeur (texte, nombre, secret, choix, oui / non). |
 | `notifications/pooka/config_set` | `{ key, value }` | Écrire un réglage du plugin dans config.yaml (commentaires gardés). Le plugin l'applique lui-même : il n'est pas relancé. |
 | `notifications/pooka/config_add` | `{ key, value }` | Ajouter `value` à la liste `key` de ses réglages. |
@@ -86,6 +86,55 @@ Toutes sont des notifications (`{"jsonrpc": "2.0", "method": "…", "params": {�
 
 Émotions : `neutral`, `happy`, `joy`, `sad`, `angry`, `surprised`, `sleepy`, `blink`, `wink`, `love`,
 `dizzy`, `look_left`, `look_right`, `suspicious`, `thinking` (liste de `relay.rs`).
+
+### L'humeur de fond (`mood`)
+
+`emote` montre une expression quelques secondes ; `mood` règle l'état de l'avatar jusqu'à nouvel
+ordre. Une expression passagère (`emote`, `say` avec `emotion`) passe par-dessus, puis l'avatar
+revient à l'humeur. Seuls les champs donnés changent, ce qui permet d'envoyer l'état au fil de
+l'eau :
+
+```json
+{ "kind": "mood", "mood": "happy", "talking": true }
+{ "kind": "mood", "talking": false }
+{ "kind": "mood", "values": { "smile": 0.8, "ear": -10 }, "seconds": 5 }
+{ "kind": "mood", "mood": "auto" }
+```
+
+- `mood` : une émotion ; `auto` rend l'animation automatique et oublie le reste (valeurs et parole).
+- `talking` : la bouche bouge comme s'il parlait, jusqu'à `false`. Il parle aussi, de lui-même,
+  tant qu'une bulle est affichée.
+- `values` : valeurs brutes du visage, par-dessus l'humeur, ramenées dans leurs bornes. Un nom
+  inconnu rend la commande illisible (le journal du plugin le dit).
+- `seconds` : au bout de ce délai, l'humeur s'en va (0, par défaut : jamais).
+
+L'humeur part avec le plugin qui l'a envoyée. `talking` et `values` ne valent que pour un
+personnage dessiné à partir de paramètres (Pooka) ; les autres ne prennent que `mood`.
+
+| Valeur | Bornes | Ce qu'elle règle |
+|---|---|---|
+| `open` | 0 à 1 | ouverture des yeux (0 : fermés) |
+| `squint` | 0 à 1 | paupières du bas qui remontent (yeux rieurs) |
+| `smile` | -1 à 1 | sourire (négatif : moue) |
+| `smirk` | -1 à 1 | un coin de la bouche relevé |
+| `mouth` | 0 à 1 | bouche ouverte |
+| `brow_up` | -30 à 60 | hauteur des sourcils, en unités du dessin |
+| `brow_tilt` | -1 à 1 | angle des sourcils (positif : inquiet ; négatif : froncés) |
+| `brow_asym` | -40 à 40 | le sourcil droit monte seul, en unités du dessin |
+| `pupil` | 0,5 à 1,4 | taille des pupilles |
+| `ear` | -20 à 15 | oreilles, en degrés (négatif : couchées) |
+| `tilt` | -12 à 12 | tête penchée, en degrés |
+| `tail_amp` | 0 à 20 | amplitude des battements de queue, en degrés |
+| `tail_speed` | 0,3 à 8 | vitesse des battements de queue, en radians par seconde |
+| `wink` | 0 à 1 | clin d'œil (l'œil droit se ferme) |
+| `blush` | 0 à 1 | joues roses |
+| `tear` | 0 à 1 | larme |
+| `heart` | 0 à 1 | yeux en cœur |
+| `cross` | 0 à 1 | yeux en croix |
+| `zzz` | 0 à 1 | petits « z » du sommeil |
+
+La même chose en ligne de commande : `pooka-app mood happy smile=0.8 --talking --seconds 5`
+(`--quiet` arrête la parole), et pour les agents, l'outil MCP `set_mood`.
 
 ## Ce que Pooka appelle
 

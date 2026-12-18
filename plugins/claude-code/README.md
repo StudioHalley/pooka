@@ -34,6 +34,7 @@ lui-même.
 |---|---|
 | `say` | bulle courte, avec une émotion facultative |
 | `set_emotion` | change l'expression (`auto` : animation automatique) |
+| `set_mood` | humeur de fond, gardée jusqu'à la suivante ; valeurs brutes du visage et bouche qui parle pour Pooka |
 | `show_card` | carte d'information (titre, texte, boutons qui la ferment) |
 | `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
 | `move` | déplace l'avatar : coin, centre, ou position en pixels |

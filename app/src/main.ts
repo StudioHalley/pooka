@@ -10,6 +10,7 @@ import { hasOwn, initI18n, t } from "./i18n";
 import { closeMenu, initMenu, menuOpen, openMenu } from "./menu";
 import { initResize, repositionResize, resizing, startResize, stopResize } from "./resize";
 import { Motion, Puppet } from "./puppet/puppet";
+import { fromProtocol } from "./puppet/moods";
 
 /** `rig` : la version paramétrique du personnage (Pooka), animée par puppet/ ; sinon (ou si elle ne
  *  se monte pas), les variantes figées de `faces`. */
@@ -33,7 +34,17 @@ type Command =
       focus: boolean;
     }
   | { kind: "card"; title: string; body: string; choices: string[]; seconds: number; emotion: string | null }
-  | { kind: "progress"; id: string; title: string; text: string | null; value: number | null; state: "running" | "done" | "error" };
+  | { kind: "progress"; id: string; title: string; text: string | null; value: number | null; state: "running" | "done" | "error" }
+  | {
+      kind: "mood";
+      mood: string | null;
+      talking: boolean | null;
+      /** Valeurs brutes, noms du protocole (`brow_up`). */
+      values: Record<string, number>;
+      seconds: number;
+      /** Plugin qui l'a envoyée (`null` : ligne de commande). */
+      from: string | null;
+    };
 /** Carte de saisie d'un plugin (`InputCard` côté Rust) ; sa réponse lui revient par `plugin_input`. */
 type InputCard = {
   id: string;
@@ -82,6 +93,16 @@ let current = "neutral";
 let profile = "";
 /** Expression demandée (menu, `emote`, `say -e`…) ; `null` : animation automatique. */
 let manual: string | null = null;
+/** Humeur de fond (commande `mood`), sous `manual` : l'avatar y revient après une expression
+ *  passagère. `values` et `talking` n'agissent que sur le personnage paramétrique. */
+const held = {
+  mood: null as string | null,
+  values: {} as Record<string, number>,
+  talking: false,
+  /** Plugin qui l'a demandée : elle part avec lui. */
+  from: null as string | null,
+  timer: 0,
+};
 /** Expression qui a le focus dans le menu « Expression » : son aperçu passe avant tout. */
 let previewFace: string | null = null;
 /** Autre personnage qui a le focus dans le menu « Personnage », montré à la place de l'actuel. */
@@ -299,7 +320,9 @@ function remount(av: Avatar) {
   manual = null;
   current = "neutral";
   mount(av);
-  after(1000, 2000);
+  // L'humeur de fond reste d'un personnage à l'autre.
+  applyHeld();
+  refresh();
   updateClickThrough();
   reposition();
 }
@@ -339,7 +362,7 @@ function after(minMs: number, spreadMs: number) {
 /** Expression imposée, par priorité : aperçu du menu, fichiers glissés au-dessus, expression
  *  demandée ; `null` : animation automatique. */
 function imposed(): string | null {
-  return previewFace ?? dropFace ?? manual;
+  return previewFace ?? dropFace ?? manual ?? held.mood;
 }
 
 /** Montre l'expression imposée, sinon reprend l'animation automatique. */
@@ -482,10 +505,17 @@ function say(text: string): number {
   clearTimeout(bubbleTimer);
   bubbleTimer = window.setTimeout(() => {
     bubble.classList.remove("visible");
+    updateTalking();
     updateClickThrough();
   }, ms);
+  updateTalking();
   updateClickThrough();
   return ms;
+}
+
+/** Il parle tant que sa bulle est affichée, ou qu'une humeur le demande (`mood --talking`). */
+function updateTalking() {
+  puppet?.setTalking(held.talking || bubble.classList.contains("visible"));
 }
 
 /** Impose une émotion pendant `ms` millisecondes (0 : jusqu'à la suivante) ; `auto` rend
@@ -493,7 +523,11 @@ function say(text: string): number {
 function emote(name: string, ms: number) {
   clearTimeout(emoteTimer);
   if (name === "auto" || !hasFace(name)) {
-    if (name === "auto") release();
+    if (name === "auto") {
+      // Retour à l'animation automatique : l'humeur de fond s'en va aussi.
+      dropHeld();
+      release();
+    }
     return;
   }
   manual = name;
@@ -504,6 +538,44 @@ function emote(name: string, ms: number) {
 function release() {
   manual = null;
   refresh();
+}
+
+/** Commande `mood` : ce qui est donné change, le reste est gardé. `auto` oublie tout. */
+function setHeld(cmd: Extract<Command, { kind: "mood" }>) {
+  clearTimeout(held.timer);
+  if (cmd.mood === "auto") {
+    dropHeld();
+    refresh();
+    return;
+  }
+  // Une humeur que le personnage n'a pas est ignorée, comme `emote`.
+  if (cmd.mood && hasFace(cmd.mood)) held.mood = cmd.mood;
+  if (Object.keys(cmd.values).length) held.values = { ...held.values, ...cmd.values };
+  if (cmd.talking !== null) held.talking = cmd.talking;
+  held.from = cmd.from;
+  if (cmd.seconds > 0)
+    held.timer = window.setTimeout(() => {
+      dropHeld();
+      refresh();
+    }, cmd.seconds * 1000);
+  applyHeld();
+  refresh();
+}
+
+/** Plus d'humeur de fond (sans redessiner : à l'appelant de faire `refresh`). */
+function dropHeld() {
+  clearTimeout(held.timer);
+  held.mood = null;
+  held.values = {};
+  held.talking = false;
+  held.from = null;
+  applyHeld();
+}
+
+/** Valeurs brutes et parole de l'humeur de fond, vers le personnage paramétrique. */
+function applyHeld() {
+  puppet?.setValues(fromProtocol(held.values));
+  updateTalking();
 }
 
 /** Aperçu de l'élément du menu qui a le focus : une expression (`face:…`) sur le personnage
@@ -657,6 +729,8 @@ function run(cmd: Command) {
     if (cmd.emotion) emote(cmd.emotion, ms || 3000);
   } else if (cmd.kind === "emote") {
     emote(cmd.emotion, cmd.seconds * 1000);
+  } else if (cmd.kind === "mood") {
+    setHeld(cmd);
   } else if (cmd.kind === "progress") {
     // Barre de la ligne de commande : une carte vivante comme celles des plugins.
     const progress = { value: cmd.value, text: cmd.text ?? undefined, state: cmd.state };
@@ -708,6 +782,7 @@ function showCard(c: Card, seconds: number, isAsk: boolean, choose: NonNullable<
   // Une nouvelle carte remplace l'ancienne : celle-ci est considérée comme fermée.
   answerCard(null);
   bubble.classList.remove("visible");
+  updateTalking();
   onChoice = choose;
   asking = isAsk;
   clearTimeout(cardTimer);
@@ -967,6 +1042,10 @@ async function main() {
   await listen<string>("plugin_gone", (e) => {
     pluginGone(e.payload);
     if (cardPlugin === e.payload) hideCard();
+    if (held.from === e.payload) {
+      dropHeld();
+      refresh();
+    }
   });
   const pending = await invoke<Command | null>("take_pending");
   if (pending) run(pending);

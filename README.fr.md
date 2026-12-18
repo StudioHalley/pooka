@@ -110,6 +110,7 @@ par le menu, seuls les plugins dont l'entrée a changé sont relancés.
 pooka-app [-p profil]                      # lance le personnage (une seule instance)
 pooka-app say [-e happy] "texte"           # bulle
 pooka-app emote happy [secondes]           # expression
+pooka-app mood happy smile=0.8 --talking   # humeur de fond, jusqu'à la suivante (auto : aucune)
 pooka-app ask --title "Déployer ?" Oui Non # carte à boutons ; écrit la réponse
 pooka-app ask --title "Nom ?" --input text # carte avec un champ (number, secret, choice, bool…)
 pooka-app progress build 42%               # barre de progression (--title, --text, --done, --error)
@@ -137,7 +138,7 @@ Après avoir installé Pooka (pour que `pooka-mcp` soit dans le PATH), redémarr
 ```
 
 Pour les outils seuls, sans les réactions, avec Claude Code ou tout client MCP :
-`claude mcp add pooka -- pooka-mcp`. Les outils sont `say`, `set_emotion`, `show_card`, `ask`,
+`claude mcp add pooka -- pooka-mcp`. Les outils sont `say`, `set_emotion`, `set_mood`, `show_card`, `ask`,
 `move`, `resize` et `progress`. Détails : [plugins/claude-code](plugins/claude-code/README.md).
 
 ## Plugins
