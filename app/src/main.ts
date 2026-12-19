@@ -374,8 +374,13 @@ function refresh() {
 
 /** Animation automatique : clignements, et regards de côté quand les yeux ne suivent pas la souris. */
 function tick() {
-  // Le personnage paramétrique cligne et regarde autour de lui tout seul.
-  if (puppet || imposed() !== null || performance.now() < nextAt) return;
+  if (imposed() !== null || performance.now() < nextAt) return;
+  // Le personnage paramétrique cligne et regarde autour de lui tout seul : il ne reste qu'à
+  // revenir au repos après une réaction (double-clic).
+  if (puppet) {
+    if (current !== "neutral") show("neutral");
+    return;
+  }
   if (current !== "neutral") {
     show("neutral");
     after(2000, 3500);

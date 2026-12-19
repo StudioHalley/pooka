@@ -152,7 +152,7 @@ export class Puppet {
   private motion: Motion;
   private blinkStart = -1;
   private tailStart = -1;
-  private readonly timers = { blink: 0, twitch: 0, wander: 0 };
+  private readonly timers = { blink: 0, twitch: 0, wander: 0, follow: 0 };
   private loop = 0;
   private last = 0;
   /** Dernière valeur écrite de chaque attribut : une valeur inchangée ne touche pas le DOM. */
@@ -286,6 +286,10 @@ export class Puppet {
       if (!prev || Math.abs(prev[0] - u) > 0.01 || Math.abs(prev[1] - v) > 0.01) {
         this.cursorAt = [u, v];
         this.cursorMoved = performance.now();
+        // La souris arrêtée, les yeux se remettent à errer : la boucle, endormie d'ici là, doit
+        // se réveiller pour les y mener.
+        clearTimeout(this.timers.follow);
+        this.timers.follow = window.setTimeout(() => this.wake(), FOLLOW_MS + 20);
       }
     }
     this.wake();
