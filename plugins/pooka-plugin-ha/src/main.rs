@@ -620,9 +620,16 @@ fn entity_update(entity: &str, previous: Option<&Value>, state: &Value) -> Optio
     Some((card, previous.is_some_and(|p| p["state"] != state["state"])))
 }
 
+/// Domaines dont l'action du menu est une bascule : allumer ou éteindre, ouvrir ou fermer.
+const TOGGLES: [&str; 5] = ["light", "switch", "fan", "input_boolean", "cover"];
+
 /// Élément du sous-menu « Maison » pour une entité. Avec des actions : un sous-menu, actions en
 /// tête (id `entité/service`, pour qu'Entrée après le filtre les lance) puis l'état, qui ouvre la
 /// carte. Sans action (capteur) : une ligne « nom · état » qui ouvre la carte.
+///
+/// Une bascule garde le même id quel que soit l'état (`entité/toggle`) ; seul son libellé suit
+/// (« Allumer », « Éteindre ») : le double-clic de l'avatar ou une télécommande qui la visent
+/// marchent dans les deux sens.
 fn entity_item(entity: &str, state: Option<&Value>) -> Value {
     let Some(state) = state else { return json!({ "id": entity, "label": entity }) };
     let name = state["attributes"]["friendly_name"].as_str().unwrap_or(entity);
@@ -630,7 +637,9 @@ fn entity_item(entity: &str, state: Option<&Value>) -> Value {
     if actions.is_empty() {
         return json!({ "id": entity, "label": format!("{name} · {}", entity_state(entity, state)) });
     }
-    let mut items: Vec<Value> = actions.iter().map(|(action, label)| json!({ "id": format!("{entity}/{action}"), "label": label })).collect();
+    let toggle = TOGGLES.contains(&domain(entity)) && actions.len() == 1;
+    let mut items: Vec<Value> =
+        actions.iter().map(|(action, label)| json!({ "id": format!("{entity}/{}", if toggle { "toggle" } else { action }), "label": label })).collect();
     items.push(json!({ "id": entity, "label": t!("entity-state-line", state = entity_state(entity, state)) }));
     json!({ "label": name, "items": items })
 }
@@ -1640,6 +1649,19 @@ mod tests {
 
     /// Serrure : Déverrouiller quand elle est verrouillée, Verrouiller sinon ; Ouvrir la porte si elle
     /// sait ; rien pendant qu'elle bouge. Ce qui ouvre la porte se confirme sur la carte.
+    /// Au menu, une lumière se bascule par le même id, allumée comme éteinte ; un verrou garde
+    /// ses actions (elles demandent une confirmation).
+    #[test]
+    fn bascule_au_menu() {
+        let item = |entity: &str, state: &str| entity_item(entity, Some(&json!({ "state": state, "attributes": { "friendly_name": "Bureau" } })));
+        for state in ["on", "off"] {
+            assert_eq!(item("light.bureau", state)["items"][0]["id"], "light.bureau/toggle", "{state}");
+        }
+        assert_eq!(item("cover.store", "open")["items"][0]["id"], "cover.store/toggle");
+        assert_eq!(item("lock.porte", "locked")["items"][0]["id"], "lock.porte/unlock");
+        assert_eq!(item("light.bureau", "unavailable")["id"], "light.bureau");
+    }
+
     #[test]
     fn carte_d_une_serrure() {
         pooka_i18n::init(super::LOCALES, Some("fr"));
