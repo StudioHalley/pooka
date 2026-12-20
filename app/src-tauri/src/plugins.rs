@@ -75,7 +75,9 @@
 //!   touche illisible ou déjà prise est dite par l'avatar. Elles sont rendues avec le plugin.
 //!   Un `keys` qui finit par `DoubleClick` (`Super+DoubleClick`, `Ctrl+Alt+DoubleClick`…) est un
 //!   geste sur l'avatar : un double-clic avec exactement ces touches enfoncées appelle `pooka_menu`,
-//!   `{ item, gesture: true }`, au lieu de la réaction habituelle (voir `Gesture`).
+//!   `{ item, gesture: true }`, au lieu de la réaction habituelle (voir `Gesture`). Un élément
+//!   choisi dans Réglages › Double-clic arrive de la même façon. Avec `hotkey` ou `gesture`, aucun
+//!   menu n'est ouvert : rien à attendre avant d'agir.
 //! - Actions pour les fichiers déposés sur l'avatar : notification `notifications/pooka/files`
 //!   `{ items: [{ id, label, ext?, dirs?, files?, single?, inside? }] }`, qui remplace celles du
 //!   plugin (voir `files::Filter`). Le choix d'une action appelle l'outil `pooka_files` du plugin,
@@ -522,8 +524,15 @@ impl Host {
     pub fn gesture(&self, gesture: Gesture) -> bool {
         let found = self.gestures.lock().unwrap().iter().find_map(|(plugin, list)| list.iter().find(|(g, _)| *g == gesture).map(|(_, item)| (plugin.clone(), item.clone())));
         let Some((plugin, item)) = found else { return false };
-        self.request(&plugin, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item, "gesture": true } }));
+        self.gesture_menu(&plugin, &item);
         true
+    }
+
+    /// Élément de menu du plugin lancé par un double-clic sur l'avatar (un geste du plugin, ou
+    /// l'action choisie dans Réglages › Double-clic) : `{ item, gesture: true }`. Pas de menu
+    /// ouvert, donc rien à attendre avant d'agir (une capture d'écran, par exemple).
+    pub fn gesture_menu(&self, plugin: &str, item: &str) {
+        self.request(plugin, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item, "gesture": true } }));
     }
 
     /// Rend les touches globales et les gestes du plugin.

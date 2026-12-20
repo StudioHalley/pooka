@@ -906,12 +906,14 @@ listen("drag_end", () => {
   updateClickThrough();
 });
 // Un double-clic peut faire l'action choisie dans Réglages › Double-clic, ou être le geste d'un
-// plugin (`Super+DoubleClick`…) : le cœur s'en charge, et l'avatar fait un petit saut pour dire
-// qu'il a compris ; sinon, la réaction habituelle.
+// plugin (`Super+DoubleClick`…) : le cœur s'en charge. Pour un élément du cœur, l'avatar fait un
+// petit saut pour dire qu'il a compris ; pour un plugin, rien (il montre ce qu'il fait, et une
+// capture d'écran prise tout de suite le figerait en plein saut). Sinon, la réaction habituelle.
 avatarEl.addEventListener("dblclick", async (e) => {
   const mods = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey };
-  if (await invoke<boolean>("avatar_gesture", mods).catch(() => false)) {
-    jump();
+  const done = await invoke<"none" | "jump" | "plugin">("avatar_gesture", mods).catch(() => "none");
+  if (done !== "none") {
+    if (done === "jump") jump();
     return;
   }
   react();

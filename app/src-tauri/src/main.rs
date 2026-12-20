@@ -971,21 +971,39 @@ fn plugin_action(host: State<Arc<plugins::Host>>, plugin: String, card: String, 
     host.action(&plugin, &card, &action, value);
 }
 
-/// Double-clic sur l'avatar, avec ces touches enfoncées : `true` s'il fait autre chose que la
-/// réaction habituelle de la page. Sans touche, l'action choisie (`double_click` de config.yaml),
-/// si elle est encore au menu (un plugin arrêté emporte ses éléments) ; sinon un plugin qui a
-/// déclaré ce geste dans ses `hotkeys` (`Super+DoubleClick`…).
+/// Ce qu'a fait un double-clic sur l'avatar (`avatar_gesture`), pour la page.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum GestureDone {
+    /// Rien : la réaction habituelle de la page.
+    None,
+    /// Un élément du cœur (raccourci, expression…) : l'avatar fait un petit saut.
+    Jump,
+    /// Un élément de plugin : pas de saut. Le plugin montre lui-même ce qu'il fait, et il peut
+    /// capturer l'écran tout de suite (l'avatar serait figé en plein saut sur la capture).
+    Plugin,
+}
+
+/// Double-clic sur l'avatar, avec ces touches enfoncées. Sans touche, l'action choisie
+/// (`double_click` de config.yaml), si elle est encore au menu (un plugin arrêté emporte ses
+/// éléments) ; sinon un plugin qui a déclaré ce geste dans ses `hotkeys` (`Super+DoubleClick`…).
 #[tauri::command]
-fn avatar_gesture<R: Runtime>(app: AppHandle<R>, host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
+fn avatar_gesture<R: Runtime>(app: AppHandle<R>, host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> GestureDone {
     let meta = meta || platform::win_key_down();
     if !(ctrl || alt || shift || meta) {
         let chosen = load_config().ok().and_then(|c| c.double_click).filter(|id| id != DOUBLE_CLICK_REACT);
         if let Some(id) = chosen.filter(|id| action_ids(&menu_model(&app)).contains(id)) {
+            // Un élément de plugin part comme un geste, pas comme un choix dans le menu : le
+            // plugin sait alors qu'il n'a pas à attendre qu'un menu s'efface.
+            if let Some((plugin, item)) = id.strip_prefix("plugin:").and_then(|rest| rest.split_once(':')) {
+                host.gesture_menu(plugin, item);
+                return GestureDone::Plugin;
+            }
             on_menu(&app, &id);
-            return true;
+            return GestureDone::Jump;
         }
     }
-    host.gesture(plugins::Gesture { ctrl, alt, shift, meta })
+    if host.gesture(plugins::Gesture { ctrl, alt, shift, meta }) { GestureDone::Plugin } else { GestureDone::None }
 }
 
 /// Valeur de `double_click` pour la réaction habituelle (une expression, une phrase).

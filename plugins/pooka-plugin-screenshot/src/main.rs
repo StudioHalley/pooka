@@ -218,22 +218,23 @@ struct Plugin {
 }
 
 impl Plugin {
-    /// Choix dans le menu de l'avatar, ou touche Impr. écran (`hotkey`) : `capture` (tous les
+    /// Choix dans le menu de l'avatar, ou sans menu ouvert (`direct` : touche Impr. écran,
+    /// double-clic sur l'avatar), donc sans attendre qu'il s'efface : `capture` (tous les
     /// écrans), `window` (la fenêtre au premier plan) ou `region` (une zone, choisie dans les
     /// fenêtres de `region`, qui rendent la main à `region_done`).
-    fn menu(&mut self, item: &str, hotkey: bool, select: Option<&EventLoopProxy<region::Select>>) -> Result<String, String> {
+    fn menu(&mut self, item: &str, direct: bool, select: Option<&EventLoopProxy<region::Select>>) -> Result<String, String> {
         match item {
             "capture" => {
-                let (files, thumb) = capture(&self.dir, !hotkey).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
+                let (files, thumb) = capture(&self.dir, !direct).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
                 self.show(files, thumb)
             }
             "window" => {
-                let (files, thumb) = capture_window(&self.dir, !hotkey).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
+                let (files, thumb) = capture_window(&self.dir, !direct).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
                 self.show(files, thumb)
             }
             "region" => {
                 let select = select.ok_or("sélection d'une zone impossible : pas d'affichage")?;
-                let frozen = freeze(!hotkey).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
+                let frozen = freeze(!direct).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
                 select.send_event(region::Select(frozen)).map_err(|_| "sélection d'une zone impossible")?;
                 Ok("Sélection d'une zone…".into())
             }
@@ -440,8 +441,11 @@ fn serve(plugin: &Arc<Mutex<Plugin>>, select: Option<EventLoopProxy<region::Sele
                         image.ok_or_else(|| "aucune image".to_string()).and_then(|i| annotate(plugin, Some(i)))
                     }
                     "pooka_menu" => {
-                        let (item, hotkey) = (args["item"].as_str().unwrap_or_default(), args["hotkey"].as_bool().unwrap_or(false));
-                        plugin.lock().unwrap().menu(item, hotkey, select.as_ref())
+                        // `hotkey` (touche Impr. écran) ou `gesture` (double-clic sur l'avatar) :
+                        // aucun menu ouvert.
+                        let flag = |key: &str| args[key].as_bool().unwrap_or(false);
+                        let item = args["item"].as_str().unwrap_or_default();
+                        plugin.lock().unwrap().menu(item, flag("hotkey") || flag("gesture"), select.as_ref())
                     }
                     "pooka_action" => plugin.lock().unwrap().action(action),
                     other => Err(format!("outil inconnu : {other}")),
