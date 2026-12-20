@@ -27,6 +27,7 @@ const PLUGINS = [
   "pooka-plugin-files",
   "pooka-plugin-ha",
   "pooka-plugin-keep-awake",
+  "pooka-plugin-lua",
   "pooka-plugin-screenshot",
   "pooka-plugin-terminal",
   "pooka-plugin-web",

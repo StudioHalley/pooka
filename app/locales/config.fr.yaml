@@ -44,5 +44,6 @@ plugins:
 #  - name: pooka-plugin-context        # la fenêtre active, dans le Journal (debug)
 #  - name: pooka-plugin-ha             # Home Assistant (adresse et jeton : Réglages)
 #  - name: pooka-plugin-keep-awake     # garder l'ordinateur éveillé : pas de mise en veille
+#  - name: pooka-plugin-lua            # vos scripts Lua (dossier scripts/, à côté de ce fichier)
 #  - name: pooka-plugin-clock          # heure, minuteurs, chronomètre et alarmes
 #  - name: pooka-plugin-web            # mini applis web dans des cartes (Réglages › Web)

@@ -1,0 +1,32 @@
+# pooka-plugin-lua, en français (format Fluent ; voir LOCALES.md à la racine du dépôt).
+
+## Menu de l'avatar
+
+menu-title = Scripts
+menu-reload = Recharger les scripts
+menu-open = Ouvrir le dossier des scripts
+
+## Réglages
+
+settings-label = Scripts Lua
+setting-dir = Dossier des scripts
+setting-dir-placeholder = scripts/, à côté de config.yaml
+setting-dir-help = Les fichiers .lua de ce dossier sont lancés, et relus dès qu'ils changent. Vide : le dossier scripts/ à côté de config.yaml.
+
+## Bulles de l'avatar
+
+# Après un rechargement : le nombre de scripts chargés sans erreur.
+reloaded = { $count ->
+    [0] Aucun script chargé.
+    [one] Un script chargé.
+   *[other] { $count } scripts chargés.
+}
+# L'erreur dit le fichier et la ligne, par exemple « bureau.lua:3: attempt to call a nil value ».
+script-error = Erreur de script : { $error }
+open-failed = Impossible d'ouvrir le dossier des scripts : { $error }
+
+## Erreurs
+
+error-api = l'API des scripts n'a pas pu être préparée : { $error }
+error-read = { $file } illisible : { $error }
+error-too-long = script arrêté après { $seconds } s de calcul (une boucle sans fin ?)

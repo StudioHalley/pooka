@@ -89,6 +89,7 @@ plugin-label-pooka-plugin-context = Contexte (fenêtre active)
 plugin-label-pooka-plugin-files = Fichiers déposés
 plugin-label-pooka-plugin-ha = Home Assistant
 plugin-label-pooka-plugin-keep-awake = Garder éveillé
+plugin-label-pooka-plugin-lua = Scripts Lua
 plugin-label-pooka-plugin-notifications = Notifications
 plugin-label-pooka-plugin-screenshot = Captures d'écran
 plugin-label-pooka-plugin-terminal = Terminal

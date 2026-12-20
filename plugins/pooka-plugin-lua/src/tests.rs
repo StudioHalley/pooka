@@ -1,0 +1,235 @@
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use super::*;
+use crate::engine::{matches, unique_id, Engine};
+
+fn french() {
+    pooka_i18n::init(LOCALES, Some("fr"));
+}
+
+fn engine(script: &str) -> Engine {
+    french();
+    Engine::from_sources(vec![("test.lua".into(), Ok(script.into()))], None)
+}
+
+/// Les notifications envoyées, de cette méthode-là.
+fn sent(engine: &mut Engine, method: &str) -> Vec<Value> {
+    engine.take_outbox().into_iter().filter(|(m, _)| m == method).map(|(_, p)| p).collect()
+}
+
+fn says(engine: &mut Engine) -> Vec<String> {
+    sent(engine, "notifications/pooka/command").into_iter().filter(|c| c["kind"] == "say").map(|c| c["text"].as_str().unwrap().to_string()).collect()
+}
+
+fn event(kind: &str, data: Value) -> Value {
+    // Un événement daté de maintenant + 1 s : jamais pris pour un rappel de l'état courant.
+    let time = SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64 + 1000;
+    json!({ "seq": 1, "v": 1, "time": time, "source": "pooka-plugin-context", "type": kind, "data": data })
+}
+
+#[test]
+fn langues_completes() {
+    let problems = pooka_i18n::check_crate(LOCALES, env!("CARGO_MANIFEST_DIR"), &[]);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn motifs_comme_le_coeur() {
+    assert!(matches("*", "window.focus"));
+    assert!(matches("window.*", "window.focus"));
+    assert!(!matches("window.*", "activity.away"));
+    assert!(matches("window.focus", "window.focus"));
+    assert!(!matches("window.focus", "window.focused"));
+}
+
+#[test]
+fn declarations_envoyees_au_chargement() {
+    let mut e = engine(
+        r#"
+        on("window.*", function(e) end)
+        on("activity.away", function(e) end)
+        on("window.*", function(e) end)
+        menu.add("Lumière", function() end)
+        menu.add("Lumière", function() end)
+        hotkey.bind("Ctrl+Alt+K", function() end)
+        "#,
+    );
+    assert!(e.take_errors().is_empty());
+    let out = e.take_outbox();
+    let find = |m: &str| out.iter().find(|(method, _)| method == m).map(|(_, p)| p.clone()).unwrap();
+    assert_eq!(find("notifications/pooka/subscribe"), json!({ "types": ["activity.away", "window.*"] }));
+    assert_eq!(find("notifications/pooka/hotkeys"), json!({ "items": [{ "keys": "Ctrl+Alt+K", "item": "hotkey:Ctrl+Alt+K" }] }));
+    let menu = find("notifications/pooka/menu");
+    let sub = &menu["items"][0];
+    assert_eq!(sub["label"], "Scripts");
+    let ids: Vec<&str> = sub["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["script:Lumière", "script:Lumière (2)", "reload", "open"]);
+}
+
+#[test]
+fn ids_stables_tires_du_libelle() {
+    assert_eq!(unique_id(&[], "Bureau"), "script:Bureau");
+    assert_eq!(unique_id(&["script:Bureau", "script:Bureau (2)"], "Bureau"), "script:Bureau (3)");
+}
+
+#[test]
+fn evenement_menu_et_touche_appellent_le_script() {
+    let mut e = engine(
+        r#"
+        on("window.focus", function(e) avatar.say("focus " .. e.data.app, "happy") end)
+        menu.add("Bonjour", function() avatar.say("bonjour") end)
+        hotkey.bind("Ctrl+Alt+K", function() avatar.emote("wink", 3) end)
+        "#,
+    );
+    e.take_outbox();
+    e.event(event("window.focus", json!({ "app": "Code", "title": null })));
+    let commands = sent(&mut e, "notifications/pooka/command");
+    assert_eq!(commands, [json!({ "kind": "say", "text": "focus Code", "emotion": "happy" })]);
+    e.event(event("activity.away", json!({})));
+    assert!(e.take_outbox().is_empty(), "type non suivi");
+    assert!(e.choose("script:Bonjour"));
+    assert_eq!(says(&mut e), ["bonjour"]);
+    assert!(e.choose("hotkey:Ctrl+Alt+K"));
+    assert_eq!(sent(&mut e, "notifications/pooka/command"), [json!({ "kind": "emote", "emotion": "wink", "seconds": 3.0 })]);
+    assert!(!e.choose("script:Inconnu"));
+    assert!(e.take_errors().is_empty());
+}
+
+#[test]
+fn rappel_de_l_etat_courant_garde_sans_appeler() {
+    let mut e = engine(
+        r#"
+        on("window.focus", function(e) avatar.say("appelé") end)
+        menu.add("Dernier", function() avatar.say(events.last("window.focus").data.app) end)
+        "#,
+    );
+    e.take_outbox();
+    let mut old = event("window.focus", json!({ "app": "Code" }));
+    old["time"] = json!(1);
+    e.event(old);
+    assert!(says(&mut e).is_empty(), "un rappel n'appelle personne");
+    assert!(e.choose("script:Dernier"));
+    assert_eq!(says(&mut e), ["Code"], "mais il est gardé pour events.last");
+}
+
+#[test]
+fn humeur_par_nom_ou_par_valeurs() {
+    let mut e = engine(
+        r#"
+        avatar.mood("happy", { talking = true })
+        avatar.mood({ smile = 0.8 }, { seconds = 5 })
+        avatar.move("center")
+        "#,
+    );
+    let commands = sent(&mut e, "notifications/pooka/command");
+    assert_eq!(commands[0], json!({ "kind": "mood", "mood": "happy", "talking": true }));
+    assert_eq!(commands[1], json!({ "kind": "mood", "values": { "smile": 0.8 }, "seconds": 5.0 }));
+    assert_eq!(commands[2], json!({ "kind": "move", "to": "center" }));
+}
+
+#[test]
+fn erreurs_avec_fichier_et_ligne() {
+    french();
+    let mut e = Engine::from_sources(
+        vec![
+            ("casse.lua".into(), Ok("local x = \n nil + 1".into())),
+            ("syntaxe.lua".into(), Ok("if then".into())),
+            ("bon.lua".into(), Ok("menu.add('A', function() local t = nil; t.x = 1 end)".into())),
+        ],
+        None,
+    );
+    let errors = e.take_errors();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(errors[0].starts_with("casse.lua:2:"), "{}", errors[0]);
+    assert!(errors[1].starts_with("syntaxe.lua:1:"), "{}", errors[1]);
+    assert_eq!(e.loaded, ["bon.lua"]);
+    // Le script qui marche est bien là, malgré les autres ; son erreur à l'appel est rangée.
+    assert!(e.choose("script:A"));
+    let errors = e.take_errors();
+    assert!(errors[0].starts_with("bon.lua:1:"), "{errors:?}");
+}
+
+#[test]
+fn boucle_sans_fin_arretee() {
+    french();
+    let mut e = engine("menu.add('Boucle', function() while true do end end)");
+    let start = std::time::Instant::now();
+    assert!(e.choose("script:Boucle"));
+    assert!(start.elapsed() < engine::LIMIT + Duration::from_secs(2));
+    let errors = e.take_errors();
+    assert!(errors[0].contains("arrêté après 5 s"), "{errors:?}");
+}
+
+#[test]
+fn minuteries() {
+    let mut e = engine(
+        r#"
+        n = 0
+        timer.after(0, function() avatar.say("une fois") end)
+        local id
+        id = timer.every(0, function() n = n + 1; avatar.say("répétée " .. n); timer.cancel(id) end)
+        timer.after(3600, function() end)
+        "#,
+    );
+    e.take_outbox();
+    let next = e.tick().unwrap();
+    assert_eq!(says(&mut e), ["une fois"]);
+    // La répétée attend au moins MIN_EVERY ; l'heure, elle, reste.
+    assert!(next <= engine::MIN_EVERY, "{next:?}");
+    std::thread::sleep(engine::MIN_EVERY);
+    let next = e.tick().unwrap();
+    assert_eq!(says(&mut e), ["répétée 1"]);
+    assert!(next > Duration::from_secs(3000), "la répétée s'est annulée, reste l'heure : {next:?}");
+}
+
+#[test]
+fn json_et_journal() {
+    let mut e = engine(
+        r#"
+        local t = json.decode('{"a": [1, 2], "b": null}')
+        log("a", #t.a, t.b == nil)
+        print(json.encode({ x = true }))
+        emit("lua.test", { ok = true })
+        "#,
+    );
+    assert!(e.take_errors().is_empty());
+    let events = sent(&mut e, "notifications/pooka/event");
+    assert_eq!(events[0], json!({ "type": "lua.log", "data": { "text": "a\t2\ttrue" } }));
+    assert_eq!(events[1], json!({ "type": "lua.log", "data": { "text": "{\"x\":true}" } }));
+    assert_eq!(events[2], json!({ "type": "lua.test", "data": { "ok": true } }));
+}
+
+#[test]
+fn dossier_par_defaut_a_cote_de_config() {
+    let data = PathBuf::from("C:/Users/x/AppData/Roaming/pooka/data/pooka-plugin-lua");
+    assert_eq!(scripts_dir(&json!({}), Some(data.clone())), Some(PathBuf::from("C:/Users/x/AppData/Roaming/pooka/scripts")));
+    assert_eq!(scripts_dir(&json!({ "dir": "  " }), Some(data.clone())), Some(PathBuf::from("C:/Users/x/AppData/Roaming/pooka/scripts")));
+    assert_eq!(scripts_dir(&json!({ "dir": "D:/mes-scripts" }), Some(data)), Some(PathBuf::from("D:/mes-scripts")));
+}
+
+#[test]
+fn dossier_neuf_avec_l_exemple_qui_ne_fait_rien() {
+    let dir = std::env::temp_dir().join(format!("pooka-lua-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    prepare(&dir);
+    assert!(dir.join("lib").is_dir());
+    let before = fingerprint(&dir);
+    assert_eq!(before.len(), 1);
+    french();
+    let mut e = Engine::load(&dir);
+    assert_eq!(e.loaded, ["exemple.lua"]);
+    assert!(e.take_errors().is_empty());
+    let menu = sent(&mut e, "notifications/pooka/menu");
+    assert_eq!(menu[0]["items"][0]["items"].as_array().unwrap().len(), 2, "Recharger et Ouvrir seulement");
+    // Un module de lib/ se charge par require, et compte dans l'empreinte.
+    std::fs::write(dir.join("lib").join("outils.lua"), "return { nom = 'outils' }").unwrap();
+    std::fs::write(dir.join("a.lua"), "local o = require 'outils'; menu.add(o.nom, function() end)").unwrap();
+    assert_ne!(fingerprint(&dir), before);
+    let mut e = Engine::load(&dir);
+    assert!(e.take_errors().is_empty());
+    let menu = sent(&mut e, "notifications/pooka/menu");
+    assert_eq!(menu[0]["items"][0]["items"][0]["id"], "script:outils");
+    let _ = std::fs::remove_dir_all(&dir);
+}

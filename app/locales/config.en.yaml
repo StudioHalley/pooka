@@ -44,5 +44,6 @@ plugins:
 #  - name: pooka-plugin-context        # the active window, in the Log (debug)
 #  - name: pooka-plugin-ha             # Home Assistant (address and token: Settings)
 #  - name: pooka-plugin-keep-awake     # keep the computer awake: no sleep
+#  - name: pooka-plugin-lua            # your Lua scripts (scripts/ folder, next to this file)
 #  - name: pooka-plugin-clock          # time, timers, stopwatch and alarms
 #  - name: pooka-plugin-web            # mini web apps in cards (Settings › Web)
