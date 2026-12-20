@@ -63,7 +63,7 @@ fabrique un `Pooka.app` et un `.dmg`, pas encore signés.
 | le déplacer | le faire glisser |
 | changer sa taille | *Redimensionner*, puis molette ou + / −, Entrée pour garder (Échap annule) |
 | choisir un personnage | *Personnage* |
-| l'entendre | double-cliquer dessus |
+| l'entendre | double-cliquer dessus (ou lui faire lancer un élément du menu : *Réglages › Double-clic*) |
 | traiter des fichiers | les déposer sur lui |
 | changer un réglage | *Réglages* ; *Réglages › Plugins* active ou coupe chaque plugin |
 
@@ -82,6 +82,7 @@ animations: true         # false : le personnage ne bouge pas
 gravity: false           # true : petit, il tombe et se pose sur les fenêtres et la barre
 walk: false              # en mode gravité, true : il se promène
 teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
+double_click: react      # ou un élément du menu, choisi dans Réglages › Double-clic
 
 plugins:
   - name: pooka-plugin-screenshot

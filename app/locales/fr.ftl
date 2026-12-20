@@ -57,6 +57,9 @@ setting-animations = Animations du personnage
 setting-gravity = Mode gravité
 setting-walk = Mode marche
 setting-teleport = Mode téléportation
+# Ce que fait un double-clic sur l'avatar : la réaction habituelle, ou un élément du menu.
+setting-double-click = Double-clic
+double-click-react = Réaction (par défaut)
 setting-language = Langue
 # Langue du système, que Pooka suit tant qu'aucune n'est choisie.
 language-auto = Celle du système ({ $name })

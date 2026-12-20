@@ -106,6 +106,9 @@ struct Config {
     walk: Option<bool>,
     /// En mode gravité, il se téléporte sur la fenêtre qui passe au premier plan.
     teleport: Option<bool>,
+    /// Double-clic sur l'avatar : l'id d'un élément du menu (`plugin:pooka-plugin-ha:light.bureau`,
+    /// `user:0`…, voir `double_click_menu`) ; absente ou `react` : la réaction habituelle.
+    double_click: Option<String>,
 }
 
 #[derive(Deserialize, Default, Clone, PartialEq)]
@@ -968,12 +971,75 @@ fn plugin_action(host: State<Arc<plugins::Host>>, plugin: String, card: String, 
     host.action(&plugin, &card, &action, value);
 }
 
-/// Double-clic sur l'avatar, avec ces touches enfoncées : `true` si un plugin s'en charge (un geste
-/// de ses `hotkeys`, `Super+DoubleClick`…) ; sinon la page fait sa réaction habituelle.
+/// Double-clic sur l'avatar, avec ces touches enfoncées : `true` s'il fait autre chose que la
+/// réaction habituelle de la page. Sans touche, l'action choisie (`double_click` de config.yaml),
+/// si elle est encore au menu (un plugin arrêté emporte ses éléments) ; sinon un plugin qui a
+/// déclaré ce geste dans ses `hotkeys` (`Super+DoubleClick`…).
 #[tauri::command]
-fn avatar_gesture(host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
+fn avatar_gesture<R: Runtime>(app: AppHandle<R>, host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
     let meta = meta || platform::win_key_down();
+    if !(ctrl || alt || shift || meta) {
+        let chosen = load_config().ok().and_then(|c| c.double_click).filter(|id| id != DOUBLE_CLICK_REACT);
+        if let Some(id) = chosen.filter(|id| action_ids(&menu_model(&app)).contains(id)) {
+            on_menu(&app, &id);
+            return true;
+        }
+    }
     host.gesture(plugins::Gesture { ctrl, alt, shift, meta })
+}
+
+/// Valeur de `double_click` pour la réaction habituelle (une expression, une phrase).
+const DOUBLE_CLICK_REACT: &str = "react";
+
+/// Un élément du menu peut-il servir au double-clic ? Ce qu'on lance (raccourcis, éléments des
+/// plugins, « Fais-moi parler », une expression, le Journal), pas ce qui règle Pooka ou le ferme.
+fn double_clickable(id: &str) -> bool {
+    ["user:", "plugin:", "face:"].iter().any(|p| id.starts_with(p)) || matches!(id, "say" | "debug")
+}
+
+/// Ids des actions du menu qui peuvent servir au double-clic.
+fn action_ids(menu: &[MenuEntry]) -> Vec<String> {
+    menu.iter()
+        .flat_map(|e| {
+            let mut ids: Vec<String> = e.id.iter().filter(|id| e.children.is_empty() && double_clickable(id)).cloned().collect();
+            ids.extend(action_ids(&e.children));
+            ids
+        })
+        .collect()
+}
+
+/// Sous-menu « Double-clic » des Réglages : la réaction habituelle, puis les actions du menu, rangées
+/// comme dans le menu (ids `dblclick:<id>`), celle qui est choisie cochée.
+fn double_click_menu(menu: &[MenuEntry], chosen: &str) -> MenuEntry {
+    fn walk(menu: &[MenuEntry], chosen: &str) -> Vec<MenuEntry> {
+        menu.iter()
+            .filter_map(|e| match &e.id {
+                Some(id) if e.children.is_empty() => double_clickable(id).then(|| MenuEntry::check(format!("dblclick:{id}"), e.label.clone(), id == chosen)),
+                _ => Some(walk(&e.children, chosen)).filter(|c| !c.is_empty()).map(|c| MenuEntry::submenu(e.label.clone(), c)),
+            })
+            .collect()
+    }
+    let mut items = vec![MenuEntry::check(format!("dblclick:{DOUBLE_CLICK_REACT}"), t!("double-click-react"), chosen == DOUBLE_CLICK_REACT)];
+    items.extend(walk(menu, chosen));
+    // Le libellé de l'action choisie, cherché dans tout le menu ; absente (plugin arrêté) : son id.
+    fn label_of(menu: &[MenuEntry], chosen: &str) -> Option<String> {
+        menu.iter().find_map(|e| if e.id.as_deref() == Some(chosen) { Some(e.label.clone()) } else { label_of(&e.children, chosen) })
+    }
+    let shown = if chosen == DOUBLE_CLICK_REACT { t!("double-click-react") } else { label_of(menu, chosen).unwrap_or_else(|| chosen.to_string()) };
+    MenuEntry::submenu(t!("setting-value", label = t!("setting-double-click"), value = shown), items)
+}
+
+/// Garde l'action du double-clic dans config.yaml (la réaction habituelle : la clé est retirée).
+fn set_double_click<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    let result = if id == DOUBLE_CLICK_REACT {
+        yamledit::edit(|text| yamledit::remove(text, yamledit::Block::Top, "double_click"))
+    } else {
+        yamledit::edit(|text| yamledit::set(text, yamledit::Block::Top, "double_click", &yamledit::scalar(id)))
+    };
+    match result {
+        Ok(()) => refresh_tray(app),
+        Err(e) => run_command(app, Command::Say { text: t!("setting-not-saved", label = t!("setting-double-click"), error = e), emotion: Some("sad".into()) }),
+    }
 }
 
 /// Appui sur l'avatar (bouton gauche) : avec la touche Windows enfoncée, le menu Démarrer ne
@@ -1732,7 +1798,9 @@ fn menu_model<R: Runtime>(app: &AppHandle<R>) -> Vec<MenuEntry> {
     if app.state::<Loaded>().0.lock().unwrap().is_ok() && !app.state::<Arc<gravity::Gravity>>().on.load(Ordering::Relaxed) {
         menu.push(MenuEntry::action("resize", t!("menu-resize")));
     }
+    let double_click = load_config().ok().and_then(|c| c.double_click).unwrap_or_else(|| DOUBLE_CLICK_REACT.into());
     let switches = vec![
+        double_click_menu(&menu, &double_click),
         MenuEntry::check("follow", t!("menu-follow"), follow),
         MenuEntry::check("autostart", t!("menu-autostart"), setup::autostart()),
     ];
@@ -1789,6 +1857,7 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         "update" => update::check_now(app),
         "debug" => events::show(app),
         id if id.starts_with("profile:") => switch_profile(app, &id["profile:".len()..]),
+        id if id.starts_with("dblclick:") => set_double_click(app, &id["dblclick:".len()..]),
         id if id.starts_with("user:") => usermenu::run(app, &id["user:".len()..]),
         id if id.starts_with("files:") => files::run(app, &id["files:".len()..]),
         id if id.starts_with("set:") => settings::choose(app, &id["set:".len()..]),
@@ -2206,6 +2275,30 @@ mod tests {
             let rig = files.iter().find(|(stem, _)| stem.ends_with("_rig")).map(|(_, svg)| *svg);
             rig_complet(id, rig.unwrap_or_else(|| panic!("{id} : pas de version paramétrique")), &[]);
         }
+    }
+
+    /// Le double-clic propose ce qu'on lance, rangé comme dans le menu ; jamais ce qui règle Pooka.
+    #[test]
+    fn double_clic_au_choix() {
+        use super::MenuEntry;
+        fr();
+        let menu = vec![
+            MenuEntry::submenu("Raccourcis", vec![MenuEntry::action("user:0", "Bloc-notes")]),
+            MenuEntry::submenu("Home Assistant", vec![MenuEntry::check("plugin:ha:light.bureau", "Bureau", false)]),
+            MenuEntry::action("say", "Dire"),
+            MenuEntry::submenu("Personnage", vec![MenuEntry::check("profile:dog", "Chien", false)]),
+            MenuEntry::submenu("Réglages", vec![MenuEntry::check("follow", "Suivre", true), MenuEntry::check("set:pooka:gravity:toggle", "Gravité", false)]),
+            MenuEntry::action("quit", "Quitter"),
+        ];
+        assert_eq!(super::action_ids(&menu), ["user:0", "plugin:ha:light.bureau", "say"]);
+        let sub = super::double_click_menu(&menu, "plugin:ha:light.bureau");
+        assert!(sub.label.contains("Bureau"), "{}", sub.label);
+        let ids = |e: &MenuEntry| e.children.iter().map(|c| c.id.clone().unwrap_or_else(|| c.label.clone())).collect::<Vec<_>>();
+        assert_eq!(ids(&sub), ["dblclick:react", "Raccourcis", "Home Assistant", "dblclick:say"]);
+        assert_eq!(sub.children[2].children[0].checked, Some(true));
+        assert_eq!(sub.children[0].checked, Some(false));
+        // Choisie mais absente du menu (plugin arrêté) : son id, pour qu'on la reconnaisse.
+        assert!(super::double_click_menu(&menu, "plugin:parti:x").label.contains("plugin:parti:x"));
     }
 
     #[test]

@@ -30,6 +30,8 @@
 # gravity: false           # true: small, it falls and lands on windows and the taskbar
 # walk: false              # in gravity mode, true: it walks around
 # teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
+# double_click: react      # double-click on the avatar: react (a reaction), or a menu item,
+                           # to pick in Settings › Double-click
 # language: auto           # fr, en…; auto: the system's
 
 # Plugins: each one adds something to pooka. Settings › Plugins turns them on or off; a plugin

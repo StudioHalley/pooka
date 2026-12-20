@@ -30,6 +30,8 @@
 # gravity: false           # true : petit, il tombe et se pose sur les fenêtres et la barre
 # walk: false              # en mode gravité, true : il se promène
 # teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
+# double_click: react      # double-clic sur l'avatar : react (une réaction), ou un élément du menu,
+                           # à choisir dans Réglages › Double-clic
 # language: auto           # fr, en… ; auto : celle du système
 
 # Plugins : chacun ajoute quelque chose à pooka. Réglages › Plugins les active ou les coupe ; un

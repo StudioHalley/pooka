@@ -58,7 +58,7 @@ and a `.dmg`, not signed yet.
 | move it | drag it |
 | resize it | *Resize*, then mouse wheel or + / −, Enter to keep (Esc cancels) |
 | pick a character | *Character* |
-| hear from it | double-click it |
+| hear from it | double-click it (or make the double-click run a menu item: *Settings › Double-click*) |
 | do something with files | drop them on it |
 | change a setting | *Settings*; *Settings › Plugins* turns each plugin on or off |
 
@@ -77,6 +77,7 @@ animations: true         # false: the character stays still
 gravity: false           # true: small, it falls and lands on windows and the taskbar
 walk: false              # in gravity mode, true: it walks around
 teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
+double_click: react      # or a menu item, picked in Settings › Double-click
 
 plugins:
   - name: pooka-plugin-screenshot
