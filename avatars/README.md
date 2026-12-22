@@ -144,7 +144,6 @@ un nouveau dossier avec son `source.svg` et son `make.py` ; le moteur ne change 
    orbites. Pour l'essayer sans recompiler, un profil de `config.yaml` qui pointe vers son
    dossier suffit.
 3. `pooka-app say "texte"` : la bulle apparaît à côté de la tête.
-4. Ajouter une carte dans `todo.kanban.md` ou cocher celle du personnage.
 
 ## Parties animées des variantes (facultatif)
 

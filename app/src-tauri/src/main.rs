@@ -149,6 +149,8 @@ struct Avatar {
 ///   jour sur place, sans en ouvrir une autre ; `--title` et `--body` absents gardent leur texte,
 ///   `--check` ajoute une étape à cocher (ou `--check-done`, déjà cochée) et `--remove` retire la
 ///   carte. La carte reste alors jusqu'à `--remove` ou sa fermeture (le délai ne s'applique pas).
+///   `--no-check` et `--no-actions` vident les étapes et les boutons. `--update` : une carte que
+///   l'utilisateur a fermée le reste, sauf si on lui donne de nouveaux boutons.
 ///   Avec `--reply fichier`, le bouton cliqué y est écrit à la fermeture (rien sans choix), comme
 ///   la réponse d'`ask` : pooka-mcp s'en sert pour `card_result` ;
 /// - `pooka-app move position` : déplace l'avatar (`top-left`, `top-right`, `bottom-left`,
@@ -201,6 +203,9 @@ enum Command {
         /// Retire la carte `id`.
         #[serde(default)]
         remove: bool,
+        /// Mise à jour : une carte fermée par l'utilisateur n'est pas rouverte (sauf nouveaux boutons).
+        #[serde(default)]
+        update: bool,
         /// Fichier où écrire le bouton cliqué (ou rien à la fermeture sans choix) : voir
         /// `relay::card_reply_path` et l'outil `card_result` de pooka-mcp.
         #[serde(default)]
@@ -393,6 +398,7 @@ fn parse_command(args: &[String]) -> Option<Command> {
             let (mut seconds, mut emotion, mut reply) = (None, None, None);
             let (mut input, mut field, mut submit, mut focus) = (None, Field::default(), None, false);
             let (mut id, mut checklist, mut remove) = (None, None, false);
+            let (mut update, mut no_actions) = (false, false);
             let mut it = rest.iter();
             while let Some(a) = it.next() {
                 match a.as_str() {
@@ -413,6 +419,9 @@ fn parse_command(args: &[String]) -> Option<Command> {
                     "--id" => id = Some(it.next()?.clone()),
                     "--check" => checklist.get_or_insert_with(Vec::new).push(Step { text: it.next()?.clone(), done: false }),
                     "--check-done" => checklist.get_or_insert_with(Vec::new).push(Step { text: it.next()?.clone(), done: true }),
+                    "--no-check" => checklist = Some(Vec::new()),
+                    "--no-actions" => no_actions = true,
+                    "--update" => update = true,
                     "--remove" => remove = true,
                     "--" => choices.extend(it.by_ref().cloned()),
                     _ => choices.push(a.clone()),
@@ -429,8 +438,8 @@ fn parse_command(args: &[String]) -> Option<Command> {
                     None => (Some(title.unwrap_or_default()), Some(body.unwrap_or_default())),
                 };
                 // Avec `id`, des boutons non donnés gardent ceux de la carte.
-                let choices = if id.is_some() && choices.is_empty() { None } else { Some(choices) };
-                return Some(Command::Card { id, title, body, choices, seconds: seconds.unwrap_or(ASK_SECONDS), emotion, checklist, remove, reply });
+                let choices = if id.is_some() && choices.is_empty() && !no_actions { None } else { Some(choices) };
+                return Some(Command::Card { id, title, body, choices, seconds: seconds.unwrap_or(ASK_SECONDS), emotion, checklist, remove, update, reply });
             }
             let seconds = seconds.unwrap_or(if input.is_some() { INPUT_SECONDS } else { ASK_SECONDS });
             // Carte de saisie : les arguments restants sont les valeurs proposées (`choice`).
@@ -2490,6 +2499,11 @@ mod tests {
             panic!("carte attendue");
         };
         assert_eq!(reply.as_deref(), Some("C:/tmp/r.txt"));
+        // Étapes et boutons vidés (à distinguer de « pas donnés »).
+        let Some(Command::Card { choices, checklist, update, .. }) = parse_command(&args("pooka-app card --id plan --update --no-check --no-actions")) else {
+            panic!("carte attendue");
+        };
+        assert!(update && choices.is_some_and(|c| c.is_empty()) && checklist.is_some_and(|c| c.is_empty()));
         // Retrait, et refus sans id.
         let Some(Command::Card { id, remove, .. }) = parse_command(&args("pooka-app card --id plan --remove")) else { panic!("retrait attendu") };
         assert!(remove && id.as_deref() == Some("plan"));

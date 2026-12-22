@@ -235,7 +235,7 @@ fn tools() -> Value {
         },
         {
             "name": "update_card",
-            "description": "Updates in place a live card opened by show_card with the same id: only the fields given change (title, body, checklist, actions). actions replaces the buttons and starts a new wait for a click; remove: true closes the card.",
+            "description": "Updates in place a live card opened by show_card with the same id: only the fields given change (title, body, checklist, actions). actions replaces the buttons and starts a new wait for a click; an empty checklist or actions removes the steps or the buttons; remove: true closes the card. Once a button is clicked, the buttons are gone. A card the user closed stays closed, unless new buttons are given (show_card opens it again).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -424,6 +424,9 @@ fn card_args(args: &Value, update: bool) -> Result<Vec<String>, String> {
         cmd.push("--remove".into());
         return Ok(cmd);
     }
+    if update {
+        cmd.push("--update".into());
+    }
     let mut fields = 0;
     for key in ["title", "body"] {
         if let Some(text) = args[key].as_str() {
@@ -432,11 +435,17 @@ fn card_args(args: &Value, update: bool) -> Result<Vec<String>, String> {
         }
     }
     if !args["checklist"].is_null() {
+        // Vide : les étapes sont retirées.
+        cmd.extend((live && args["checklist"].as_array().is_some_and(|l| l.is_empty())).then(|| "--no-check".to_string()));
         checklist_args(&args["checklist"], &mut cmd)?;
         fields += 1;
     }
     let actions: Vec<String> = args["actions"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
     if !actions.is_empty() {
+        fields += 1;
+    } else if live && args["actions"].is_array() {
+        // Vide : les boutons sont retirés.
+        cmd.push("--no-actions".into());
         fields += 1;
     }
     // Carte vivante à boutons : la réponse du clic (ou de la fermeture) passe par un fichier que
@@ -500,7 +509,7 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             if id.is_empty() {
                 return result("The id is empty.", true);
             }
-            let seconds = args["timeout_seconds"].as_f64().unwrap_or(60.0).max(0.0);
+            let seconds = args["timeout_seconds"].as_f64().unwrap_or(60.0).clamp(0.0, 86_400.0);
             let path = card_reply_path(id);
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
             loop {
@@ -595,7 +604,10 @@ mod tests {
         );
         // Carte vivante : ni délai, et seules les étapes données changent.
         let args = json!({ "id": "plan", "checklist": [{ "text": "lire", "done": true }] });
-        assert_eq!(card_args(&args, true).unwrap(), ["card", "--id", "plan", "--check-done", "lire"]);
+        assert_eq!(card_args(&args, true).unwrap(), ["card", "--id", "plan", "--update", "--check-done", "lire"]);
+        // Listes vides : étapes et boutons retirés, sans fichier de réponse.
+        assert_eq!(card_args(&json!({ "id": "plan", "checklist": [], "actions": [] }), true).unwrap(), ["card", "--id", "plan", "--update", "--no-check", "--no-actions"]);
+        assert_eq!(card_args(&json!({ "title": "x", "actions": [] }), false).unwrap(), ["card", "--title", "x", "--timeout", "30"]);
         assert_eq!(card_args(&json!({ "id": "plan", "remove": true }), true).unwrap(), ["card", "--id", "plan", "--remove"]);
         assert!(card_args(&json!({ "title": "x" }), true).is_err());
         assert!(card_args(&json!({ "remove": true }), true).is_err());

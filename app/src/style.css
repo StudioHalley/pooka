@@ -719,10 +719,11 @@ body {
 }
 /* Étapes à cocher (`checklist`) : le plan d'une tâche, sous le texte ; une case, le texte, et la
    case cochée en couleur (✓ blanc sur l'accent), le texte un peu retiré. */
-.live-card .checklist {
+.live-card .checklist,
+#card .checklist {
   margin-top: 5px;
 }
-.live-card .step {
+.checklist .step {
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -730,7 +731,7 @@ body {
   line-height: 1.45;
   color: var(--fg);
 }
-.live-card .step .box {
+.checklist .step .box {
   flex: none;
   display: grid;
   place-items: center;
@@ -743,12 +744,19 @@ body {
   line-height: 1;
   color: var(--on-accent);
 }
-.live-card .step.done .box {
+.checklist .step.done .box {
   background: var(--accent);
   box-shadow: none;
 }
-.live-card .step.done .label {
+.checklist .step.done .label {
   color: var(--fg-dim);
+}
+/* Carte simple : un peu plus grand, et de l'air avant les boutons. */
+#card .checklist {
+  margin: -4px 0 12px;
+}
+#card .step {
+  font-size: 13px;
 }
 /* Une carte à étapes peut être plus haute que les autres (une barre de progression, non). */
 .live-card.visible.has-checklist {

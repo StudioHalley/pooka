@@ -36,7 +36,7 @@ lui-même.
 | `set_emotion` | change l'expression (`auto` : animation automatique) |
 | `set_mood` | humeur de fond, gardée jusqu'à la suivante ; valeurs brutes du visage et bouche qui parle pour Pooka |
 | `show_card` | carte d'information (titre, texte, étapes à cocher, boutons qui la ferment). Avec un `id`, c'est une carte vivante, qui reste jusqu'à ce qu'`update_card` la retire ou qu'on la ferme ; ses boutons peuvent être rapportés par `card_result` |
-| `update_card` | met à jour sur place la carte vivante du même `id` : seuls les champs donnés changent (titre, texte, étapes à cocher, boutons ; de nouveaux boutons repartent à zéro) ; `remove: true` la ferme |
+| `update_card` | met à jour sur place la carte vivante du même `id` : seuls les champs donnés changent (titre, texte, étapes à cocher, boutons ; de nouveaux boutons repartent à zéro, une liste vide retire les étapes ou les boutons) ; une carte que l'utilisateur a fermée le reste, sauf avec de nouveaux boutons ; `remove: true` la ferme |
 | `card_result` | attend qu'on clique un bouton d'une carte vivante (`id`) et renvoie son libellé ; une seule réponse : le clic, ou la fermeture de la carte sans choix (« pas de réponse »), ou le délai écoulé (`timeout_seconds`, 60 s par défaut) |
 | `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
 | `move` | déplace l'avatar : coin, centre, ou position en pixels |

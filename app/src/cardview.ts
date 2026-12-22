@@ -157,15 +157,10 @@ export function createView(hooks: Hooks): View {
   return { el: root, img, title, ptext, subtitle, body, list, stats, webbox, frame: null, kbd, bar, fill, actions, buttons, sliders, gear, close, menu };
 }
 
-/** Met la carte à jour sur place, d'après la dernière version reçue du plugin. */
-export function renderView(v: View, card: LiveCard, hooks: Hooks) {
-  if (card.image && v.img.getAttribute("src") !== card.image) v.img.src = card.image;
-  if (!card.image) v.img.style.display = "none";
-  v.title.textContent = card.title ?? "";
-  v.subtitle.textContent = card.subtitle ?? "";
-  v.body.textContent = card.body ?? "";
-  v.list.replaceChildren(
-    ...(card.checklist ?? []).map((step) => {
+/** Étapes à cocher d'une carte, vivante ou simple (main.ts), dans `list`. */
+export function renderChecklist(list: HTMLElement, steps?: Step[] | null) {
+  list.replaceChildren(
+    ...(steps ?? []).map((step) => {
       const row = el(step.done ? "step done" : "step");
       const box = el("box", "span");
       box.textContent = step.done ? "✓" : "";
@@ -175,6 +170,16 @@ export function renderView(v: View, card: LiveCard, hooks: Hooks) {
       return row;
     }),
   );
+}
+
+/** Met la carte à jour sur place, d'après la dernière version reçue du plugin. */
+export function renderView(v: View, card: LiveCard, hooks: Hooks) {
+  if (card.image && v.img.getAttribute("src") !== card.image) v.img.src = card.image;
+  if (!card.image) v.img.style.display = "none";
+  v.title.textContent = card.title ?? "";
+  v.subtitle.textContent = card.subtitle ?? "";
+  v.body.textContent = card.body ?? "";
+  renderChecklist(v.list, card.checklist);
   v.list.style.display = card.checklist?.length ? "" : "none";
   v.el.classList.toggle("has-checklist", !!card.checklist?.length);
   v.stats.replaceChildren(

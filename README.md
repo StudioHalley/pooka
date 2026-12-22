@@ -212,7 +212,6 @@ forge.
 | `avatars/` | the characters, one folder of SVG files each, and the recipe to make new ones ([avatars/README.md](avatars/README.md), in French) |
 | `i18n/` | the translation library shared by the core and the plugins |
 | `docs/` | images for this page |
-| `todo.kanban.md` | the work in progress and the ideas (in French) |
 
 The core stays small and knows no product: anything tied to a specific product (Claude Code, Home
 Assistant…) lives in a plugin. Windows comes first, then macOS; Linux is planned as a reduced

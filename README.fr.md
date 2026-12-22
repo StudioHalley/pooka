@@ -217,7 +217,6 @@ peuvent plus être mises à jour) et un jeton pour la forge.
 | `avatars/` | les personnages, un dossier de SVG chacun, et la recette pour en créer ([avatars/README.md](avatars/README.md)) |
 | `i18n/` | la bibliothèque de traduction partagée par le cœur et les plugins |
 | `docs/` | les images de cette page |
-| `todo.kanban.md` | les travaux en cours et les idées |
 
 Le cœur reste petit et ne connaît aucun produit : tout ce qui touche un produit précis (Claude
 Code, Home Assistant…) vit dans un plugin. Windows d'abord, puis macOS ; Linux est prévu en version
