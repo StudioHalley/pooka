@@ -33,7 +33,19 @@ type Command =
       submit: string | null;
       focus: boolean;
     }
-  | { kind: "card"; title: string; body: string; choices: string[]; seconds: number; emotion: string | null }
+  | {
+      kind: "card";
+      /** Carte vivante quand `id` est donné : un appel suivant avec le même `id` la met à jour. */
+      id: string | null;
+      /** `null` : champ absent, gardé tel quel (titre, texte, étapes, boutons). */
+      title: string | null;
+      body: string | null;
+      choices: string[] | null;
+      checklist: { text: string; done?: boolean }[] | null;
+      remove: boolean;
+      seconds: number;
+      emotion: string | null;
+    }
   | { kind: "progress"; id: string; title: string; text: string | null; value: number | null; state: "running" | "done" | "error" }
   | {
       kind: "mood";
@@ -741,6 +753,28 @@ window.addEventListener("drop", (e) => {
   if (e.dataTransfer) sendDrop(surfaceAt(e.clientX, e.clientY), e.dataTransfer);
 });
 
+/** Cartes vivantes de la ligne de commande (outil MCP `show_card` avec un id, puis `update_card`),
+ *  par id : chaque appel ne change que les champs qu'il donne. Elles restent dans la pile, jusqu'à
+ *  leur retrait (`remove`) ou leur fermeture, et gardent leur place d'une mise à jour à l'autre. */
+const cliCards = new Map<string, LiveCard>();
+
+function updateCliCard(cmd: Extract<Command, { kind: "card" }>) {
+  const id = cmd.id!;
+  if (cmd.remove) {
+    cliCards.delete(id);
+    updateLive("cli", { id, remove: true }, false);
+    return;
+  }
+  const next: LiveCard = { ...(cliCards.get(id) ?? { id }), id, display: "always" };
+  if (cmd.title !== null) next.title = cmd.title;
+  if (cmd.body !== null) next.body = cmd.body;
+  if (cmd.checklist !== null) next.checklist = cmd.checklist;
+  if (cmd.choices?.length) next.actions = cmd.choices.map((label) => ({ id: label, label }));
+  cliCards.set(id, next);
+  if (cmd.emotion) emote(cmd.emotion, 3000);
+  updateLive("cli", next, true);
+}
+
 function run(cmd: Command) {
   if (cmd.kind === "say") {
     const ms = say(cmd.text);
@@ -754,9 +788,12 @@ function run(cmd: Command) {
     const progress = { value: cmd.value, text: cmd.text ?? undefined, state: cmd.state };
     updateLive("cli", { id: cmd.id, title: cmd.title, progress }, true);
   } else if (cmd.kind === "card") {
-    // Carte d'information : ses boutons la ferment, sans réponse à renvoyer.
-    if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
-    showCard({ title: cmd.title, body: cmd.body, actions: cmd.choices }, cmd.seconds, false, () => {});
+    if (cmd.id) updateCliCard(cmd);
+    else {
+      // Carte d'information : ses boutons la ferment, sans réponse à renvoyer.
+      if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
+      showCard({ title: cmd.title ?? "", body: cmd.body ?? "", actions: cmd.choices ?? [] }, cmd.seconds, false, () => {});
+    }
   } else {
     const { reply, emotion, seconds } = cmd;
     if (emotion) emote(emotion, seconds * 1000);

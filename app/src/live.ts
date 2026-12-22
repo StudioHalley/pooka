@@ -141,6 +141,11 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
       action: (id, value) => {
         const s = shown.get(key);
         if (!s) return;
+        // Carte de la ligne de commande (un agent) : un bouton la ferme, comme une carte simple.
+        if (plugin === "cli") {
+          dismiss(key, s);
+          return;
+        }
         invoke("plugin_action", { plugin, card: s.card.id, action: id, value });
         // On s'en sert : elle reste le temps d'un nouvel événement.
         if (!s.card.progress && fades(key, s)) scheduleHide(key, s);
@@ -154,7 +159,9 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
         if (!s || s.card.progress) return [];
         return modeItems({
           display: s.card.display ? display(key, s) : undefined,
-          placement: placement(key, s),
+          // Carte de la ligne de commande : elle reste dans la pile (rien ne l'envoie à une
+          // fenêtre détachée, qui ne reçoit que les `plugin_card` de Rust).
+          placement: plugin === "cli" ? undefined : placement(key, s),
           onDisplay: (mode) => setDisplay(key, s, mode),
           onPlacement: (mode) => setPlacement(key, s, mode),
         });

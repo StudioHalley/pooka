@@ -35,7 +35,8 @@ lui-même.
 | `say` | bulle courte, avec une émotion facultative |
 | `set_emotion` | change l'expression (`auto` : animation automatique) |
 | `set_mood` | humeur de fond, gardée jusqu'à la suivante ; valeurs brutes du visage et bouche qui parle pour Pooka |
-| `show_card` | carte d'information (titre, texte, boutons qui la ferment) |
+| `show_card` | carte d'information (titre, texte, étapes à cocher, boutons qui la ferment). Avec un `id`, c'est une carte vivante, qui reste jusqu'à ce qu'`update_card` la retire ou qu'on la ferme |
+| `update_card` | met à jour sur place la carte vivante du même `id` : seuls les champs donnés changent (titre, texte, étapes à cocher, boutons) ; `remove: true` la ferme |
 | `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
 | `move` | déplace l'avatar : coin, centre, ou position en pixels |
 | `resize` | redimensionne l'avatar : taille en pixels (`size`), ou pourcentage de l'actuelle (`percent`) ; retenue pour ce personnage, comme par « Redimensionner » |

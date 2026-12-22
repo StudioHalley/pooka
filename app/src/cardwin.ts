@@ -29,7 +29,12 @@ function command(command: string, value?: string) {
 }
 
 const hooks: Hooks = {
-  action: (id, value) => card && invoke("plugin_action", { plugin, card: card.id, action: id, value }),
+  action: (id, value) => {
+    if (!card) return;
+    // Carte de la ligne de commande (un agent) : un bouton la ferme, comme dans la pile.
+    if (plugin === "cli") command("close");
+    else invoke("plugin_action", { plugin, card: card.id, action: id, value });
+  },
   dismiss: () => command("close"),
   modes: () =>
     modeItems({
