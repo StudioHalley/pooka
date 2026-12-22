@@ -6,15 +6,6 @@
 
 ### Agents (MCP)
 
-#### Cartes vivantes : show_card avec id + update_card (checklist)
-<!-- id: task-1797951211208-1 -->
-Un agent doit pouvoir montrer son plan d'étapes et le mettre à jour au fil de l'eau, sans empiler les bulles. Aujourd'hui `progress` ne gère qu'une barre unique.
-- [ ] `show_card` accepte un `id` réutilisable
-- [ ] Mise à jour d'une carte existante (titre, texte, cases à cocher) sans en recréer une
-- [ ] Test réel depuis Hermes (MCP) et Claude Code
-Tags: `mcp` `agent`
-<!-- priority: high -->
-
 #### Résultat des boutons de show_card
 <!-- id: task-1797951211208-2 -->
 `show_card(actions: [...])` ferme la carte sans dire quel bouton a été cliqué. Toute interaction doit passer par `ask`, qui bloque jusqu'au délai.
@@ -83,6 +74,16 @@ Tags: `ux`
 <!-- priority: low -->
 
 ## In Progress
+
+#### Cartes vivantes : show_card avec id + update_card (checklist)
+<!-- id: task-1797951211208-1 -->
+Un agent doit pouvoir montrer son plan d'étapes et le mettre à jour au fil de l'eau, sans empiler les bulles. Aujourd'hui `progress` ne gère qu'une barre unique.
+- [ ] `show_card` accepte un `id` réutilisable
+- [ ] Mise à jour d'une carte existante (titre, texte, cases à cocher) sans en recréer une
+- [ ] Test réel depuis Hermes (MCP) et Claude Code
+Tags: `mcp` `agent`
+<!-- priority: high -->
+<!-- assignee: hermes -->
 
 ## Blocked
 
