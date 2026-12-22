@@ -14,6 +14,7 @@ error-in = { $what } : { $error }
 ## Menu de l'avatar
 
 menu-shortcuts = Raccourcis
+menu-show = Montrer l'avatar
 menu-say = Dire quelque chose
 menu-character = Personnage
 menu-expression = Expression
@@ -165,6 +166,7 @@ hotkey-unavailable = Raccourci « { $keys } » indisponible : { $error }
 profile-missing = Personnage « { $name } » introuvable : ni livré avec Pooka, ni dans les profils de { $path }.
 profile-no-neutral = Aucune variante « neutral » (par exemple perso_neutral.svg).
 reply-refused = Fichier de réponse refusé : { $path }
+state-timeout = L'avatar n'a pas répondu à temps (state).
 mcp-moved = pooka-app mcp : le serveur MCP est maintenant pooka-mcp, à côté de pooka-app.
 setup-usage = action attendue : install ou uninstall
 registry-key-unreadable = clé { $key } illisible ({ $status })
