@@ -12,13 +12,6 @@ La carte vivante est livrée (voir Shipped) et testée depuis Hermes ; reste à 
 - [ ] Appeler `show_card` avec un `id`, puis `update_card`, depuis Claude Code
 Tags: `mcp` `agent` `test`
 
-#### Résultat des boutons de show_card
-<!-- id: task-1797951211208-2 -->
-`show_card(actions: [...])` ferme la carte sans dire quel bouton a été cliqué. Toute interaction doit passer par `ask`, qui bloque jusqu'au délai.
-- [ ] Exposer une réponse (handle + polling, ou notification MCP) quand un bouton est cliqué
-- [ ] Fermeture de la carte sans réponse = « pas de réponse », comme pour `ask`
-Tags: `mcp` `agent`
-
 #### Introspection de l'avatar (get_state, capacités, écrans)
 <!-- id: task-1797951211208-3 -->
 Le schéma dit « ignoré si le personnage ne l'a pas », mais l'agent ne sait pas quelles émotions le personnage actif supporte, ni où il est. `move` ne connaît qu'un seul écran.
@@ -80,6 +73,14 @@ Tags: `ux`
 <!-- priority: low -->
 
 ## In Progress
+
+#### Résultat des boutons de show_card
+<!-- id: task-1797951211208-2 -->
+`show_card(actions: [...])` ferme la carte sans dire quel bouton a été cliqué. Toute interaction doit passer par `ask`, qui bloque jusqu'au délai.
+- [ ] Exposer une réponse (handle + polling, ou notification MCP) quand un bouton est cliqué
+- [ ] Fermeture de la carte sans réponse = « pas de réponse », comme pour `ask`
+Tags: `mcp` `agent`
+<!-- assignee: hermes -->
 
 ## Blocked
 
