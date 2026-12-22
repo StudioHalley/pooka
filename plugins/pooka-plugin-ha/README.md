@@ -47,6 +47,8 @@ connexion se rétablit seule si Home Assistant redémarre.
   rallumé, session verrouillée (voir plus bas).
 - **Appli active** : un capteur `sensor.pooka_<pc>_active_app`, l'appli au premier plan,
   d'après la source « fenêtre active » de `pooka-plugin-context` (voir plus bas).
+- **Événements pour les scripts** : chaque changement d'état d'une entité suivie est publié
+  (`ha.state`), pour les scripts Lua et les autres plugins (voir plus bas).
 
 ## Activer
 
@@ -82,6 +84,30 @@ que le plugin n'est pas connecté, « Ajouter… » demande l'id à la main.
 
 Avant, les lecteurs avaient leur propre liste, `media_player` : au lancement, le plugin les passe
 dans `menu`, une fois, et laisse `media_player: []`.
+
+## Événements `ha.state` : Home Assistant dans les scripts
+
+Quand une entité du menu change d'état, le plugin publie l'événement `ha.state` :
+`{ entity, name, from, to, attributes }` (`attributes` : ceux du nouvel état). Un simple
+changement d'attribut (titre d'un morceau, volume) ne compte pas. Pour suivre une entité sans la
+mettre au menu (capteur de porte, sonnette, lave-linge…), ajoutez-la à **Réglages › Home
+Assistant › Autres entités suivies**, ou dans `config.yaml` :
+
+```yaml
+    events:
+      - binary_sensor.sonnette
+      - sensor.lave_linge_etat
+```
+
+Avec le plugin Scripts Lua :
+
+```lua
+on("ha.state", function(e)
+  if e.data.entity == "sensor.lave_linge_etat" and e.data.to == "fini" then
+    avatar.say("La lessive est finie !", "joy")
+  end
+end)
+```
 
 ## Notifications : l'avatar piloté par Home Assistant
 

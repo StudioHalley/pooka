@@ -54,6 +54,11 @@
 //!   notify        recevoir les notifications (`notify.mobile_app_…`) ; `true` par défaut
 //!   remote_control Home Assistant pilote le PC : média, volume, écran (facultatif ; `false` par
 //!                 défaut). Les commandes arrivent par les notifications : il faut `notify`.
+//!   events        autres entités suivies, hors du menu (facultatif) : voir `ha.state`.
+//!
+//! Événement `ha.state` (pour les scripts Lua et les autres plugins) : une entité du menu ou de
+//! `events` change d'état (pas un simple attribut). Données : `entity`, `name`, `from`, `to`,
+//! `attributes` (ceux du nouvel état).
 //!
 //! La connexion part du PC vers Home Assistant : aucun port n'est ouvert. Elle est rétablie
 //! toute seule si Home Assistant redémarre.
@@ -128,6 +133,32 @@ struct Settings {
     players: Vec<String>,
     /// Les autres entités : la carte d'une entité.
     menu: Vec<String>,
+    /// Entités hors du menu dont les changements sont publiés (`ha.state`).
+    events: Vec<String>,
+}
+
+impl Settings {
+    /// Entités suivies : lecteurs, menu et `events`, sans doublon.
+    fn watched(&self) -> Vec<&String> {
+        let mut all: Vec<&String> = Vec::new();
+        for e in self.players.iter().chain(&self.menu).chain(&self.events) {
+            if !all.contains(&e) {
+                all.push(e);
+            }
+        }
+        all
+    }
+}
+
+/// L'événement `ha.state` d'un changement venu du déclencheur : seulement si l'état lui-même
+/// change (un lecteur change d'attributs sans cesse : titre, volume…).
+fn state_event(entity: &str, from: &Value, to: &Value) -> Option<Value> {
+    let (old, new) = (from["state"].as_str(), to["state"].as_str()?);
+    if old == Some(new) {
+        return None;
+    }
+    let name = to["attributes"]["friendly_name"].as_str().unwrap_or(entity);
+    Some(json!({ "entity": entity, "name": name, "from": old, "to": new, "attributes": to["attributes"] }))
 }
 
 /// Les entités des réglages (`menu`), lecteurs à part (voir `Settings`). L'ancienne clé
@@ -973,7 +1004,7 @@ fn session(settings: &Settings, ha: &Ha) -> Result<(), String> {
     eprintln!("connecté à Home Assistant");
     let notify_id = ha.send(json!({ "type": "subscribe_events", "event_type": "pooka_notify" }))?;
     let mut trigger_id = None;
-    let watched: Vec<&String> = settings.players.iter().chain(&settings.menu).collect();
+    let watched = settings.watched();
     if !watched.is_empty() {
         // Sans `to` ni `from`, le déclencheur suit aussi les changements d'attributs (titre, volume).
         trigger_id = Some(ha.send(json!({ "type": "subscribe_trigger", "trigger": { "platform": "state", "entity_id": watched } }))?);
@@ -1034,6 +1065,9 @@ fn session(settings: &Settings, ha: &Ha) -> Result<(), String> {
                 let trigger = &v["event"]["variables"]["trigger"];
                 let entity = trigger["entity_id"].as_str().unwrap_or_default();
                 let to = Some(&trigger["to_state"]).filter(|t| !t.is_null());
+                if let Some(data) = to.and_then(|to| state_event(entity, &trigger["from_state"], to)) {
+                    notify_pooka("notifications/pooka/event", json!({ "type": "ha.state", "data": data }));
+                }
                 if settings.players.iter().any(|p| p == entity) {
                     update_player(settings, ha, players.entry(entity.to_string()).or_default(), entity, to);
                     send_menu(settings, ha);
@@ -1288,6 +1322,7 @@ fn send_settings(entities: &[Value]) {
         { "key": "active_app", "label": t!("setting-active-app"), "type": "bool", "default": false },
         { "key": "notify", "label": t!("setting-notify"), "type": "bool", "default": true, "help": t!("setting-notify-help") },
         { "key": "remote_control", "label": t!("setting-remote-control"), "type": "bool", "default": false, "help": t!("setting-remote-control-help") },
+        { "key": "events", "label": t!("setting-events"), "type": "list", "placeholder": "binary_sensor.porte", "help": t!("setting-events-help"), "options": entities },
         { "key": "device_name", "label": t!("setting-device-name"), "type": "text", "default": format!("pooka {}", computer_name()),
           "help": t!("setting-device-name-help") },
     ] }));
@@ -1304,6 +1339,7 @@ fn main() {
         token: raw["token"].as_str().unwrap_or_default().to_string(),
         players,
         menu,
+        events: entities(&raw["events"]),
     };
     if settings.base.is_empty() || settings.token.is_empty() {
         // On reste en vie sans rien faire (sinon Pooka nous relancerait en boucle) : Pooka nous
@@ -1371,7 +1407,7 @@ mod tests {
                 let _ = received.send((Instant::now(), t.as_str().to_string()));
             }
         });
-        let settings = Box::leak(Box::new(Settings { base: format!("http://127.0.0.1:{port}"), token: "jeton".into(), players: vec![], menu: vec![] }));
+        let settings = Box::leak(Box::new(Settings { base: format!("http://127.0.0.1:{port}"), token: "jeton".into(), players: vec![], menu: vec![], events: vec![] }));
         let ha: &'static Ha = Box::leak(Box::new(Ha::new()));
         std::thread::spawn(move || session(settings, ha));
         // Premiers messages : l'abonnement à pooka_notify, puis get_states ; la session tourne.
@@ -1422,7 +1458,7 @@ mod tests {
     #[test]
     fn abonnement_au_canal_des_notifications() {
         let (port, arrivals, reply) = fake_websocket();
-        let settings = Box::leak(Box::new(Settings { base: format!("http://127.0.0.1:{port}"), token: "jeton".into(), players: vec![], menu: vec![] }));
+        let settings = Box::leak(Box::new(Settings { base: format!("http://127.0.0.1:{port}"), token: "jeton".into(), players: vec![], menu: vec![], events: vec![] }));
         let ha: &'static Ha = Box::leak(Box::new(Ha::new()));
         *ha.push.lock().unwrap() = Some("w".into());
         std::thread::spawn(move || session(settings, ha));
@@ -1683,7 +1719,7 @@ mod tests {
     #[test]
     fn curseur_de_volume() {
         pooka_i18n::init(super::LOCALES, Some("fr"));
-        let settings = Settings { base: String::new(), token: String::new(), players: vec![], menu: vec![] };
+        let settings = Settings { base: String::new(), token: String::new(), players: vec![], menu: vec![], events: vec![] };
         let state = json!({ "state": "playing", "attributes": { "friendly_name": "Roam", "volume_level": 0.3, "is_volume_muted": true } });
         let card = card_of(&settings, "media_player.roam", &state);
         assert_eq!(card["sliders"], json!([{ "id": "volume", "value": 30.0, "label": "🔇" }]));
@@ -1692,13 +1728,26 @@ mod tests {
         assert_eq!(silent["sliders"], json!([]));
     }
 
+    /// `ha.state` : seulement quand l'état change, pas pour un attribut ; entités suivies sans doublon.
+    #[test]
+    fn evenement_ha_state() {
+        let st = |state: &str, title: &str| json!({ "state": state, "attributes": { "friendly_name": "Porte", "title": title } });
+        let event = state_event("binary_sensor.porte", &st("off", ""), &st("on", "")).unwrap();
+        assert_eq!(event, json!({ "entity": "binary_sensor.porte", "name": "Porte", "from": "off", "to": "on", "attributes": { "friendly_name": "Porte", "title": "" } }));
+        assert_eq!(state_event("media_player.roam", &st("playing", "a"), &st("playing", "b")), None);
+        // Entité qui apparaît : pas d'état d'avant.
+        assert_eq!(state_event("light.a", &Value::Null, &st("on", "")).unwrap()["from"], Value::Null);
+        let settings = Settings { base: String::new(), token: String::new(), players: vec!["media_player.roam".into()], menu: vec!["light.a".into()], events: vec!["light.a".into(), "binary_sensor.porte".into()] };
+        assert_eq!(settings.watched(), ["media_player.roam", "light.a", "binary_sensor.porte"]);
+    }
+
     /// Entités proposées pour le menu : nom de Home Assistant, groupe par domaine ; ni script ni
     /// automatisation, sauf déjà au menu.
     #[test]
     fn entites_proposees_pour_le_menu() {
         let state = |id: &str, name: Option<&str>| json!({ "entity_id": id, "attributes": { "friendly_name": name } });
         let all = [state("light.cuisine", Some("Cuisine")), state("sensor.temp", None), state("script.dodo", Some("Dodo")), state("automation.matin", Some("Matin")), state("script.film", Some("Film"))];
-        let settings = Settings { base: String::new(), token: String::new(), players: vec![], menu: vec!["script.film".into()] };
+        let settings = Settings { base: String::new(), token: String::new(), players: vec![], menu: vec!["script.film".into()], events: vec![] };
         let options = menu_options(&settings, &all);
         assert_eq!(options, [
             json!({ "value": "light.cuisine", "label": "Cuisine", "group": "light" }),
