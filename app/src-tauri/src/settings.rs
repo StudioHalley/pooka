@@ -161,6 +161,14 @@ fn core() -> Schema {
                 default: Some(true.into()),
                 ..Default::default()
             },
+            Setting {
+                key: "ffmpeg".into(),
+                label: t!("setting-ffmpeg"),
+                kind: "text".into(),
+                help: t!("setting-ffmpeg-help"),
+                default: Some(super::ffmpeg::in_path().map_or_else(|| t!("ffmpeg-missing"), |p| p.display().to_string()).into()),
+                ..Default::default()
+            },
             Setting { key: "gravity".into(), label: t!("setting-gravity"), kind: "bool".into(), default: Some(false.into()), ..Default::default() },
         ]
         .into_iter()
@@ -177,7 +185,7 @@ fn values(config: Option<&Config>, owner: &str) -> Map<String, Value> {
     let Some(config) = config else { return Map::new() };
     if owner == CORE {
         let mut values = Map::new();
-        for (key, value) in [("language", &config.language), ("hotkey", &config.hotkey), ("updates", &config.updates)] {
+        for (key, value) in [("language", &config.language), ("hotkey", &config.hotkey), ("updates", &config.updates), ("ffmpeg", &config.ffmpeg)] {
             if let Some(value) = value {
                 values.insert(key.into(), value.clone().into());
             }
@@ -694,13 +702,14 @@ struct Applied {
     hotkey: String,
     profiles: Option<BTreeMap<String, Option<Profile>>>,
     language: Option<String>,
+    ffmpeg: Option<String>,
     animations: bool,
     gravity: bool,
 }
 
 impl Applied {
     fn apply<R: Runtime>(&mut self, app: &AppHandle<R>, config: Config) {
-        let Config { plugins, hotkey, profiles, language, animations, gravity, walk, teleport, .. } = config;
+        let Config { plugins, hotkey, profiles, language, animations, gravity, walk, teleport, ffmpeg, .. } = config;
         let animations = animations.unwrap_or(true);
         if animations != self.animations {
             let _ = app.emit("animations", animations);
@@ -719,6 +728,13 @@ impl Applied {
             pooka_i18n::init(super::LOCALES, language.as_deref());
             let _ = app.emit("locale", ());
             self.language = language;
+        }
+        // Réglé, mais introuvable : dit une fois. `sync` relance les plugins qui s'en servent.
+        if ffmpeg != self.ffmpeg {
+            if let Some(path) = ffmpeg.as_deref().filter(|p| !p.trim().is_empty() && super::ffmpeg::locate(Some(p)).is_none()) {
+                super::run_command(app, Command::Say { text: t!("ffmpeg-not-found", path = path), emotion: Some("sad".into()) });
+            }
+            self.ffmpeg = ffmpeg;
         }
         let host = app.state::<Arc<plugins::Host>>().inner().clone();
         let changes = host.sync(app, plugins.unwrap_or_default());
@@ -759,6 +775,7 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>) {
             hotkey: config.hotkey.unwrap_or_else(|| super::DEFAULT_HOTKEY.into()),
             profiles: config.profiles,
             language: config.language,
+            ffmpeg: config.ffmpeg,
             animations: config.animations.unwrap_or(true),
             gravity: config.gravity.unwrap_or(false),
         };

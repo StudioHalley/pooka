@@ -23,6 +23,7 @@ mod cards;
 mod chat;
 mod dragdrop;
 mod events;
+mod ffmpeg;
 mod files;
 mod gravity;
 mod mcp_setup;
@@ -111,6 +112,8 @@ struct Config {
     /// Double-clic sur l'avatar : l'id d'un élément du menu (`plugin:pooka-plugin-ha:light.bureau`,
     /// `user:0`…, voir `double_click_menu`) ; absente ou `react` : la réaction habituelle.
     double_click: Option<String>,
+    /// ffmpeg (l'exécutable ou son dossier), pour les plugins ; absent : celui du PATH (voir `ffmpeg`).
+    ffmpeg: Option<String>,
 }
 
 #[derive(Deserialize, Default, Clone, PartialEq)]

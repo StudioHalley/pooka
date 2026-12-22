@@ -1,6 +1,6 @@
 # pooka-plugin-screenshot : captures d'écran depuis l'avatar
 
-Plugin de Pooka (Windows, macOS, Linux, avec la crate `xcap`) : il ajoute trois éléments au menu
+Plugin de Pooka (Windows, macOS, Linux, avec la crate `xcap`) : il ajoute ces éléments au menu
 de l'avatar (clic droit, raccourci du menu ou systray ; taper « cap » dans le menu suffit).
 
 - **Capture d'écran** : chaque écran est enregistré en PNG, le principal d'abord :
@@ -15,6 +15,10 @@ de l'avatar (clic droit, raccourci du menu ou systray ; taper « cap » dans le 
   abandon. Les fenêtres de la sélection sont dessinées par le plugin (crates `winit` et
   `softbuffer`) ; sans affichage (Linux sans X11), cet élément n'apparaît pas.
 
+- **Enregistrer l'écran** (Windows, avec ffmpeg) : l'écran où est la souris, en vidéo
+  (`capture-….mp4`, H.264, 30 images/s, curseur visible, sans son).
+- **Enregistrer l'écran - sélection** : une zone choisie de la même façon (`…_zone.mp4`).
+
 Le menu a le temps de disparaître avant la capture ; l'avatar, lui, y figure. Une carte montre
 ensuite la capture, avec :
 
@@ -26,6 +30,22 @@ ensuite la capture, avec :
 - **Dossier** : la montre dans son dossier ;
 - **Copier** : la met dans le presse-papier (l'écran principal, avec plusieurs écrans), prête à
   coller dans une autre appli.
+
+## Enregistrer l'écran
+
+Pendant l'enregistrement, une carte montre la durée, avec **Arrêter** ; le menu aussi propose
+**Arrêter l'enregistrement**. La carte et l'avatar figurent dans la vidéo s'ils sont dans la zone.
+Choisi dans Réglages › Double-clic, « Enregistrer l'écran » lance puis arrête. À la fin, la carte
+propose **Ouvrir**, **Dossier** et **Copier** (le fichier, à coller dans un dossier ou une
+conversation).
+
+[ffmpeg](https://ffmpeg.org) n'est pas livré avec Pooka. Il prend celui du PATH, ou celui de
+Réglages › **ffmpeg** (`ffmpeg:` à la racine de config.yaml). S'il est introuvable, ces
+éléments n'apparaissent pas.
+
+ffmpeg capture et encode dans la carte graphique (NVIDIA, AMD) : presque rien pour le processeur.
+Sinon, le processeur encode (moins d'un dixième d'un processeur de bureau en 2560×1440). Voir
+`src/record.rs`.
 
 ## Touche Impr. écran
 

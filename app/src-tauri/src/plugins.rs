@@ -97,6 +97,9 @@
 //! - Langue de l'interface : variable d'environnement `POOKA_LANG` (`fr`, `en`…), dans laquelle le
 //!   plugin écrit ses libellés, cartes et bulles (crate `pooka-i18n`). Quand elle change, Pooka
 //!   relance tous les plugins.
+//! - ffmpeg : variable d'environnement `POOKA_FFMPEG`, son chemin complet, absente s'il est
+//!   introuvable (voir `ffmpeg`). Un plugin qui s'en sert envoie `notifications/pooka/uses`
+//!   `{ tools: ["ffmpeg"] }` : il est relancé quand ce chemin change dans config.yaml.
 //! - Service fourni à Pooka : notification `notifications/pooka/provides` `{ kinds: ["terminal"] }`.
 //!   Pooka lui confie alors ce genre de travail (un élément `terminal:` du menu de config.yaml) par
 //!   l'outil `pooka_run`, `{ kind, command }`.
@@ -106,9 +109,9 @@
 //!   s'il plante.
 //! - Sa sortie d'erreur va dans `logs/<nom>.log`, à côté de config.yaml.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -224,6 +227,8 @@ struct Running {
     entry: Entry,
     /// Langue reçue au lancement (`POOKA_LANG`).
     language: String,
+    /// ffmpeg reçu au lancement (`POOKA_FFMPEG`).
+    ffmpeg: Option<PathBuf>,
     /// Arrêt demandé (entrée changée ou retirée) : il n'est plus relancé, et ce qu'il dit encore
     /// est ignoré.
     stop: Arc<AtomicBool>,
@@ -251,6 +256,8 @@ pub struct Host {
     gestures: Mutex<BTreeMap<String, Vec<(Gesture, String)>>>,
     /// Actions de chaque plugin pour les fichiers déposés.
     file_actions: Mutex<BTreeMap<String, Vec<super::files::PluginAction>>>,
+    /// Plugins qui se servent de ffmpeg (`notifications/pooka/uses`), gardés quand ils s'arrêtent.
+    ffmpeg_users: Mutex<HashSet<String>>,
     children: Mutex<HashMap<String, Child>>,
     next_id: AtomicU64,
     stopping: AtomicBool,
@@ -273,7 +280,7 @@ impl Changes {
 impl Host {
     /// Fait tourner les plugins de `entries` (`plugins:` de config.yaml) : lance les nouveaux,
     /// arrête ceux qui n'y sont plus, relance ceux dont l'entrée a changé (ou qui parlent une autre
-    /// langue que l'interface) ; les autres continuent. Une entrée en double (même nom) ou coupée
+    /// langue que l'interface, ou se servent d'un ffmpeg qui n'est plus le bon) ; les autres continuent. Une entrée en double (même nom) ou coupée
     /// (`enabled: false`) est ignorée. Bloque le temps d'arrêter ceux qui partent.
     pub fn sync<R: Runtime>(self: &Arc<Self>, app: &AppHandle<R>, entries: Vec<Entry>) -> Changes {
         let mut wanted: Vec<Entry> = Vec::new();
@@ -290,9 +297,11 @@ impl Host {
             }
         }
         let language = pooka_i18n::language();
+        let ffmpeg = super::ffmpeg::find();
         let (stop, start): (Vec<String>, Vec<Entry>) = {
+            let users = self.ffmpeg_users.lock().unwrap();
             let running = self.running.lock().unwrap();
-            let changed = |e: &Entry| running.get(&e.name).is_none_or(|r| r.entry != *e || r.language != language);
+            let changed = |e: &Entry| running.get(&e.name).is_none_or(|r| r.entry != *e || r.language != language || (r.ffmpeg != ffmpeg && users.contains(&e.name)));
             let stop = running.keys().filter(|n| wanted.iter().all(|w| w.name != **n || changed(w))).cloned().collect();
             (stop, wanted.iter().filter(|e| changed(e)).cloned().collect())
         };
@@ -311,9 +320,9 @@ impl Host {
                 changes.started.push(entry.name.clone());
             }
             let (host, app, stop) = (self.clone(), app.clone(), Arc::new(AtomicBool::new(false)));
-            let (name, flag, running) = (entry.name.clone(), stop.clone(), entry.clone());
-            let thread = std::thread::spawn(move || host.supervise(&app, &entry, &flag));
-            self.running.lock().unwrap().insert(name, Running { entry: running, language: language.clone(), stop, thread });
+            let (name, flag, running, tool) = (entry.name.clone(), stop.clone(), entry.clone(), ffmpeg.clone());
+            let thread = std::thread::spawn(move || host.supervise(&app, &entry, tool.as_deref(), &flag));
+            self.running.lock().unwrap().insert(name, Running { entry: running, language: language.clone(), ffmpeg: ffmpeg.clone(), stop, thread });
         }
         changes
     }
@@ -374,12 +383,12 @@ impl Host {
 
     /// Fait tourner le plugin, et le relance s'il s'arrête (de plus en plus lentement s'il
     /// replante aussitôt), jusqu'à la fermeture de Pooka ou l'arrêt demandé (`stop`).
-    fn supervise<R: Runtime>(&self, app: &AppHandle<R>, entry: &Entry, stop: &AtomicBool) {
+    fn supervise<R: Runtime>(&self, app: &AppHandle<R>, entry: &Entry, ffmpeg: Option<&Path>, stop: &AtomicBool) {
         let stopped = || self.stopping.load(Ordering::Relaxed) || stop.load(Ordering::Relaxed);
         let mut delay = Duration::from_secs(2);
         while !stopped() {
             let started = Instant::now();
-            if let Err(e) = self.run(app, entry, stop) {
+            if let Err(e) = self.run(app, entry, ffmpeg, stop) {
                 log(&entry.name, &e);
             }
             if stopped() {
@@ -394,7 +403,7 @@ impl Host {
         }
     }
 
-    fn run<R: Runtime>(&self, app: &AppHandle<R>, entry: &Entry, stop: &AtomicBool) -> Result<(), String> {
+    fn run<R: Runtime>(&self, app: &AppHandle<R>, entry: &Entry, ffmpeg: Option<&Path>, stop: &AtomicBool) -> Result<(), String> {
         let name = &entry.name;
         let (program, args) = command_of(entry)?;
         let settings = serde_json::to_string(&entry.settings).map_err(|e| e.to_string())?;
@@ -408,6 +417,10 @@ impl Host {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(log_file(name).map_or_else(|_| Stdio::null(), Stdio::from));
+        match ffmpeg {
+            Some(path) => cmd.env("POOKA_FFMPEG", path),
+            None => cmd.env_remove("POOKA_FFMPEG"),
+        };
         super::platform::no_window(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| format!("lancement de {program} impossible : {e}"))?;
         let stdout = child.stdout.take().ok_or("sortie du plugin indisponible")?;
@@ -698,6 +711,12 @@ impl Host {
                 let mut providers = self.providers.lock().unwrap();
                 for kind in msg["params"]["kinds"].as_array().into_iter().flatten().filter_map(Value::as_str) {
                     providers.insert(kind.to_string(), plugin.to_string());
+                }
+                return;
+            }
+            if msg["method"] == "notifications/pooka/uses" {
+                if msg["params"]["tools"].as_array().is_some_and(|tools| tools.iter().any(|t| t == "ffmpeg")) {
+                    self.ffmpeg_users.lock().unwrap().insert(plugin.to_string());
                 }
                 return;
             }

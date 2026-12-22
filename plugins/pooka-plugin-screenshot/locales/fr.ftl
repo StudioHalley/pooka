@@ -3,6 +3,19 @@
 menu-capture = Capture d'écran
 menu-window = Capture d'écran - fenêtre
 menu-region = Capture d'écran - sélection
+menu-record = Enregistrer l'écran
+menu-record-region = Enregistrer l'écran - sélection
+menu-record-stop = Arrêter l'enregistrement
+# Pendant l'enregistrement ; { $time } : la durée, 0:12.
+record-card-title = Enregistrement… { $time }
+action-stop = Arrêter
+record-done-title = Écran enregistré
+record-done-body = { $time } · { $size }
+size-kb = { $size } ko
+size-mb = { $size } Mo
+record-failed = Enregistrement raté : { $error }
+record-no-ffmpeg = ffmpeg est introuvable (Réglages › ffmpeg)
+record-copied = Vidéo copiée.
 settings-label = Captures d'écran
 setting-dir = Dossier
 setting-dir-default = captures, à côté de config.yaml

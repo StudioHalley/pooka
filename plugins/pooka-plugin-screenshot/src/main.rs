@@ -7,6 +7,9 @@
 //! - « Capture d'écran - fenêtre » : la fenêtre au premier plan, seule, même cachée en partie
 //!   (voir `front_window`) ;
 //! - « Capture d'écran - sélection » : on encadre une zone à la souris (voir `region`).
+//! - « Enregistrer l'écran » (celui de la souris) et « Enregistrer l'écran - sélection » : en
+//!   vidéo, sous Windows, si Pooka a trouvé ffmpeg (voir `record`). Le menu et une carte arrêtent
+//!   l'enregistrement.
 //! Une carte montre ensuite la capture, avec Annoter, Ouvrir, Dossier et Copier. « Annoter » ouvre
 //! l'éditeur des captures (`pooka-annotate`, exe livré à côté du plugin) ; chaque image qu'il
 //! enregistre devient la dernière capture, montrée sur la carte. « Annoter » est aussi proposé pour
@@ -22,6 +25,8 @@
 //!                 propose de la lui retirer, et elle lui est rendue avec `off` (voir `snipping`).
 //!                 Pas sous macOS, sans touche Impr. écran.
 
+#[cfg(windows)]
+mod record;
 mod region;
 #[cfg(windows)]
 mod snipping;
@@ -41,6 +46,9 @@ use xcap::Monitor;
 
 /// Carte de la dernière capture, remplacée à chaque capture.
 const CARD: &str = "last";
+/// Carte de l'enregistrement en cours.
+#[cfg(windows)]
+const RECORDING_CARD: &str = "recording";
 /// Carte qui propose de retirer la touche Impr. écran à l'outil Capture de Windows.
 #[cfg(windows)]
 const PRINT_SCREEN_CARD: &str = "print-screen";
@@ -55,6 +63,12 @@ static PRINT_SCREEN_ITEM: Mutex<Option<&'static str>> = Mutex::new(None);
 const LOCALES: pooka_i18n::Locales = &[("fr", include_str!("../locales/fr.ftl")), ("en", include_str!("../locales/en.ftl"))];
 /// Le menu de l'avatar s'efface en fondu : on attend qu'il ait disparu de l'écran.
 const MENU_FADE: Duration = Duration::from_millis(300);
+/// La fenêtre de sélection aussi, avant d'enregistrer la zone.
+#[cfg(windows)]
+const OVERLAY_FADE: Duration = Duration::from_millis(150);
+/// À l'arrêt de Pooka, temps laissé à ffmpeg pour finir la vidéo (Pooka tue le plugin après 2 s).
+#[cfg(windows)]
+const RECORD_GRACE: Duration = Duration::from_millis(1800);
 /// Largeur de la vignette envoyée sur la carte.
 const THUMB_WIDTH: u32 = 256;
 
@@ -81,11 +95,11 @@ fn captures_dir(settings: &Value) -> PathBuf {
 }
 
 /// `nom.png`, ou `nom-2.png`… si une capture de la même seconde existe déjà.
-fn free_path(dir: &Path, stem: &str) -> PathBuf {
-    let mut path = dir.join(format!("{stem}.png"));
+fn free_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+    let mut path = dir.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while path.exists() {
-        path = dir.join(format!("{stem}-{n}.png"));
+        path = dir.join(format!("{stem}-{n}.{ext}"));
         n += 1;
     }
     path
@@ -97,7 +111,11 @@ fn thumbnail(img: &RgbaImage) -> Option<String> {
     let small = imageops::thumbnail(img, THUMB_WIDTH, height);
     let mut png = Vec::new();
     DynamicImage::ImageRgba8(small).write_to(&mut Cursor::new(&mut png), ImageFormat::Png).ok()?;
-    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+    Some(data_url(&png))
+}
+
+fn data_url(png: &[u8]) -> String {
+    format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
 /// Fige chaque écran, le principal d'abord, une fois le menu disparu (`fade` : on vient du menu,
@@ -126,7 +144,7 @@ fn stamp() -> String {
 fn save(dir: &Path, stem: &str, img: &RgbaImage) -> Result<PathBuf, String> {
     let failed = |p: &Path, e: String| t!("error-in", what = p.display().to_string(), error = e);
     std::fs::create_dir_all(dir).map_err(|e| failed(dir, e.to_string()))?;
-    let path = free_path(dir, stem);
+    let path = free_path(dir, stem, "png");
     img.save(&path).map_err(|e| failed(&path, e.to_string()))?;
     Ok(path)
 }
@@ -215,6 +233,13 @@ struct Plugin {
     dir: PathBuf,
     /// Fichiers de la dernière capture.
     last: Vec<PathBuf>,
+    /// Une sélection de zone est possible (il y a un affichage).
+    selectable: bool,
+    #[cfg(windows)]
+    ffmpeg: Option<PathBuf>,
+    /// Enregistrement en cours.
+    #[cfg(windows)]
+    recording: Option<Arc<record::Session>>,
 }
 
 impl Plugin {
@@ -235,22 +260,40 @@ impl Plugin {
             "region" => {
                 let select = select.ok_or("sélection d'une zone impossible : pas d'affichage")?;
                 let frozen = freeze(!direct).inspect_err(|e| say(&t!("capture-failed", error = e.as_str()), Some("sad")))?;
-                select.send_event(region::Select(frozen)).map_err(|_| "sélection d'une zone impossible")?;
+                select.send_event(region::Select(frozen, region::Purpose::Capture)).map_err(|_| "sélection d'une zone impossible")?;
                 Ok("Sélection d'une zone…".into())
             }
             other => Err(format!("élément inconnu : {other}")),
         }
     }
 
-    /// Zone choisie (`None` : abandon) : enregistrée, puis montrée sur la carte.
-    fn region_done(&mut self, zone: Option<RgbaImage>) {
-        let Some(zone) = zone else { return };
+    /// Zone choisie : enregistrée, puis montrée sur la carte.
+    fn region_done(&mut self, zone: RgbaImage) {
         match save(&self.dir, &format!("{}_zone", stamp()), &zone) {
             Ok(path) => {
                 let _ = self.show(vec![path], thumbnail(&zone));
             }
             Err(e) => say(&t!("capture-failed", error = e), Some("sad")),
         }
+    }
+
+    /// Éléments du menu de l'avatar ; pendant un enregistrement, l'arrêter prend la place de le
+    /// lancer (même id : un raccourci sur « Enregistrer l'écran » fait les deux).
+    fn send_menu(&self) {
+        let mut items = vec![json!({ "id": "capture", "label": t!("menu-capture") }), json!({ "id": "window", "label": t!("menu-window") })];
+        if self.selectable {
+            items.push(json!({ "id": "region", "label": t!("menu-region") }));
+        }
+        #[cfg(windows)]
+        if self.recording.is_some() {
+            items.insert(0, json!({ "id": "record", "label": t!("menu-record-stop") }));
+        } else if self.ffmpeg.is_some() {
+            items.push(json!({ "id": "record", "label": t!("menu-record") }));
+            if self.selectable {
+                items.push(json!({ "id": "record-region", "label": t!("menu-record-region") }));
+            }
+        }
+        notify("notifications/pooka/menu", json!({ "items": items }));
     }
 
     /// Carte de la dernière capture : `files`, avec la vignette du premier.
@@ -277,12 +320,41 @@ impl Plugin {
         Ok(text)
     }
 
+    /// Carte d'une vidéo : la même que celle des captures, sans Annoter.
+    #[cfg(windows)]
+    fn show_video(&mut self, path: PathBuf, seconds: u64, thumb: Option<String>) {
+        let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        let size = if bytes < 1_000_000 { t!("size-kb", size = bytes.div_ceil(1000)) } else { t!("size-mb", size = (bytes + 500_000) / 1_000_000) };
+        let card = json!({
+            "id": CARD,
+            "title": t!("record-done-title"),
+            "subtitle": path.file_name().unwrap_or_default().to_string_lossy(),
+            "body": t!("record-done-body", time = clock(seconds), size = size),
+            "image": thumb,
+            "actions": [
+                { "id": "open", "label": t!("action-open"), "icon": "open" },
+                { "id": "folder", "label": t!("action-folder"), "icon": "folder" },
+                { "id": "copy", "label": t!("action-copy"), "icon": "copy" },
+            ],
+        });
+        notify("notifications/pooka/card", json!({ "card": card, "event": true }));
+        self.last = vec![path];
+    }
+
     /// Clic sur un bouton de la carte.
     fn action(&self, action: &str) -> Result<String, String> {
         let first = self.last.first().ok_or("aucune capture")?;
         match action {
             "open" => open(first, false).map_err(|e| e.to_string())?,
             "folder" => open(first, true).map_err(|e| e.to_string())?,
+            "copy" if first.extension().is_some_and(|e| e == "mp4") => {
+                arboard::Clipboard::new()
+                    .and_then(|mut c| c.set().file_list(&[first]))
+                    .map_err(|e| t!("clipboard-error", error = e.to_string()))
+                    .inspect_err(|e| say(&t!("copy-failed", error = e.as_str()), Some("sad")))?;
+                say(&t!("record-copied"), Some("happy"));
+                return Ok(format!("{} copié dans le presse-papier.", first.display()));
+            }
             "copy" => {
                 copy(first).inspect_err(|e| say(&t!("copy-failed", error = e.as_str()), Some("sad")))?;
                 say(&t!("copied"), Some("happy"));
@@ -292,6 +364,83 @@ impl Plugin {
         }
         Ok(format!("{} ouverte.", first.display()))
     }
+}
+
+/// « Enregistrer l'écran » (`record`, l'écran où est la souris) ou « - sélection »
+/// (`record-region`, la zone est d'abord choisie dans les fenêtres de `region`) ; pendant un
+/// enregistrement, les deux l'arrêtent.
+#[cfg(windows)]
+fn record_menu(plugin: &Arc<Mutex<Plugin>>, item: &str, direct: bool, select: Option<&EventLoopProxy<region::Select>>) -> Result<String, String> {
+    if let Some(session) = &plugin.lock().unwrap().recording {
+        session.stop();
+        return Ok("Enregistrement arrêté.".into());
+    }
+    let failed = |e: &String| say(&t!("record-failed", error = e.as_str()), Some("sad"));
+    if plugin.lock().unwrap().ffmpeg.is_none() {
+        return Err(t!("record-no-ffmpeg")).inspect_err(failed);
+    }
+    if item == "record-region" {
+        let select = select.ok_or("sélection d'une zone impossible : pas d'affichage")?;
+        let frozen = freeze(!direct).inspect_err(failed)?;
+        select.send_event(region::Select(frozen, region::Purpose::Record)).map_err(|_| "sélection d'une zone impossible")?;
+        return Ok("Sélection d'une zone…".into());
+    }
+    let (x, y) = record::cursor();
+    let area = Monitor::from_point(x, y)
+        .and_then(|m| Ok(region::Area { x: m.x()?, y: m.y()?, width: m.width()?, height: m.height()? }))
+        .map_err(|e| t!("no-screens", error = e.to_string()))
+        .inspect_err(failed)?;
+    record(plugin, area, "", if direct { Duration::ZERO } else { MENU_FADE });
+    Ok("Enregistrement de l'écran.".into())
+}
+
+/// Enregistre `area` après `delay`, sur un fil à part, jusqu'à ce qu'on l'arrête ; la vidéo est
+/// ensuite montrée sur la carte.
+#[cfg(windows)]
+fn record(plugin: &Arc<Mutex<Plugin>>, area: region::Area, suffix: &str, delay: Duration) {
+    let session = Arc::new(record::Session::default());
+    let (dir, ffmpeg) = {
+        let mut p = plugin.lock().unwrap();
+        let (None, Some(ffmpeg)) = (&p.recording, p.ffmpeg.clone()) else { return };
+        p.recording = Some(session.clone());
+        p.send_menu();
+        (p.dir.clone(), ffmpeg)
+    };
+    let (plugin, suffix) = (plugin.clone(), suffix.to_string());
+    std::thread::spawn(move || {
+        std::thread::sleep(delay);
+        let path = free_path(&dir, &format!("{}{suffix}", stamp()), "mp4");
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let done = std::fs::create_dir_all(&dir).map_err(|e| t!("error-in", what = dir.display().to_string(), error = e.to_string())).and_then(|_| {
+            session.run(&ffmpeg, area, &path, |seconds| {
+                let card = json!({
+                    "id": RECORDING_CARD,
+                    "title": t!("record-card-title", time = clock(seconds)),
+                    "subtitle": name,
+                    "display": "always",
+                    "actions": [{ "id": "stop", "label": t!("action-stop") }],
+                });
+                notify("notifications/pooka/card", json!({ "card": card }));
+            })
+        });
+        notify("notifications/pooka/card", json!({ "card": { "id": RECORDING_CARD, "remove": true } }));
+        let thumb = matches!(done, Ok(Some(_))).then(|| record::frame(&ffmpeg, &path)).flatten().map(|png| data_url(&png));
+        let mut p = plugin.lock().unwrap();
+        p.recording = None;
+        p.send_menu();
+        match done {
+            Ok(Some(seconds)) => p.show_video(path, seconds, thumb),
+            Ok(None) => {}
+            Err(e) => say(&t!("record-failed", error = e), Some("sad")),
+        }
+    });
+}
+
+/// Une durée : `0:07`, `12:30`, `1:02:03`.
+#[cfg(windows)]
+fn clock(seconds: u64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
 }
 
 /// « Annoter » : l'éditeur s'ouvre sur `image`, sinon sur la dernière capture (l'écran principal,
@@ -434,6 +583,13 @@ fn serve(plugin: &Arc<Mutex<Plugin>>, select: Option<EventLoopProxy<region::Sele
                 tool_result(match params["name"].as_str().unwrap_or_default() {
                     #[cfg(windows)]
                     "pooka_action" if args["card"] == PRINT_SCREEN_CARD => print_screen_answer(action),
+                    #[cfg(windows)]
+                    "pooka_action" if args["card"] == RECORDING_CARD => {
+                        if let Some(session) = &plugin.lock().unwrap().recording {
+                            session.stop();
+                        }
+                        Ok("Enregistrement arrêté.".into())
+                    }
                     "pooka_action" if action == "annotate" => annotate(plugin, None),
                     // Une image déposée sur l'avatar.
                     "pooka_files" if action == "annotate" => {
@@ -445,7 +601,12 @@ fn serve(plugin: &Arc<Mutex<Plugin>>, select: Option<EventLoopProxy<region::Sele
                         // aucun menu ouvert.
                         let flag = |key: &str| args[key].as_bool().unwrap_or(false);
                         let item = args["item"].as_str().unwrap_or_default();
-                        plugin.lock().unwrap().menu(item, flag("hotkey") || flag("gesture"), select.as_ref())
+                        let direct = flag("hotkey") || flag("gesture");
+                        match item {
+                            #[cfg(windows)]
+                            "record" | "record-region" => record_menu(plugin, item, direct, select.as_ref()),
+                            _ => plugin.lock().unwrap().menu(item, direct, select.as_ref()),
+                        }
                     }
                     "pooka_action" => plugin.lock().unwrap().action(action),
                     other => Err(format!("outil inconnu : {other}")),
@@ -459,7 +620,19 @@ fn serve(plugin: &Arc<Mutex<Plugin>>, select: Option<EventLoopProxy<region::Sele
         };
         send(json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
-    // Entrée fermée : Pooka s'est arrêté (le fil principal, lui, attend des sélections).
+    // Entrée fermée : Pooka s'est arrêté (le fil principal, lui, attend des sélections). Une vidéo
+    // en cours est d'abord finie, pour qu'elle se lise.
+    #[cfg(windows)]
+    {
+        let session = plugin.lock().unwrap().recording.clone();
+        if let Some(session) = session {
+            session.stop();
+            let limit = std::time::Instant::now() + RECORD_GRACE;
+            while plugin.lock().unwrap().recording.is_some() && std::time::Instant::now() < limit {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
     std::process::exit(0);
 }
 
@@ -478,15 +651,23 @@ fn main() {
     }
     notify("notifications/pooka/settings", json!({ "label": t!("settings-label"), "items": setting_items }));
     let settings: Value = std::env::var("POOKA_PLUGIN_SETTINGS").ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let plugin = Arc::new(Mutex::new(Plugin { dir: captures_dir(&settings), last: Vec::new() }));
     // Les fenêtres de la sélection vivent dans le fil principal (exigé sous macOS) : les requêtes de
     // Pooka sont lues à côté. Sans affichage (Linux sans X11), seule la capture entière reste.
     let event_loop = EventLoop::<region::Select>::with_user_event().build().inspect_err(|e| eprintln!("sélection d'une zone indisponible : {e}")).ok();
-    let mut items = vec![json!({ "id": "capture", "label": t!("menu-capture") }), json!({ "id": "window", "label": t!("menu-window") })];
-    if event_loop.is_some() {
-        items.push(json!({ "id": "region", "label": t!("menu-region") }));
-    }
-    notify("notifications/pooka/menu", json!({ "items": items }));
+    let plugin = Plugin {
+        dir: captures_dir(&settings),
+        last: Vec::new(),
+        selectable: event_loop.is_some(),
+        #[cfg(windows)]
+        ffmpeg: record::ffmpeg(),
+        #[cfg(windows)]
+        recording: None,
+    };
+    plugin.send_menu();
+    let plugin = Arc::new(Mutex::new(plugin));
+    // Relancé si le chemin de ffmpeg change : ses éléments de menu en dépendent.
+    #[cfg(windows)]
+    notify("notifications/pooka/uses", json!({ "tools": ["ffmpeg"] }));
     // Une image déposée sur l'avatar s'annote aussi (formats que l'éditeur sait lire).
     notify("notifications/pooka/files", json!({ "items": [
         { "id": "annotate", "label": t!("action-annotate"), "ext": ["png", "jpg", "jpeg"], "single": true },
@@ -503,7 +684,12 @@ fn main() {
     let proxy = event_loop.create_proxy();
     let reader = plugin.clone();
     std::thread::spawn(move || serve(&reader, Some(proxy)));
-    let done: region::Done = Box::new(move |zone| plugin.lock().unwrap().region_done(zone));
+    let done: region::Done = Box::new(move |zone| match zone {
+        #[cfg(windows)]
+        Some(zone) if zone.purpose == region::Purpose::Record => record(&plugin, zone.area, "_zone", OVERLAY_FADE),
+        Some(zone) => plugin.lock().unwrap().region_done(zone.image),
+        None => {}
+    });
     if let Err(e) = event_loop.run_app(&mut region::Overlay::new(done)) {
         eprintln!("sélection d'une zone : {e}");
     }
@@ -511,6 +697,12 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn durees() {
+        assert_eq!([7, 750, 3723].map(super::clock), ["0:07", "12:30", "1:02:03"]);
+    }
+
     #[test]
     fn langues_completes() {
         let problems = pooka_i18n::check_crate(super::LOCALES, env!("CARGO_MANIFEST_DIR"), &[]);

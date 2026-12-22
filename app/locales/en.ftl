@@ -68,6 +68,11 @@ updates-stable = Stable
 updates-beta = Beta
 updates-off = Off
 setting-animations = Character animations
+setting-ffmpeg = ffmpeg
+setting-ffmpeg-help = Free program some plugins use, to record the screen for instance. Path of the executable or of its folder; empty: the one in the PATH.
+# In place of ffmpeg's path, in the menu.
+ffmpeg-missing = not found
+ffmpeg-not-found = I can't find ffmpeg here: { $path }
 setting-gravity = Gravity mode
 setting-walk = Walk mode
 setting-teleport = Teleport mode

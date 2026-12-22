@@ -74,6 +74,7 @@ Le plugin reçoit dans son environnement :
 | `POOKA_PLUGIN_SETTINGS` | Ses réglages en JSON : les clés de son entrée autres que `name`, `command`, `plugin`, `args`, `enabled`. Jamais sur la ligne de commande, où un jeton se verrait. |
 | `POOKA_PLUGIN_DATA` | Un dossier à lui (`data/<nom>/`, à côté de config.yaml) pour garder un état d'un lancement à l'autre. |
 | `POOKA_LANG` | La langue de l'interface (`fr`, `en`…), dans laquelle il écrit ses libellés, cartes et bulles. |
+| `POOKA_FFMPEG` | Le chemin complet de ffmpeg : clé `ffmpeg` de config.yaml, sinon celui du PATH. Absente s'il est introuvable : ne pas proposer alors ce qui en a besoin. |
 
 ## Ce que le plugin envoie
 
@@ -95,6 +96,7 @@ Toutes sont des notifications (`{"jsonrpc": "2.0", "method": "…", "params": {�
 | `notifications/pooka/event` | `{ type, data }` | Publier un événement de contexte (`window.focus`, `activity.away`…), visible dans le Journal et transmis aux plugins abonnés. Seulement les changements, pas de mesure en continu. |
 | `notifications/pooka/subscribe` | `{ types: ["activity.*", "window.focus"] }` | Recevoir des événements des autres (`*` : tous). Pooka envoie aussitôt l'état courant, puis chaque nouvel événement. |
 | `notifications/pooka/provides` | `{ kinds: ["terminal"] }` | Fournir un service à Pooka (voir `pooka_run`). |
+| `notifications/pooka/uses` | `{ tools: ["ffmpeg"] }` | Dire qu'il se sert de ffmpeg (`POOKA_FFMPEG`) : Pooka le relance quand son chemin change. |
 | `notifications/pooka/menu_watch` | `{ plugins: [nom…] }` | Relayer ailleurs le menu d'autres plugins (une télécommande sur le téléphone, par exemple). Pooka lui envoie aussitôt, puis à chaque changement, `notifications/pooka/menu_items` `{ plugins: [{ plugin, items }] }` : les éléments de menu de ces plugins-là, jamais ceux du cœur (Raccourcis, Réglages, Quitter…). |
 | `notifications/pooka/menu_choose` | `{ plugin, item }` | Choisir un de ces éléments relayés, comme dans le menu de l'avatar ; refusé s'il ne fait pas partie de ce qui lui a été envoyé. |
 | `notifications/pooka/chat_connector` | `{ label }` | Se déclarer **connecteur de chat** : il a son onglet dans la fenêtre du terminal, sous ce nom, avec ses discussions. Le cœur garde les discussions ; le plugin reçoit chacune en entier par `pooka_chat` et répond par `notifications/pooka/chat`. |

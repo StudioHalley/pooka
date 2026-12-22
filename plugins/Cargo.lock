@@ -3936,6 +3936,7 @@ dependencies = [
  "pooka-i18n",
  "serde_json",
  "softbuffer",
+ "windows 0.62.2",
  "winit",
  "winreg 0.56.0",
  "xcap",

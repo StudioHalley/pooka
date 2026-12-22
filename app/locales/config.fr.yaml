@@ -32,12 +32,13 @@
 # teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
 # double_click: react      # double-clic sur l'avatar : react (une réaction), ou un élément du menu,
                            # à choisir dans Réglages › Double-clic
+# ffmpeg: C:/ffmpeg/bin    # pour enregistrer l'écran ; absent : celui du PATH
 # language: auto           # fr, en… ; auto : celle du système
 
 # Plugins : chacun ajoute quelque chose à pooka. Réglages › Plugins les active ou les coupe ; un
 # plugin coupé garde ici son entrée et ses réglages (enabled: false).
 plugins:
-  - name: pooka-plugin-screenshot      # captures d'écran, à annoter
+  - name: pooka-plugin-screenshot      # captures d'écran, à annoter ; vidéo de l'écran (ffmpeg)
   - name: pooka-plugin-files           # que faire des fichiers déposés sur l'avatar
   - name: pooka-plugin-terminal        # un terminal à côté de l'avatar
 #  - name: pooka-plugin-notifications  # Windows : les notifications du système, en bulles

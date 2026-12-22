@@ -83,6 +83,7 @@ gravity: false           # true : petit, il tombe et se pose sur les fenêtres e
 walk: false              # en mode gravité, true : il se promène
 teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
 double_click: react      # ou un élément du menu, choisi dans Réglages › Double-clic
+ffmpeg: C:/ffmpeg/bin    # pour enregistrer l'écran ; absent : celui du PATH
 
 plugins:
   - name: pooka-plugin-screenshot
@@ -158,7 +159,7 @@ chemin complet de `pooka-mcp` :
 
 | Plugin | Ce qu'il ajoute |
 |---|---|
-| `pooka-plugin-screenshot` | captures de chaque écran, de la fenêtre au premier plan ou d'une zone choisie ; la touche Impr. écran ; un éditeur pour recadrer et ajouter flèches, texte, cadres, surligneur, flou et pastilles numérotées |
+| `pooka-plugin-screenshot` | captures de chaque écran, de la fenêtre au premier plan ou d'une zone choisie ; la touche Impr. écran ; l'enregistrement de l'écran en vidéo (Windows, avec ffmpeg) ; un éditeur pour recadrer et ajouter flèches, texte, cadres, surligneur, flou et pastilles numérotées |
 | `pooka-plugin-files` | des actions pour les fichiers déposés sur le personnage : zip, Markdown en HTML, images en PDF, historique git |
 | `pooka-plugin-terminal` | une fenêtre de terminal, normale, en petit à côté du personnage, ou ancrée en bas de l'écran ; plusieurs terminaux en onglets |
 | `pooka-plugin-chat` | un onglet de chat par serveur dans la fenêtre du terminal, branché sur un serveur compatible OpenAI (Ollama, vLLM, LM Studio…) : discussions gardées, fichiers joints, réponse en flux ([mode d'emploi](plugins/pooka-plugin-chat/README.md)) |

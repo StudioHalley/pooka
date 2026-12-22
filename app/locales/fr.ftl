@@ -68,6 +68,11 @@ updates-stable = Stables
 updates-beta = Bêta
 updates-off = Désactivées
 setting-animations = Animations du personnage
+setting-ffmpeg = ffmpeg
+setting-ffmpeg-help = Programme libre dont se servent des plugins, pour enregistrer l'écran par exemple. Chemin de l'exécutable ou de son dossier ; vide : celui du PATH.
+# À la place du chemin de ffmpeg, dans le menu.
+ffmpeg-missing = introuvable
+ffmpeg-not-found = Je ne trouve pas ffmpeg ici : { $path }
 setting-gravity = Mode gravité
 setting-walk = Mode marche
 setting-teleport = Mode téléportation

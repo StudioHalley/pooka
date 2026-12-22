@@ -3,6 +3,19 @@
 menu-capture = Screenshot
 menu-window = Screenshot - window
 menu-region = Screenshot - selection
+menu-record = Record the screen
+menu-record-region = Record the screen - selection
+menu-record-stop = Stop recording
+# While recording; { $time }: the duration, 0:12.
+record-card-title = Recording… { $time }
+action-stop = Stop
+record-done-title = Screen recorded
+record-done-body = { $time } · { $size }
+size-kb = { $size } KB
+size-mb = { $size } MB
+record-failed = Recording failed: { $error }
+record-no-ffmpeg = ffmpeg was not found (Settings › ffmpeg)
+record-copied = Video copied.
 settings-label = Screenshots
 setting-dir = Folder
 setting-dir-default = captures, next to config.yaml

@@ -32,12 +32,13 @@
 # teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
 # double_click: react      # double-click on the avatar: react (a reaction), or a menu item,
                            # to pick in Settings › Double-click
+# ffmpeg: C:/ffmpeg/bin    # to record the screen; absent: the one in the PATH
 # language: auto           # fr, en…; auto: the system's
 
 # Plugins: each one adds something to pooka. Settings › Plugins turns them on or off; a plugin
 # turned off keeps its entry and settings here (enabled: false).
 plugins:
-  - name: pooka-plugin-screenshot      # screenshots, to annotate
+  - name: pooka-plugin-screenshot      # screenshots, to annotate; screen video (ffmpeg)
   - name: pooka-plugin-files           # what to do with files dropped on the avatar
   - name: pooka-plugin-terminal        # a terminal next to the avatar
 #  - name: pooka-plugin-notifications  # Windows: system notifications, as speech bubbles

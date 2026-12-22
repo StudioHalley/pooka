@@ -34,16 +34,43 @@ pub struct Frozen {
     pub image: RgbaImage,
 }
 
-/// Demande de sélection, envoyée au fil principal.
-pub struct Select(pub Vec<Frozen>);
+/// Un rectangle du bureau, en pixels physiques.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
 
-/// Fin de la sélection : l'image de la zone, ou `None` si elle est abandonnée.
-pub type Done = Box<dyn FnMut(Option<RgbaImage>)>;
+/// Ce qu'on fera de la zone.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Purpose {
+    Capture,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Record,
+}
+
+/// Demande de sélection, envoyée au fil principal.
+pub struct Select(pub Vec<Frozen>, pub Purpose);
+
+/// La zone choisie : son image figée, et sa place sur le bureau.
+pub struct Zone {
+    pub image: RgbaImage,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub area: Area,
+    pub purpose: Purpose,
+}
+
+/// Fin de la sélection : la zone, ou `None` si elle est abandonnée.
+pub type Done = Box<dyn FnMut(Option<Zone>)>;
 
 struct Screen {
     window: Rc<Window>,
     surface: softbuffer::Surface<Rc<Window>, Rc<Window>>,
     image: RgbaImage,
+    /// Coin de l'écran sur le bureau.
+    origin: (i32, i32),
     /// L'image aux dimensions de la fenêtre (`size`), en couleurs et assombrie (0RGB).
     bright: Vec<u32>,
     dim: Vec<u32>,
@@ -61,12 +88,13 @@ struct Drag {
 pub struct Overlay {
     screens: Vec<Screen>,
     drag: Option<Drag>,
+    purpose: Purpose,
     done: Done,
 }
 
 impl Overlay {
     pub fn new(done: Done) -> Self {
-        Overlay { screens: Vec::new(), drag: None, done }
+        Overlay { screens: Vec::new(), drag: None, purpose: Purpose::Capture, done }
     }
 
     fn open(&mut self, el: &ActiveEventLoop, frozen: Vec<Frozen>) -> Result<(), String> {
@@ -92,7 +120,7 @@ impl Overlay {
             window.set_cursor(CursorIcon::Crosshair);
             let context = softbuffer::Context::new(window.clone()).map_err(|e| e.to_string())?;
             let surface = softbuffer::Surface::new(&context, window.clone()).map_err(|e| e.to_string())?;
-            self.screens.push(Screen { window, surface, image: f.image, bright: Vec::new(), dim: Vec::new(), size: (0, 0), cursor: None });
+            self.screens.push(Screen { window, surface, image: f.image, origin: (f.x, f.y), bright: Vec::new(), dim: Vec::new(), size: (0, 0), cursor: None });
         }
         if self.screens.is_empty() {
             return Err("écrans introuvables".into());
@@ -107,7 +135,7 @@ impl Overlay {
     }
 
     /// Ferme les fenêtres et rend la zone choisie (ou rien).
-    fn finish(&mut self, zone: Option<RgbaImage>) {
+    fn finish(&mut self, zone: Option<Zone>) {
         self.screens.clear();
         self.drag = None;
         (self.done)(zone);
@@ -124,14 +152,18 @@ impl Overlay {
     }
 
     /// La zone choisie, prise dans l'image figée (la fenêtre peut ne pas avoir sa taille).
-    fn crop(&self, i: usize, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> RgbaImage {
+    fn crop(&self, i: usize, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Zone {
         let s = &self.screens[i];
         let (sx, sy) = (s.image.width() as f64 / s.size.0 as f64, s.image.height() as f64 / s.size.1 as f64);
         let x = (x0 as f64 * sx).round() as u32;
         let y = (y0 as f64 * sy).round() as u32;
         let w = (((x1 - x0) as f64 * sx).round() as u32).min(s.image.width() - x).max(1);
         let h = (((y1 - y0) as f64 * sy).round() as u32).min(s.image.height() - y).max(1);
-        imageops::crop_imm(&s.image, x, y, w, h).to_image()
+        Zone {
+            image: imageops::crop_imm(&s.image, x, y, w, h).to_image(),
+            area: Area { x: s.origin.0 + x as i32, y: s.origin.1 + y as i32, width: w, height: h },
+            purpose: self.purpose,
+        }
     }
 
     fn draw(&mut self, i: usize) {
@@ -193,11 +225,12 @@ fn fit(image: &RgbaImage, w: u32, h: u32) -> (Vec<u32>, Vec<u32>) {
 impl ApplicationHandler<Select> for Overlay {
     fn resumed(&mut self, _: &ActiveEventLoop) {}
 
-    fn user_event(&mut self, el: &ActiveEventLoop, Select(frozen): Select) {
+    fn user_event(&mut self, el: &ActiveEventLoop, Select(frozen, purpose): Select) {
         // Une sélection à la fois : la nouvelle demande remplace celle en cours.
         if !self.screens.is_empty() {
             self.finish(None);
         }
+        self.purpose = purpose;
         if let Err(e) = self.open(el, frozen) {
             eprintln!("sélection d'une zone : {e}");
             self.finish(None);
@@ -230,8 +263,8 @@ impl ApplicationHandler<Select> for Overlay {
                 let Some(screen) = self.drag.as_ref().map(|d| d.screen) else { return };
                 match self.zone(screen).filter(|&(x0, y0, x1, y1)| x1 - x0 >= MIN_SIZE && y1 - y0 >= MIN_SIZE) {
                     Some(zone) => {
-                        let image = self.crop(screen, zone);
-                        self.finish(Some(image));
+                        let zone = self.crop(screen, zone);
+                        self.finish(Some(zone));
                     }
                     None => {
                         self.drag = None;

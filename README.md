@@ -78,6 +78,7 @@ gravity: false           # true: small, it falls and lands on windows and the ta
 walk: false              # in gravity mode, true: it walks around
 teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
 double_click: react      # or a menu item, picked in Settings › Double-click
+ffmpeg: C:/ffmpeg/bin    # to record the screen; absent: the one in the PATH
 
 plugins:
   - name: pooka-plugin-screenshot
@@ -153,7 +154,7 @@ of `pooka-mcp`:
 
 | Plugin | What it adds |
 |---|---|
-| `pooka-plugin-screenshot` | screenshots of every screen, of the front window or of a selected area; the Print Screen key; an editor to crop and add arrows, text, boxes, highlights, blur and numbered steps |
+| `pooka-plugin-screenshot` | screenshots of every screen, of the front window or of a selected area; the Print Screen key; screen recording to video (Windows, with ffmpeg); an editor to crop and add arrows, text, boxes, highlights, blur and numbered steps |
 | `pooka-plugin-files` | actions for files dropped on the character: zip, Markdown to HTML, images to PDF, git history |
 | `pooka-plugin-terminal` | a terminal window, normal, small next to the character, or docked at the bottom of the screen; several terminals in tabs |
 | `pooka-plugin-chat` | a chat tab per server in the terminal window, connected to an OpenAI-compatible server (Ollama, vLLM, LM Studio…): saved conversations, attached files, streamed answers ([guide, in French](plugins/pooka-plugin-chat/README.md)) |

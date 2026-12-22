@@ -19,3 +19,5 @@ xcap = "0.9.8"
 # Touche Impr. écran : le réglage de Windows qui la garde pour son outil Capture (snipping.rs).
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
+# Enregistrement de l'écran (record.rs) : écrans de chaque carte graphique, ffmpeg fermé avec le plugin.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
