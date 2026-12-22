@@ -210,6 +210,42 @@ terminal-mode-mini = Mini
 terminal-mode-mini-help = Small window stuck to the avatar, above the others: they move together
 terminal-mode-dock = Dock
 terminal-mode-dock-help = Panel at the bottom of the screen, above the taskbar; drag its top edge to change its height
+
+# Tabs of the terminal window.
+tab-terminal = Terminal
+# When there are several: their rank in the bar.
+tab-terminal-n = Terminal { $n }
+tab-new-terminal = New terminal
+tab-close-terminal = Close this terminal (its shell stops)
+tab-chat = Chat
+
+# Chat tab: the list of chats, the open chat, the input.
+chat-new = New chat
+chat-new-title = New chat
+chat-search = Search
+chat-side-toggle = Show or hide chats
+chat-untitled = Untitled
+chat-just-now = just now
+chat-delete = Delete
+chat-delete-confirm = Delete?
+chat-no-match = No chat found
+chat-no-conversations = No chats yet
+chat-attach = Attach files
+chat-remove-file = Remove
+chat-placeholder = Write a message…
+chat-send = Send (Enter; Shift+Enter for a new line)
+chat-stop = Stop the answer
+chat-copy = Copy
+chat-empty-title = What shall we talk about?
+chat-empty = Type below; "+" attaches files, or drop them here.
+chat-no-connector-title = No connector
+chat-no-connector = Add a chat plugin (Ollama or another OpenAI-compatible server) to the plugins of config.yaml.
+chat-error = The answer failed: { $error }
+chat-connector-missing = The connector "{ $connector }" is not running: check its settings and the Settings › Plugins menu.
+chat-connector-stopped = The connector stopped during the answer.
+chat-busy = An answer is already in progress in this chat.
+chat-file-too-big = "{ $name }" is too big (at most { $max } MB).
+chat-pick-connector = Connector of the new chat
 window-minimize = Minimize
 window-maximize = Maximize
 window-close = Close (the shell keeps running)

@@ -101,6 +101,7 @@
 //!   Pooka lui confie alors ce genre de travail (un élément `terminal:` du menu de config.yaml) par
 //!   l'outil `pooka_run`, `{ kind, command }`.
 //! - Terminal (plugin qui fournit `terminal`) : voir `terminal`.
+//! - Connecteur de chat (`notifications/pooka/chat_connector`, outil `pooka_chat`) : voir `chat`.
 //! - Le plugin s'arrête quand son entrée se ferme (tué après `STOP_GRACE`) ; Pooka le relance
 //!   s'il plante.
 //! - Sa sortie d'erreur va dans `logs/<nom>.log`, à côté de config.yaml.
@@ -351,6 +352,7 @@ impl Host {
         self.menu_watchers.lock().unwrap().remove(name);
         self.drop_hotkeys(app, name);
         self.file_actions.lock().unwrap().remove(name);
+        super::chat::gone(app, name);
         if self.menus.lock().unwrap().remove(name).is_some() {
             super::refresh_tray(app);
             self.send_menus();
@@ -455,6 +457,16 @@ impl Host {
     fn request(&self, plugin: &str, method: &str, params: Value) {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.send(plugin, json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+    }
+
+    /// Appel d'un outil du plugin, sans attendre sa réponse.
+    pub fn call(&self, plugin: &str, tool: &str, arguments: Value) {
+        self.request(plugin, "tools/call", json!({ "name": tool, "arguments": arguments }));
+    }
+
+    /// Notification au plugin.
+    pub fn notify(&self, plugin: &str, method: &str, params: Value) {
+        self.send(plugin, json!({ "jsonrpc": "2.0", "method": method, "params": params }));
     }
 
     /// Clic sur un bouton d'une carte du plugin.
@@ -779,6 +791,8 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
             }
         }
         Some("notifications/pooka/terminal") => super::terminal::notified(app, &msg["params"]),
+        Some("notifications/pooka/chat_connector") => super::chat::connector(app, plugin, &msg["params"]),
+        Some("notifications/pooka/chat") => super::chat::notified(app, plugin, &msg["params"]),
         Some("notifications/pooka/command") => match serde_json::from_value::<super::Command>(msg["params"].clone()) {
             Ok(mut cmd) => {
                 if let super::Command::Mood { from, .. } = &mut cmd {

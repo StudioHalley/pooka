@@ -8,6 +8,9 @@ l'avatar.
 - Un élément `terminal:` de la section `menu:` de `config.yaml` tape sa commande dans le shell et
   ouvre la fenêtre.
 - Fermer la fenêtre la cache seulement : le shell continue, on le retrouve tel quel.
+- Plusieurs terminaux : le **+** de la barre en ouvre un autre, dans son onglet, avec son
+  propre shell ; le × de l'onglet (ou un clic du milieu) le ferme et arrête son shell. Le premier
+  reste : c'est lui qui reçoit les commandes du menu.
 - Si le shell se termine (`exit`), une touche en relance un.
 - Ctrl+C copie le texte sélectionné ; sans sélection, il interrompt la commande comme d'habitude.
 

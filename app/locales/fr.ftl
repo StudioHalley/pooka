@@ -213,6 +213,42 @@ terminal-mode-mini = Mini
 terminal-mode-mini-help = Petite fenêtre collée à l'avatar, au-dessus des autres : ils se déplacent ensemble
 terminal-mode-dock = Dock
 terminal-mode-dock-help = Panneau en bas de l'écran, au-dessus de la barre des tâches ; sa hauteur se règle par son bord du haut
+
+# Onglets de la fenêtre du terminal.
+tab-terminal = Terminal
+# Quand il y en a plusieurs : leur rang dans la barre.
+tab-terminal-n = Terminal { $n }
+tab-new-terminal = Nouveau terminal
+tab-close-terminal = Fermer ce terminal (son shell s'arrête)
+tab-chat = Chat
+
+# Onglet Chat : la liste des discussions, la discussion ouverte, la saisie.
+chat-new = Nouvelle discussion
+chat-new-title = Nouvelle discussion
+chat-search = Rechercher
+chat-side-toggle = Afficher ou cacher les discussions
+chat-untitled = Sans titre
+chat-just-now = à l'instant
+chat-delete = Supprimer
+chat-delete-confirm = Supprimer ?
+chat-no-match = Aucune discussion trouvée
+chat-no-conversations = Pas encore de discussion
+chat-attach = Joindre des fichiers
+chat-remove-file = Retirer
+chat-placeholder = Écris un message…
+chat-send = Envoyer (Entrée ; Maj+Entrée va à la ligne)
+chat-stop = Arrêter la réponse
+chat-copy = Copier
+chat-empty-title = De quoi parle-t-on ?
+chat-empty = Écris en bas ; « + » joint des fichiers, ou dépose-les ici.
+chat-no-connector-title = Aucun connecteur
+chat-no-connector = Ajoute un plugin de chat (Ollama ou un autre serveur compatible OpenAI) aux plugins de config.yaml.
+chat-error = La réponse a échoué : { $error }
+chat-connector-missing = Le connecteur « { $connector } » ne tourne pas : vérifie ses réglages et le menu Réglages › Plugins.
+chat-connector-stopped = Le connecteur s'est arrêté pendant la réponse.
+chat-busy = Une réponse est déjà en cours dans cette discussion.
+chat-file-too-big = « { $name } » est trop gros (au plus { $max } Mo).
+chat-pick-connector = Connecteur de la nouvelle discussion
 window-minimize = Réduire
 window-maximize = Agrandir
 window-close = Fermer (le shell continue)

@@ -1,0 +1,511 @@
+/* Onglet Chat de la fenêtre du terminal (chat.ts) : la liste des discussions à gauche, étroite et
+   repliable (par-dessus la discussion dans la fenêtre mini), la discussion à droite, la saisie en bas.
+   Les couleurs viennent du thème, chargé par terminal.css. */
+
+:root {
+  /* Largeur du texte de la discussion : au-delà, les lignes deviennent difficiles à suivre. */
+  --chat-measure: 760px;
+  --chat-side: 210px;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+
+#chat {
+  position: absolute;
+  inset: var(--bar) 0 0 0;
+  display: flex;
+  font-size: 13px;
+  user-select: text;
+  /* Barres de défilement et champs sombres, comme le reste. */
+  color-scheme: dark;
+}
+#chat svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#chat button {
+  font: inherit;
+  color: inherit;
+}
+#chat .icon {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+#chat .icon:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* --- Liste des discussions --- */
+
+#chat-side {
+  width: var(--chat-side);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px 8px 8px;
+  background: var(--bar-bg);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+#chat.side-hidden #chat-side {
+  display: none;
+}
+/* Mini : la liste s'ouvre par-dessus la discussion. */
+body[data-mode="mini"] #chat-side {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 190px;
+  z-index: 2;
+  box-shadow: var(--shadow);
+}
+#chat-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  cursor: pointer;
+  text-align: left;
+}
+#chat-new:hover {
+  background: var(--surface-hover);
+}
+#chat-search {
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+#chat-search:focus {
+  border-color: var(--accent);
+}
+#chat-list {
+  flex: 1;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+#chat-list li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+#chat-list li:hover {
+  background: var(--surface-hover);
+}
+#chat-list li.active {
+  background: var(--surface-raised);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+#chat-list li.none {
+  color: var(--fg-faint);
+  cursor: default;
+  background: none;
+}
+#chat-list .title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-right: 18px;
+}
+#chat-list .when {
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+#chat-list .delete {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  display: none;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-faint);
+  cursor: pointer;
+}
+#chat-list .delete svg {
+  width: 14px;
+  height: 14px;
+}
+#chat-list li:hover .delete,
+#chat-list .delete.confirm {
+  display: block;
+}
+#chat-list .delete:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
+#chat-list .delete.confirm {
+  padding: 1px 6px;
+  font-size: 11px;
+  background: var(--error);
+  color: #fff;
+}
+
+/* --- Discussion --- */
+
+#chat-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#chat-head {
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+#chat-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+#chat-connector:not(:empty) {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+#chat-connector.missing {
+  text-decoration: line-through;
+  color: var(--fg-faint);
+}
+#chat-connector-pick {
+  max-width: 40%;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--fg);
+  font: 11px var(--font);
+  outline: none;
+}
+#chat-connector-pick[hidden] {
+  display: none;
+}
+#chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px 8px;
+}
+.msg {
+  max-width: var(--chat-measure);
+  margin: 0 auto 16px;
+  line-height: 1.5;
+}
+.msg.user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.msg.user .bubble {
+  max-width: 80%;
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: rgb(61 111 242 / 0.22);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg.error {
+  padding: 7px 12px;
+  border-radius: var(--radius-small);
+  background: rgb(229 83 75 / 0.12);
+  color: var(--error);
+}
+.msg.assistant {
+  position: relative;
+}
+.msg.assistant .body {
+  overflow-wrap: anywhere;
+}
+.msg.assistant .body > :first-child {
+  margin-top: 0;
+}
+.msg.assistant .body > :last-child {
+  margin-bottom: 0;
+}
+.msg p,
+.msg ul,
+.msg ol {
+  margin: 0 0 8px;
+}
+.msg ul,
+.msg ol {
+  padding-left: 22px;
+}
+.msg h4 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+.msg code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  font: 12px var(--mono);
+}
+.msg pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--bar-bg);
+  overflow-x: auto;
+}
+.msg pre code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+/* La réponse en cours : un curseur au bout du texte, ou seul tant que rien n'est arrivé. */
+.msg.streaming .body:empty::after,
+.msg.streaming .body > p:last-child::after,
+.msg.streaming .body > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent-soft);
+  animation: chat-caret 1s steps(1) infinite;
+}
+@keyframes chat-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.msg .tools {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.msg:hover .tools {
+  opacity: 1;
+}
+.msg .tools button {
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-faint);
+  cursor: pointer;
+}
+.msg .tools button:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
+.msg .tools .done {
+  color: var(--ok);
+}
+.empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--fg-faint);
+}
+.empty-title {
+  font-size: 15px;
+  color: var(--fg-dim);
+}
+
+/* --- Fichiers joints (dans la saisie et dans les messages envoyés) --- */
+
+#chat-files,
+.msg .files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#chat-files {
+  padding: 6px 6px 0;
+}
+#chat-files[hidden] {
+  display: none;
+}
+.msg .files {
+  justify-content: flex-end;
+  max-width: 80%;
+}
+li.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 4px 3px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  font-size: 12px;
+}
+.msg li.file {
+  padding-right: 8px;
+}
+li.file svg {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-dim);
+}
+li.file .name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+li.file .size {
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+li.file .remove {
+  display: grid;
+  padding: 1px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-faint);
+  cursor: pointer;
+}
+li.file .remove:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
+
+/* --- Saisie --- */
+
+#chat-composer {
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--chat-measure) + 24px);
+  margin: 0 auto;
+  padding: 4px 12px 12px;
+  box-sizing: border-box;
+}
+#chat-composer > :not(input) {
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+}
+#chat-files {
+  border-bottom: 0 !important;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+#chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 5px;
+  border-radius: var(--radius);
+}
+#chat-files:not([hidden]) + #chat-row {
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+#chat-composer:focus-within > :not(input) {
+  border-color: rgb(61 111 242 / 0.7);
+}
+#chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 4px;
+  box-sizing: border-box;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow-y: hidden;
+  background: transparent;
+  color: var(--fg);
+  font: 13px/20px var(--font);
+}
+#chat-input::placeholder {
+  color: var(--fg-faint);
+}
+#chat-attach {
+  border-radius: 50% !important;
+}
+#chat-send {
+  border-radius: 50% !important;
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+}
+#chat-send:disabled {
+  background: var(--surface-hover) !important;
+  color: var(--fg-faint) !important;
+  cursor: default;
+}
+#chat-send .stop,
+#chat-composer.busy #chat-send .send {
+  display: none;
+}
+#chat-composer.busy #chat-send .stop {
+  display: block;
+  fill: currentColor;
+}
+/* Fichiers glissés au-dessus de la discussion. */
+#chat-main.dropping::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed var(--accent-soft);
+  border-radius: var(--radius);
+  background: rgb(61 111 242 / 0.08);
+  pointer-events: none;
+}
+
+/* Mini : tout plus serré. */
+body[data-mode="mini"] #chat {
+  font-size: 12px;
+}
+body[data-mode="mini"] #chat-head {
+  height: 28px;
+}
+body[data-mode="mini"] #chat-messages {
+  padding: 10px 10px 4px;
+}
+body[data-mode="mini"] #chat-composer {
+  padding: 2px 6px 6px;
+}

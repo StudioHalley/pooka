@@ -20,6 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 #[macro_use]
 mod relay;
 mod cards;
+mod chat;
 mod dragdrop;
 mod events;
 mod files;
@@ -2065,6 +2066,7 @@ fn main() {
         .manage(Pending(std::sync::Mutex::new(pending)))
         .manage(MenuFocus(Mutex::new(0)))
         .manage(terminal::Output::default())
+        .manage(chat::Chats::default())
         .manage(terminal::Layout::default())
         .manage(files::Dropped::default())
         .manage(events::Journal::default())
@@ -2114,11 +2116,22 @@ fn main() {
             set_avatar_size,
             resize_end,
             terminal::terminal_replay,
+            terminal::terminal_take_show,
+            terminal::terminal_open,
+            terminal::terminal_close,
             terminal::terminal_mode,
             terminal::terminal_set_mode,
             terminal::terminal_hide,
             terminal::terminal_input,
             terminal::terminal_resize,
+            chat::chat_connectors,
+            chat::chat_take_show,
+            chat::chat_list,
+            chat::chat_messages,
+            chat::chat_create,
+            chat::chat_remove,
+            chat::chat_send,
+            chat::chat_stop,
             events::debug_replay,
             events::debug_clear,
             settings::picker_data,

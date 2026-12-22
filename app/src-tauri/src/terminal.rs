@@ -1,11 +1,15 @@
 //! Fenêtre du terminal : le cœur l'affiche (xterm.js, `terminal.html`), le plugin qui fournit
 //! `terminal` tient le shell (voir `plugins`).
-//! - Sortie : notification `notifications/pooka/terminal` `{ data }` (octets en base64), gardée en
-//!   mémoire (les derniers `KEEP` octets) pour être rejouée à l'ouverture de la fenêtre ;
-//!   `{ show: true }` ouvre la fenêtre près de l'avatar.
+//! - Plusieurs terminaux, un par onglet : chaque message porte le numéro du sien (`id`, 1 quand il
+//!   manque). Le premier est toujours là ; la fenêtre en ouvre d'autres (`terminal_open`) et les
+//!   ferme (`terminal_close`, que le plugin reçoit pour arrêter le shell).
+//! - Sortie : notification `notifications/pooka/terminal` `{ id, data }` (octets en base64), gardée
+//!   en mémoire (les derniers `KEEP` octets de chaque terminal) pour être rejouée à l'ouverture de
+//!   la fenêtre ; `{ id, show: true }` ouvre la fenêtre près de l'avatar, sur cet onglet (sans `id` :
+//!   sur le dernier terminal regardé).
 //! - Entrée : les touches et la taille vont au plugin par les notifications
-//!   `notifications/pooka/terminal_input` `{ data }` et `notifications/pooka/terminal_resize`
-//!   `{ cols, rows }`.
+//!   `notifications/pooka/terminal_input` `{ id, data }` et `notifications/pooka/terminal_resize`
+//!   `{ id, cols, rows }` ; un numéro qu'il ne connaît pas lui fait démarrer un shell.
 //!
 //! Trois modes, choisis dans la barre de titre de la fenêtre (la sienne : celle du système n'a pas
 //! de place pour eux), retenus dans state.json (`terminal_mode`) :
@@ -20,7 +24,7 @@
 //! Fermer la fenêtre la cache seulement (voir `panel`) : le shell continue, et le panneau du bas
 //! rend sa place.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use pooka_i18n::t;
@@ -31,6 +35,8 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Runtime
 use super::plugins::Host;
 
 const LABEL: &str = "terminal";
+/// Le premier terminal, toujours ouvert : celui des commandes du menu.
+const MAIN: u64 = 1;
 /// Sortie gardée pour le rejeu, en octets (base64 compris).
 const KEEP: usize = 512 * 1024;
 /// Taille de la fenêtre à sa création, en pixels CSS.
@@ -47,9 +53,34 @@ const SLACK: i32 = 2;
 /// Le panneau du bas reprend sa place quand il ne bouge plus depuis ce temps.
 const DOCK_SETTLE: std::time::Duration = std::time::Duration::from_millis(400);
 
-/// Sortie du terminal : morceaux numérotés, et leur taille totale.
+/// Les terminaux ouverts et leur sortie.
+pub struct Output(Mutex<Terminals>);
+
+struct Terminals {
+    /// Numéro du dernier morceau de sortie, tous terminaux confondus.
+    seq: u64,
+    /// Sortie gardée de chaque terminal ouvert, par numéro.
+    open: BTreeMap<u64, Kept>,
+    /// Numéro du prochain terminal : jamais repris, pour que la fin d'un shell fermé ne s'affiche
+    /// pas dans un autre.
+    next: u64,
+    /// Onglet demandé à l'ouverture de la fenêtre (0 : le dernier terminal regardé), que la page
+    /// prend en se chargeant (`terminal_take_show`).
+    show: Option<u64>,
+}
+
+/// Sortie gardée d'un terminal : morceaux numérotés, et leur taille totale.
 #[derive(Default)]
-pub struct Output(Mutex<(u64, VecDeque<(u64, String)>, usize)>);
+struct Kept {
+    chunks: VecDeque<(u64, String)>,
+    size: usize,
+}
+
+impl Default for Output {
+    fn default() -> Self {
+        Output(Mutex::new(Terminals { seq: 0, open: BTreeMap::from([(MAIN, Kept::default())]), next: MAIN + 1, show: None }))
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -95,24 +126,34 @@ impl Default for Layout {
 
 /// Notification `notifications/pooka/terminal` d'un plugin.
 pub fn notified<R: Runtime>(app: &AppHandle<R>, params: &Value) {
+    let id = params["id"].as_u64();
     if let Some(data) = params["data"].as_str() {
         let chunk = {
             let state = app.state::<Output>();
-            let mut out = state.0.lock().unwrap();
-            out.0 += 1;
-            let chunk = (out.0, data.to_string());
-            out.2 += data.len();
-            out.1.push_back(chunk.clone());
-            while out.2 > KEEP {
-                let Some((_, old)) = out.1.pop_front() else { break };
-                out.2 -= old.len();
-            }
-            chunk
+            let mut guard = state.0.lock().unwrap();
+            let out = &mut *guard;
+            // La sortie d'un terminal fermé (la fin de son shell) n'a plus d'onglet.
+            out.open.get_mut(&id.unwrap_or(MAIN)).map(|kept| {
+                out.seq += 1;
+                let chunk = (out.seq, data.to_string());
+                kept.size += data.len();
+                kept.chunks.push_back(chunk.clone());
+                while kept.size > KEEP {
+                    let Some((_, old)) = kept.chunks.pop_front() else { break };
+                    kept.size -= old.len();
+                }
+                (id.unwrap_or(MAIN), chunk.0, chunk.1)
+            })
         };
-        let _ = app.emit_to(LABEL, "term_data", chunk);
+        if let Some(chunk) = chunk {
+            let _ = app.emit_to(LABEL, "term_data", chunk);
+        }
     }
     if params["show"].as_bool() == Some(true) {
+        let tab = id.unwrap_or(0);
+        app.state::<Output>().0.lock().unwrap().show = Some(tab);
         show(app);
+        let _ = app.emit_to(LABEL, "terminal_show", tab);
     }
 }
 
@@ -374,20 +415,45 @@ pub fn terminal_hide<R: Runtime>(app: AppHandle<R>) {
     super::panel::dock_icon(&app);
 }
 
-/// La sortie gardée, rejouée par la fenêtre à son ouverture.
+/// Les terminaux ouverts et leur sortie gardée, rejouée par la fenêtre à son ouverture.
 #[tauri::command]
-pub fn terminal_replay(out: State<Output>) -> Vec<(u64, String)> {
-    out.0.lock().unwrap().1.iter().cloned().collect()
+pub fn terminal_replay(out: State<Output>) -> Vec<(u64, Vec<(u64, String)>)> {
+    out.0.lock().unwrap().open.iter().map(|(id, kept)| (*id, kept.chunks.iter().cloned().collect())).collect()
+}
+
+/// L'onglet demandé avant que la page soit prête à l'entendre (0 : le dernier terminal regardé).
+#[tauri::command]
+pub fn terminal_take_show(out: State<Output>) -> Option<u64> {
+    out.0.lock().unwrap().show.take()
+}
+
+/// Nouvel onglet de terminal : son numéro. Le plugin démarre son shell à sa première taille.
+#[tauri::command]
+pub fn terminal_open(out: State<Output>) -> u64 {
+    let mut out = out.0.lock().unwrap();
+    let id = out.next;
+    out.next += 1;
+    out.open.insert(id, Kept::default());
+    id
+}
+
+/// Ferme l'onglet `id` (pas le premier) : le plugin arrête son shell.
+#[tauri::command]
+pub fn terminal_close(out: State<Output>, host: State<Arc<Host>>, id: u64) {
+    if id == MAIN || out.0.lock().unwrap().open.remove(&id).is_none() {
+        return;
+    }
+    host.notify_provider("terminal", "notifications/pooka/terminal_close", json!({ "id": id }));
 }
 
 #[tauri::command]
-pub fn terminal_input(host: State<Arc<Host>>, data: String) {
-    host.notify_provider("terminal", "notifications/pooka/terminal_input", json!({ "data": data }));
+pub fn terminal_input(host: State<Arc<Host>>, id: u64, data: String) {
+    host.notify_provider("terminal", "notifications/pooka/terminal_input", json!({ "id": id, "data": data }));
 }
 
 #[tauri::command]
-pub fn terminal_resize(host: State<Arc<Host>>, cols: u16, rows: u16) {
-    host.notify_provider("terminal", "notifications/pooka/terminal_resize", json!({ "cols": cols, "rows": rows }));
+pub fn terminal_resize(host: State<Arc<Host>>, id: u64, cols: u16, rows: u16) {
+    host.notify_provider("terminal", "notifications/pooka/terminal_resize", json!({ "id": id, "cols": cols, "rows": rows }));
 }
 
 /// Barre d'application de Windows : un panneau collé à un bord de l'écran, dont la place est

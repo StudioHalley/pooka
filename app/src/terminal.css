@@ -1,5 +1,5 @@
-/* Fenêtre du terminal : sa barre de titre (modes, réduire, agrandir, fermer), puis xterm.js sur
-   le reste, sur le fond du thème. */
+/* Fenêtre du terminal : sa barre de titre (onglets, modes, réduire, agrandir, fermer), puis
+   l'onglet ouvert sur le reste, sur le fond du thème : xterm.js, ou le chat (chat.css). */
 @import "./theme.css";
 
 /* Propres au terminal : hauteur de la barre de titre, et son fond, plus sombre que le reste. */
@@ -30,14 +30,66 @@ body[data-mode="mini"] {
   padding-left: 10px;
   background: var(--bar-bg);
 }
-#title {
+/* Onglets : à gauche, le reste de la barre sert à glisser la fenêtre. */
+#tabs {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: flex;
+  align-self: stretch;
+  gap: 2px;
+}
+#tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
   color: var(--fg-faint);
-  pointer-events: none;
+  font: inherit;
+  padding: 0 10px;
+  cursor: pointer;
+}
+#tabs button:hover {
+  color: var(--fg);
+}
+#tabs button[aria-selected="true"] {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+#tabs {
+  overflow: hidden;
+}
+#tabs button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  white-space: nowrap;
+}
+/* Fermer un terminal : visible sur l'onglet ouvert ou survolé (pas sur le premier). */
+#tabs .close {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  border-radius: 3px;
+  visibility: hidden;
+}
+#tabs button:hover .close,
+#tabs button[aria-selected="true"] .close {
+  visibility: visible;
+}
+#tabs .close:hover {
+  background: var(--surface-hover);
+}
+#tabs svg {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+#term-new {
+  padding: 0 8px !important;
 }
 #modes {
   display: flex;
@@ -90,12 +142,11 @@ body[data-mode="mini"] {
 body[data-mode="mini"] #minimize,
 body[data-mode="mini"] #maximize,
 body[data-mode="dock"] #minimize,
-body[data-mode="dock"] #maximize,
-body[data-mode="mini"] #title {
+body[data-mode="dock"] #maximize {
   display: none;
 }
-body[data-mode="mini"] #modes {
-  margin-right: auto;
+body[data-mode="mini"] #tabs button {
+  padding: 0 7px;
 }
 body[data-mode="mini"] .win {
   width: 34px;
@@ -111,7 +162,18 @@ body[data-mode="mini"] .win {
 body[data-mode="dock"] #edge {
   display: block;
 }
+/* Un xterm par terminal, l'un sur l'autre : seul celui de l'onglet ouvert est affiché. */
 #term {
   position: absolute;
   inset: calc(var(--bar) + 6px) 4px 4px 8px;
+}
+#term > div {
+  position: absolute;
+  inset: 0;
+}
+/* `!important` : les règles par id des panneaux (`#chat { display: flex }`) l'emporteraient sur
+   l'attribut, et les deux onglets s'afficheraient l'un sur l'autre. */
+.pane[hidden],
+#term > div[hidden] {
+  display: none !important;
 }

@@ -30,14 +30,15 @@ where
     let (window, created) = match app.get_webview_window(label) {
         Some(w) => (w, false),
         None => {
-            let Ok(w) = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
+            let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
                 .title(title)
                 .inner_size(width, height)
                 .decorations(decorated)
                 .skip_taskbar(false)
-                .visible(false)
-                .build()
-            else {
+                .visible(false);
+            // Fenêtre du terminal : les fichiers déposés vont à la page (onglet Chat), pas à Tauri.
+            let builder = if label == "terminal" { builder.disable_drag_drop_handler() } else { builder };
+            let Ok(w) = builder.build() else {
                 return;
             };
             let hidden = w.clone();
