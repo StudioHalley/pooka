@@ -26,6 +26,9 @@ export type Stat = { value: string; label?: string; accent?: boolean };
 
 export type Slider = { id: string; value: number; min?: number; max?: number; step?: number; label?: string; unit?: string };
 
+/** Étape à cocher d'une carte vivante (`checklist`) : son texte, et la case déjà cochée. */
+export type Step = { text: string; done?: boolean };
+
 /** Page web d'une carte. `width` et `height` : la taille du cadre, en pixels (280 × 200 par
  *  défaut, bornés par la place autour de l'avatar) ; `key` : la page est rechargée quand il change. */
 export type Web = { url: string; width?: number; height?: number; key?: string | number };
@@ -35,6 +38,8 @@ export type LiveCard = {
   title?: string;
   subtitle?: string;
   body?: string;
+  /** Étapes à cocher, sous le texte : le plan d'une tâche, les points faits puis ceux qui restent. */
+  checklist?: Step[];
   /** Valeurs en gros, côte à côte (une température et sa consigne, une heure…), chacune avec une
    *  petite étiquette dessous ; `accent` : la valeur qu'on règle, en couleur. */
   stats?: Stat[];
@@ -81,6 +86,7 @@ export type View = {
   ptext: HTMLElement;
   subtitle: HTMLElement;
   body: HTMLElement;
+  list: HTMLElement;
   stats: HTMLElement;
   /** Place du cadre d'une carte web, et le cadre une fois la page chargée. */
   webbox: HTMLElement;
@@ -123,6 +129,7 @@ export function createView(hooks: Hooks): View {
   head.append(title, ptext);
   const subtitle = el("subtitle");
   const body = el("body");
+  const list = el("checklist");
   const stats = el("stats");
   const webbox = el("webbox");
   const kbd = el("kbd", "button") as HTMLButtonElement;
@@ -145,9 +152,24 @@ export function createView(hooks: Hooks): View {
   close.textContent = "×";
   const corner = el("corner");
   corner.append(kbd, gear, close);
-  text.append(head, subtitle, body, stats, webbox, bar, actions);
+  text.append(head, subtitle, body, list, stats, webbox, bar, actions);
   root.append(img, text, corner, menu);
-  return { el: root, img, title, ptext, subtitle, body, stats, webbox, frame: null, kbd, bar, fill, actions, buttons, sliders, gear, close, menu };
+  return { el: root, img, title, ptext, subtitle, body, list, stats, webbox, frame: null, kbd, bar, fill, actions, buttons, sliders, gear, close, menu };
+}
+
+/** Étapes à cocher d'une carte, vivante ou simple (main.ts), dans `list`. */
+export function renderChecklist(list: HTMLElement, steps?: Step[] | null) {
+  list.replaceChildren(
+    ...(steps ?? []).map((step) => {
+      const row = el(step.done ? "step done" : "step");
+      const box = el("box", "span");
+      box.textContent = step.done ? "✓" : "";
+      const text = el("label", "span");
+      text.textContent = step.text;
+      row.append(box, text);
+      return row;
+    }),
+  );
 }
 
 /** Met la carte à jour sur place, d'après la dernière version reçue du plugin. */
@@ -157,6 +179,9 @@ export function renderView(v: View, card: LiveCard, hooks: Hooks) {
   v.title.textContent = card.title ?? "";
   v.subtitle.textContent = card.subtitle ?? "";
   v.body.textContent = card.body ?? "";
+  renderChecklist(v.list, card.checklist);
+  v.list.style.display = card.checklist?.length ? "" : "none";
+  v.el.classList.toggle("has-checklist", !!card.checklist?.length);
   v.stats.replaceChildren(
     ...(card.stats ?? []).map((st) => {
       const box = el(st.accent ? "stat accent" : "stat");

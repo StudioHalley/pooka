@@ -89,18 +89,23 @@ let cursor = { x: -1, y: -1 };
 let changed = () => {};
 /** Appelée quand une barre en cours se termine ou échoue (l'avatar réagit). */
 let finished: (state: "done" | "error") => void = () => {};
+/** Appelée quand l'utilisateur clique un bouton d'une carte de la ligne de commande, ou la ferme
+ *  sans cliquer (`null`) : main.ts écrit la réponse de l'agent (`card_result`). */
+let cliChoice: (id: string, choice: string | null) => void = () => {};
 
 export function initLive(
   onChange: () => void,
   chosen: Record<string, Display>,
   windows: Record<string, { mode?: Placement }>,
   onFinish: (state: "done" | "error") => void,
+  onCliChoice: (id: string, choice: string | null) => void = () => {},
 ) {
   changed = onChange;
   displays = chosen;
   placements = {};
   for (const [key, w] of Object.entries(windows)) if (w.mode === "normal" || w.mode === "on_top") placements[key] = w.mode;
   finished = onFinish;
+  cliChoice = onCliChoice;
 }
 
 /** La fenêtre a bougé : la pile change de côté si besoin. */
@@ -141,20 +146,32 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
       action: (id, value) => {
         const s = shown.get(key);
         if (!s) return;
+        // Carte de la ligne de commande (un agent) : un bouton la ferme, en donnant son libellé à
+        // `card_result`, comme une carte simple.
+        if (plugin === "cli") {
+          cliChoice(s.card.id, id ?? "");
+          dismiss(key, s);
+          return;
+        }
         invoke("plugin_action", { plugin, card: s.card.id, action: id, value });
         // On s'en sert : elle reste le temps d'un nouvel événement.
         if (!s.card.progress && fades(key, s)) scheduleHide(key, s);
       },
       dismiss: () => {
         const s = shown.get(key);
-        if (s) dismiss(key, s);
+        if (!s) return;
+        // Fermée sans bouton : pas de réponse (une carte de la ligne de commande le dit à l'agent).
+        if (plugin === "cli") cliChoice(s.card.id, null);
+        dismiss(key, s);
       },
       modes: () => {
         const s = shown.get(key);
         if (!s || s.card.progress) return [];
         return modeItems({
           display: s.card.display ? display(key, s) : undefined,
-          placement: placement(key, s),
+          // Carte de la ligne de commande : elle reste dans la pile (rien ne l'envoie à une
+          // fenêtre détachée, qui ne reçoit que les `plugin_card` de Rust).
+          placement: plugin === "cli" ? undefined : placement(key, s),
           onDisplay: (mode) => setDisplay(key, s, mode),
           onPlacement: (mode) => setPlacement(key, s, mode),
         });

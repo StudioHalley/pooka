@@ -116,6 +116,7 @@ pooka-app mood happy smile=0.8 --talking   # humeur de fond, jusqu'à la suivant
 pooka-app ask --title "Déployer ?" Oui Non # carte à boutons ; écrit la réponse
 pooka-app ask --title "Nom ?" --input text # carte avec un champ (number, secret, choice, bool…)
 pooka-app progress build 42%               # barre de progression (--title, --text, --done, --error)
+pooka-app card --id plan --check "Lire"    # carte vivante, à étapes : --check-done, --title, --body, --remove, boutons
 pooka-app move top-right                   # déplace le personnage (un coin, center, ou x,y en pixels)
 pooka-app resize 200                       # le redimensionne : plus grand côté en pixels, ou 150% de la taille actuelle
 pooka-mcp                                  # serveur MCP sur stdio, pour les agents
@@ -140,8 +141,8 @@ Après avoir installé Pooka (pour que `pooka-mcp` soit dans le PATH), redémarr
 ```
 
 Pour les outils seuls, sans les réactions, avec Claude Code ou tout client MCP :
-`claude mcp add pooka -- pooka-mcp`. Les outils sont `say`, `set_emotion`, `set_mood`, `show_card`, `ask`,
-`move`, `resize` et `progress`. Détails : [plugins/claude-code](plugins/claude-code/README.md).
+`claude mcp add pooka -- pooka-mcp`. Les outils sont `say`, `set_emotion`, `set_mood`, `show_card`, `update_card`,
+`card_result`, `ask`, `move`, `resize` et `progress`. Détails : [plugins/claude-code](plugins/claude-code/README.md).
 
 **Réglages › MCP, pour les agents IA**, au menu de l'avatar, copie ce qu'il faut coller, avec le
 chemin complet de `pooka-mcp` :
@@ -217,7 +218,6 @@ peuvent plus être mises à jour) et un jeton pour la forge.
 | `avatars/` | les personnages, un dossier de SVG chacun, et la recette pour en créer ([avatars/README.md](avatars/README.md)) |
 | `i18n/` | la bibliothèque de traduction partagée par le cœur et les plugins |
 | `docs/` | les images de cette page |
-| `todo.kanban.md` | les travaux en cours et les idées |
 
 Le cœur reste petit et ne connaît aucun produit : tout ce qui touche un produit précis (Claude
 Code, Home Assistant…) vit dans un plugin. Windows d'abord, puis macOS ; Linux est prévu en version

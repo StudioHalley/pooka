@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 mod relay;
 mod hook;
 
-use relay::{ask_blocking, input_value, relay, PARAMS};
+use relay::{ask_blocking, card_reply_path, input_value, relay, PARAMS};
 
 /// Les expressions des personnages, telles que les outils les proposent.
 macro_rules! names {
@@ -45,6 +45,9 @@ const INSTRUCTIONS: &str = "pooka is the user's avatar: a small character shown 
 keeping them company while they work. Its tools show something to the user without going through the \
 terminal. Use them sparingly: a bubble (say) for short news, a card (show_card) for richer information, \
 a bar (progress) for a long task, a question (ask) only when a decision from the user is really needed. \
+A card given an id is live: show_card opens it, update_card updates it in place (a checklist shows the \
+steps of a long task) and removes it at the end. When a live card has buttons (actions), card_result \
+waits for the click and tells which button the user clicked. \
 Write in the user's language.";
 
 fn main() {
@@ -163,6 +166,15 @@ fn tools() -> Value {
         "description": "The avatar's expression; ignored if its character doesn't have it."
     });
     let choices = json!({ "type": "array", "items": { "type": "string" } });
+    // Étapes d'une carte à cocher : un texte, ou { text, done }.
+    let checklist = json!({
+        "type": "array",
+        "description": "Steps to check off under the text: a string, or { \"text\": \"…\", \"done\": true }.",
+        "items": { "anyOf": [
+            { "type": "string" },
+            { "type": "object", "properties": { "text": { "type": "string" }, "done": { "type": "boolean" } }, "required": ["text"] }
+        ] }
+    });
     let emotion_or_auto = [emotions(), vec!["auto"]].concat();
     // Valeurs brutes de set_mood : une propriété par paramètre, bornée.
     let values: serde_json::Map<String, Value> = PARAMS
@@ -206,17 +218,48 @@ fn tools() -> Value {
         },
         {
             "name": "show_card",
-            "description": "Shows an information card next to the avatar (title, text, optional buttons that close it). Doesn't wait for an answer: to ask a question, use ask.",
+            "description": "Shows an information card next to the avatar (title, text, checklist of steps, optional buttons that close it). Without an id it is a simple card that goes away after its time; with an id it is a live card, which stays until update_card removes it or the user closes it, and card_result(id) tells which button was clicked. Doesn't wait for an answer: to ask a question, use ask.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "id": { "type": "string", "description": "Name of a live card: a later show_card or update_card with the same id updates it in place, without opening another." },
                     "title": { "type": "string" },
                     "body": { "type": "string" },
+                    "checklist": checklist,
                     "actions": choices,
-                    "seconds": { "type": "number", "description": "How long it stays, in seconds (30 by default; 0: until the user closes it)." },
+                    "seconds": { "type": "number", "description": "How long it stays, in seconds (30 by default; 0: until the user closes it). Ignored with an id." },
                     "emotion": emotion
                 },
                 "required": ["title"]
+            }
+        },
+        {
+            "name": "update_card",
+            "description": "Updates in place a live card opened by show_card with the same id: only the fields given change (title, body, checklist, actions). actions replaces the buttons and starts a new wait for a click; an empty checklist or actions removes the steps or the buttons; remove: true closes the card. Once a button is clicked, the buttons are gone. A card the user closed stays closed, unless new buttons are given (show_card opens it again).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The card's identifier, as given to show_card." },
+                    "title": { "type": "string" },
+                    "body": { "type": "string" },
+                    "checklist": checklist,
+                    "actions": choices,
+                    "emotion": emotion,
+                    "remove": { "type": "boolean", "description": "true: closes the card." }
+                },
+                "required": ["id"]
+            }
+        },
+        {
+            "name": "card_result",
+            "description": "Waits for the user to click one of the buttons (actions) of a live card opened by show_card with this id, and returns the label clicked. The answer is given once: a click, or the card being closed (×, or update_card with remove), ends it. Says there was no answer if the card was closed without a choice or nobody clicked in time.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The card's identifier, as given to show_card." },
+                    "timeout_seconds": { "type": "number", "description": "How long to wait for a click, in seconds (60 by default; 0 checks once, without waiting)." }
+                },
+                "required": ["id"]
             }
         },
         {
@@ -341,6 +384,92 @@ fn mood_args(args: &Value) -> Result<Vec<String>, String> {
     Ok(cmd)
 }
 
+/// Étapes d'une carte à cocher (`checklist`), en options `--check` / `--check-done` de `pooka-app
+/// card` : un texte, ou `{ text, done }`.
+fn checklist_args(list: &Value, cmd: &mut Vec<String>) -> Result<(), String> {
+    let Some(items) = list.as_array() else { return Err("“checklist” must be an array.".into()) };
+    for item in items {
+        let (text, done) = match item {
+            Value::String(text) => (text.as_str(), false),
+            Value::Object(o) => (o.get("text").and_then(Value::as_str).unwrap_or_default(), o.get("done").and_then(Value::as_bool).unwrap_or(false)),
+            _ => ("", false),
+        };
+        if text.trim().is_empty() {
+            return Err("Each checklist step needs a text.".into());
+        }
+        cmd.push(if done { "--check-done".into() } else { "--check".into() });
+        cmd.push(text.into());
+    }
+    Ok(())
+}
+
+/// Arguments de `pooka-app card` pour `show_card` (`update` faux) et `update_card` (`update` vrai :
+/// tout est facultatif, sauf l'id). Un champ absent n'est pas transmis : la carte garde sa valeur.
+/// Avec un `id`, la carte est vivante : elle reste jusqu'à son retrait, le délai ne s'applique pas.
+fn card_args(args: &Value, update: bool) -> Result<Vec<String>, String> {
+    let id = args["id"].as_str().unwrap_or_default().trim();
+    if update && id.is_empty() {
+        return Err("The id is empty.".into());
+    }
+    let remove = args["remove"].as_bool().unwrap_or(false);
+    if remove && id.is_empty() {
+        return Err("“remove” needs an id.".into());
+    }
+    let live = !id.is_empty();
+    let mut cmd = vec!["card".to_string()];
+    if live {
+        cmd.extend(["--id".into(), id.to_string()]);
+    }
+    if remove {
+        cmd.push("--remove".into());
+        return Ok(cmd);
+    }
+    if update {
+        cmd.push("--update".into());
+    }
+    let mut fields = 0;
+    for key in ["title", "body"] {
+        if let Some(text) = args[key].as_str() {
+            cmd.extend([format!("--{key}"), text.into()]);
+            fields += 1;
+        }
+    }
+    if !args["checklist"].is_null() {
+        // Vide : les étapes sont retirées.
+        cmd.extend((live && args["checklist"].as_array().is_some_and(|l| l.is_empty())).then(|| "--no-check".to_string()));
+        checklist_args(&args["checklist"], &mut cmd)?;
+        fields += 1;
+    }
+    let actions: Vec<String> = args["actions"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+    if !actions.is_empty() {
+        fields += 1;
+    } else if live && args["actions"].is_array() {
+        // Vide : les boutons sont retirés.
+        cmd.push("--no-actions".into());
+        fields += 1;
+    }
+    // Carte vivante à boutons : la réponse du clic (ou de la fermeture) passe par un fichier que
+    // `card_result` attend ; une ancienne réponse (boutons précédents) ne compte plus.
+    if live && !actions.is_empty() {
+        let path = card_reply_path(id);
+        let _ = std::fs::remove_file(&path);
+        cmd.extend(["--reply".into(), path.to_string_lossy().into_owned()]);
+    }
+    if update && fields == 0 {
+        return Err("Nothing to update: give a title, a body, a checklist, actions, or remove.".into());
+    }
+    if !live {
+        let seconds = args["seconds"].as_f64().unwrap_or(30.0);
+        cmd.extend(["--timeout".into(), seconds.to_string()]);
+    }
+    // Les boutons en dernier : `--` fait tout ce qui suit des libellés.
+    if !actions.is_empty() {
+        cmd.push("--".into());
+        cmd.extend(actions);
+    }
+    Ok(cmd)
+}
+
 /// Résultat d'un appel d'outil : texte, et `isError` si l'outil n'a pas pu agir.
 fn result(text: impl Into<String>, error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text.into() }], "isError": error })
@@ -366,12 +495,38 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             Ok(cmd) => cmd,
             Err(e) => return result(e, true),
         },
-        "show_card" => {
-            let seconds = args["seconds"].as_f64().unwrap_or(30.0);
-            let mut cmd = with_emotion(vec!["card".into()]);
-            cmd.extend(["--title".into(), s("title"), "--body".into(), s("body"), "--timeout".into(), seconds.to_string(), "--".into()]);
-            cmd.extend(list("actions"));
-            cmd
+        "show_card" => match card_args(args, false) {
+            Ok(cmd) => with_emotion(cmd),
+            Err(e) => return result(e, true),
+        },
+        "update_card" => match card_args(args, true) {
+            Ok(cmd) => with_emotion(cmd),
+            Err(e) => return result(e, true),
+        },
+        "card_result" => {
+            let id = s("id");
+            let id = id.trim();
+            if id.is_empty() {
+                return result("The id is empty.", true);
+            }
+            let seconds = args["timeout_seconds"].as_f64().unwrap_or(60.0).clamp(0.0, 86_400.0);
+            let path = card_reply_path(id);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
+            loop {
+                if let Ok(choice) = std::fs::read_to_string(&path) {
+                    let _ = std::fs::remove_file(&path);
+                    return if choice.is_empty() {
+                        result("No answer: the card was closed without a choice.", false)
+                    } else {
+                        result(choice, false)
+                    };
+                }
+                if std::time::Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            return result("No answer: no button was clicked in time.", false);
         }
         "ask" => {
             let input = args["input"].as_object();
@@ -437,8 +592,36 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{input_args, mood_args};
+    use super::{card_args, input_args, mood_args};
     use serde_json::json;
+
+    #[test]
+    fn cartes_et_etapes() {
+        let args = json!({ "title": "Plan", "body": "essai", "checklist": ["lire", { "text": "ecrire", "done": true }], "actions": ["Go"], "seconds": 15 });
+        assert_eq!(
+            card_args(&args, false).unwrap(),
+            ["card", "--title", "Plan", "--body", "essai", "--check", "lire", "--check-done", "ecrire", "--timeout", "15", "--", "Go"]
+        );
+        // Carte vivante : ni délai, et seules les étapes données changent.
+        let args = json!({ "id": "plan", "checklist": [{ "text": "lire", "done": true }] });
+        assert_eq!(card_args(&args, true).unwrap(), ["card", "--id", "plan", "--update", "--check-done", "lire"]);
+        // Listes vides : étapes et boutons retirés, sans fichier de réponse.
+        assert_eq!(card_args(&json!({ "id": "plan", "checklist": [], "actions": [] }), true).unwrap(), ["card", "--id", "plan", "--update", "--no-check", "--no-actions"]);
+        assert_eq!(card_args(&json!({ "title": "x", "actions": [] }), false).unwrap(), ["card", "--title", "x", "--timeout", "30"]);
+        assert_eq!(card_args(&json!({ "id": "plan", "remove": true }), true).unwrap(), ["card", "--id", "plan", "--remove"]);
+        assert!(card_args(&json!({ "title": "x" }), true).is_err());
+        assert!(card_args(&json!({ "remove": true }), true).is_err());
+        assert!(card_args(&json!({ "id": "plan", "checklist": [""] }), true).is_err());
+        // Sans id : carte simple, délai par défaut.
+        assert_eq!(card_args(&json!({ "title": "Salut" }), false).unwrap(), ["card", "--title", "Salut", "--timeout", "30"]);
+        // Carte vivante à boutons : un fichier de réponse, le même que `card_result` attend ; pas
+        // de fichier sans boutons (une mise à jour qui ne change que les étapes le garde).
+        let buttons = card_args(&json!({ "id": "plan", "title": "Plan", "actions": ["Oui", "Non"] }), false).unwrap();
+        let reply = crate::relay::card_reply_path("plan").to_string_lossy().into_owned();
+        assert!(buttons.windows(2).any(|w| w[0] == "--reply" && w[1] == reply), "{buttons:?}");
+        assert_eq!(buttons, card_args(&json!({ "id": "plan", "title": "Plan", "actions": ["Oui", "Non"] }), false).unwrap());
+        assert!(!card_args(&json!({ "id": "plan", "title": "Plan" }), false).unwrap().iter().any(|a| a == "--reply"));
+    }
 
     #[test]
     fn champ_de_l_outil_ask() {

@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { buildField, Field, FieldValue } from "./field";
 import { refreshScreen, placePopup } from "./layout";
+import { renderChecklist, type Step } from "./cardview";
 import { cardCommand, Display, initLive, LiveCard, Placement, pluginGone, repositionLive, setCursor, sliding, updateLive } from "./live";
 import { hasOwn, initI18n, t } from "./i18n";
 import { closeMenu, initMenu, menuOpen, openMenu } from "./menu";
@@ -16,7 +17,7 @@ import { fromProtocol } from "./puppet/moods";
  *  se monte pas), les variantes figées de `faces`. */
 type Avatar = { profile: string; faces: Record<string, string>; rig: string | null; follow: boolean; size: number };
 /** Carte : des boutons (`actions`), ou un champ à remplir (carte de saisie) validé par `submit`. */
-type Card = { title: string; body: string; actions: string[]; field?: Field | null; submit?: string | null };
+type Card = { title: string; body: string; checklist?: Step[] | null; actions: string[]; field?: Field | null; submit?: string | null };
 /** Commande de la ligne de commande (`Command` côté Rust). */
 type Command =
   | { kind: "say"; text: string; emotion: string | null }
@@ -33,7 +34,23 @@ type Command =
       submit: string | null;
       focus: boolean;
     }
-  | { kind: "card"; title: string; body: string; choices: string[]; seconds: number; emotion: string | null }
+  | {
+      kind: "card";
+      /** Carte vivante quand `id` est donné : un appel suivant avec le même `id` la met à jour. */
+      id: string | null;
+      /** `null` : champ absent, gardé tel quel (titre, texte, étapes, boutons). */
+      title: string | null;
+      body: string | null;
+      choices: string[] | null;
+      checklist: { text: string; done?: boolean }[] | null;
+      remove: boolean;
+      /** Une carte que l'utilisateur a fermée le reste, sauf avec de nouveaux boutons. */
+      update: boolean;
+      /** Fichier où écrire le bouton cliqué, ou rien à la fermeture sans choix (`card_result`). */
+      reply: string | null;
+      seconds: number;
+      emotion: string | null;
+    }
   | { kind: "progress"; id: string; title: string; text: string | null; value: number | null; state: "running" | "done" | "error" }
   | {
       kind: "mood";
@@ -741,6 +758,61 @@ window.addEventListener("drop", (e) => {
   if (e.dataTransfer) sendDrop(surfaceAt(e.clientX, e.clientY), e.dataTransfer);
 });
 
+/** Carte vivante de la ligne de commande (outils MCP `show_card` avec un id, `update_card`,
+ *  `card_result`), par id : chaque appel ne change que les champs qu'il donne. `reply` : le fichier
+ *  où écrire la réponse attendue (le bouton cliqué, ou rien à la fermeture sans choix), `null` une
+ *  fois donnée ; `closed` : fermée par l'utilisateur, une simple mise à jour ne la rouvre pas. La
+ *  carte reste dans la pile, et garde sa place d'une mise à jour à l'autre. */
+type CliCard = { card: LiveCard; reply: string | null; closed: boolean };
+const cliCards = new Map<string, CliCard>();
+
+/** Réponse attendue par `card_result`, donnée une seule fois : un bouton, ou `null` sans choix. */
+function answerCliCard(entry: CliCard, choice: string | null) {
+  if (!entry.reply) return;
+  invoke("answer", { reply: entry.reply, choice: choice ?? "", value: null });
+  entry.reply = null;
+}
+
+/** L'utilisateur a cliqué un bouton de la carte, ou l'a fermée (`null`). Un bouton ne sert qu'une
+ *  fois : la carte les perd, et une mise à jour la remontre sans eux. */
+function cliCardChosen(id: string, choice: string | null) {
+  const entry = cliCards.get(id);
+  if (!entry) return;
+  answerCliCard(entry, choice);
+  if (choice === null) entry.closed = true;
+  else entry.card = { ...entry.card, actions: undefined };
+}
+
+function updateCliCard(cmd: Extract<Command, { kind: "card" }>) {
+  // Une carte et une barre de progression du même nom ne se remplacent pas.
+  const id = `card:${cmd.id}`;
+  const prev = cliCards.get(id);
+  if (cmd.remove) {
+    // Retirée par l'agent sans clic : pas de réponse, comme une carte fermée.
+    if (prev) answerCliCard(prev, null);
+    cliCards.delete(id);
+    updateLive("cli", { id, remove: true }, false);
+    return;
+  }
+  const card: LiveCard = { ...prev?.card, id, display: "always" };
+  if (cmd.title !== null) card.title = cmd.title;
+  if (cmd.body !== null) card.body = cmd.body;
+  if (cmd.checklist !== null) card.checklist = cmd.checklist;
+  let reply = prev?.reply ?? null;
+  if (cmd.choices !== null) {
+    card.actions = cmd.choices.map((label) => ({ id: label, label }));
+    // Boutons retirés : plus rien à attendre. Un nouveau jeu repart à zéro, avec son fichier
+    // (pooka-mcp a effacé l'ancienne réponse).
+    if (prev && !cmd.choices.length) answerCliCard(prev, null);
+    reply = cmd.reply;
+  }
+  const closed = !!prev?.closed && cmd.update && !cmd.choices?.length;
+  cliCards.set(id, { card, reply, closed });
+  if (closed) return;
+  if (cmd.emotion) emote(cmd.emotion, 3000);
+  updateLive("cli", card, true);
+}
+
 function run(cmd: Command) {
   if (cmd.kind === "say") {
     const ms = say(cmd.text);
@@ -754,9 +826,15 @@ function run(cmd: Command) {
     const progress = { value: cmd.value, text: cmd.text ?? undefined, state: cmd.state };
     updateLive("cli", { id: cmd.id, title: cmd.title, progress }, true);
   } else if (cmd.kind === "card") {
-    // Carte d'information : ses boutons la ferment, sans réponse à renvoyer.
-    if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
-    showCard({ title: cmd.title, body: cmd.body, actions: cmd.choices }, cmd.seconds, false, () => {});
+    if (cmd.id) updateCliCard(cmd);
+    else {
+      // Carte d'information : ses boutons la ferment, sans réponse à renvoyer — sauf avec `--reply`.
+      if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
+      showCard({ title: cmd.title ?? "", body: cmd.body ?? "", checklist: cmd.checklist, actions: cmd.choices ?? [] }, cmd.seconds, false, (choice) => {
+        // Fermée sans bouton cliqué : `choice` est nul.
+        if (cmd.reply) invoke("answer", { reply: cmd.reply, choice: choice ?? "", value: null });
+      });
+    }
   } else {
     const { reply, emotion, seconds } = cmd;
     if (emotion) emote(emotion, seconds * 1000);
@@ -840,7 +918,10 @@ function showCard(c: Card, seconds: number, isAsk: boolean, choose: NonNullable<
   } else {
     c.actions.forEach((label, i) => actions.append(button(label, i === 0 ? "primary" : "", () => answerCard(label))));
     card.onkeydown = null;
-    card.append(close, title, body, actions);
+    const list = document.createElement("div");
+    list.className = "checklist";
+    renderChecklist(list, c.checklist);
+    card.append(close, title, body, ...(c.checklist?.length ? [list] : []), actions);
   }
   placePopup(card);
   card.classList.add("visible");
@@ -1030,6 +1111,7 @@ async function main() {
     await invoke<Record<string, Display>>("card_displays"),
     await invoke<Record<string, { mode?: Placement }>>("card_windows"),
     (state) => (state === "done" ? emote("happy", 3000) : emote("sad", 4000)),
+    cliCardChosen,
   );
   // Carte détachée (cardwin.ts) : son ×, ou un mode choisi dans son engrenage.
   await listen<{ key: string; command: string; value?: string }>("card_command", (e) =>

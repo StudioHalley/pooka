@@ -717,6 +717,51 @@ body {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+/* Étapes à cocher (`checklist`) : le plan d'une tâche, sous le texte ; une case, le texte, et la
+   case cochée en couleur (✓ blanc sur l'accent), le texte un peu retiré. */
+.live-card .checklist,
+#card .checklist {
+  margin-top: 5px;
+}
+.checklist .step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg);
+}
+.checklist .step .box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.4px var(--line-strong);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--on-accent);
+}
+.checklist .step.done .box {
+  background: var(--accent);
+  box-shadow: none;
+}
+.checklist .step.done .label {
+  color: var(--fg-dim);
+}
+/* Carte simple : un peu plus grand, et de l'air avant les boutons. */
+#card .checklist {
+  margin: -4px 0 12px;
+}
+#card .step {
+  font-size: 13px;
+}
+/* Une carte à étapes peut être plus haute que les autres (une barre de progression, non). */
+.live-card.visible.has-checklist {
+  max-height: 380px;
+}
 /* Valeurs en gros (`stats`) : une température et sa consigne, côte à côte, étiquette dessous. */
 .live-card .stats {
   display: flex;

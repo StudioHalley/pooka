@@ -146,8 +146,16 @@ struct Avatar {
 ///   `--value v` (valeur actuelle), `--min`, `--max`, `--step`, `--placeholder`, `--submit`
 ///   (libellé du bouton qui valide), `--focus` (le clavier vient tout de suite à la carte) ; les
 ///   arguments restants sont les valeurs proposées par `choice`. Elle écrit la valeur saisie ;
-/// - `pooka-app card [mêmes options] [actions…]` : carte d'information, sans attendre de réponse
-///   (ses boutons la ferment) ;
+/// - `pooka-app card [mêmes options] [--id id] [--check texte] [--check-done texte] [--remove]
+///   [--reply fichier] [actions…]` : carte d'information, sans attendre de réponse (ses boutons la
+///   ferment). Avec `--id`, c'est une carte vivante : un appel suivant avec le même `id` la met à
+///   jour sur place, sans en ouvrir une autre ; `--title` et `--body` absents gardent leur texte,
+///   `--check` ajoute une étape à cocher (ou `--check-done`, déjà cochée) et `--remove` retire la
+///   carte. La carte reste alors jusqu'à `--remove` ou sa fermeture (le délai ne s'applique pas).
+///   `--no-check` et `--no-actions` vident les étapes et les boutons. `--update` : une carte que
+///   l'utilisateur a fermée le reste, sauf si on lui donne de nouveaux boutons.
+///   Avec `--reply fichier`, le bouton cliqué y est écrit à la fermeture (rien sans choix), comme
+///   la réponse d'`ask` : pooka-mcp s'en sert pour `card_result` ;
 /// - `pooka-app move position` : déplace l'avatar (`top-left`, `top-right`, `bottom-left`,
 ///   `bottom-right`, `center`, ou `x,y` : coin haut gauche de l'avatar, en pixels de l'écran).
 ///   Exécutée par Rust, pas la webview ;
@@ -182,7 +190,30 @@ enum Command {
         #[serde(default)]
         focus: bool,
     },
-    Card { title: String, body: String, choices: Vec<String>, seconds: f64, emotion: Option<String> },
+    /// Carte simple (`title` / `body` vides : chaîne vide), ou carte vivante quand `id` est donné :
+    /// un appel suivant avec le même `id` la met à jour sur place. `None` : champ absent, gardé tel
+    /// quel (titre, texte, étapes, boutons).
+    Card {
+        #[serde(default)]
+        id: Option<String>,
+        title: Option<String>,
+        body: Option<String>,
+        choices: Option<Vec<String>>,
+        seconds: f64,
+        emotion: Option<String>,
+        #[serde(default)]
+        checklist: Option<Vec<Step>>,
+        /// Retire la carte `id`.
+        #[serde(default)]
+        remove: bool,
+        /// Mise à jour : une carte fermée par l'utilisateur n'est pas rouverte (sauf nouveaux boutons).
+        #[serde(default)]
+        update: bool,
+        /// Fichier où écrire le bouton cliqué (ou rien à la fermeture sans choix) : voir
+        /// `relay::card_reply_path` et l'outil `card_result` de pooka-mcp.
+        #[serde(default)]
+        reply: Option<String>,
+    },
     Move { to: String },
     Resize { size: f32, relative: bool },
     /// Change de personnage (profil de config.yaml), comme le menu « Personnage ». Un nom
@@ -201,6 +232,14 @@ enum Command {
         #[serde(default, skip_deserializing)]
         from: Option<String>,
     },
+}
+
+/// Étape à cocher d'une carte vivante (`checklist`) : son texte, et la case déjà cochée.
+#[derive(Serialize, Deserialize, Clone)]
+struct Step {
+    text: String,
+    #[serde(default)]
+    done: bool,
 }
 
 /// Valeurs brutes de `mood`, ramenées dans leurs bornes. Un nom absent de `relay::PARAMS` rend
@@ -358,14 +397,16 @@ fn parse_command(args: &[String]) -> Option<Command> {
             Some(Command::Mood { mood, talking, values, seconds, from: None })
         }
         kind => {
-            let (mut title, mut body, mut choices) = (String::new(), String::new(), Vec::new());
+            let (mut title, mut body, mut choices) = (None, None, Vec::new());
             let (mut seconds, mut emotion, mut reply) = (None, None, None);
             let (mut input, mut field, mut submit, mut focus) = (None, Field::default(), None, false);
+            let (mut id, mut checklist, mut remove) = (None, None, false);
+            let (mut update, mut no_actions) = (false, false);
             let mut it = rest.iter();
             while let Some(a) = it.next() {
                 match a.as_str() {
-                    "--title" => title = it.next()?.clone(),
-                    "--body" => body = it.next()?.clone(),
+                    "--title" => title = Some(it.next()?.clone()),
+                    "--body" => body = Some(it.next()?.clone()),
                     "--timeout" => seconds = Some(it.next()?.parse().ok()?),
                     "-e" | "--emotion" => emotion = Some(it.next()?.clone()),
                     "--reply" => reply = Some(it.next()?.clone()),
@@ -377,12 +418,31 @@ fn parse_command(args: &[String]) -> Option<Command> {
                     "--placeholder" => field.placeholder = Some(it.next()?.clone()),
                     "--submit" => submit = Some(it.next()?.clone()),
                     "--focus" => focus = true,
+                    // Carte vivante : `--check` est libre (`--step` est le pas d'un champ nombre).
+                    "--id" => id = Some(it.next()?.clone()),
+                    "--check" => checklist.get_or_insert_with(Vec::new).push(Step { text: it.next()?.clone(), done: false }),
+                    "--check-done" => checklist.get_or_insert_with(Vec::new).push(Step { text: it.next()?.clone(), done: true }),
+                    "--no-check" => checklist = Some(Vec::new()),
+                    "--no-actions" => no_actions = true,
+                    "--update" => update = true,
+                    "--remove" => remove = true,
                     "--" => choices.extend(it.by_ref().cloned()),
                     _ => choices.push(a.clone()),
                 }
             }
             if kind == "card" {
-                return Some(Command::Card { title, body, choices, seconds: seconds.unwrap_or(ASK_SECONDS), emotion });
+                let id = id.filter(|i| !i.trim().is_empty());
+                if remove && id.is_none() {
+                    return None;
+                }
+                // Sans `id`, carte simple : titre et texte vides par défaut, boutons comme avant.
+                let (title, body) = match id {
+                    Some(_) => (title, body),
+                    None => (Some(title.unwrap_or_default()), Some(body.unwrap_or_default())),
+                };
+                // Avec `id`, des boutons non donnés gardent ceux de la carte.
+                let choices = if id.is_some() && choices.is_empty() && !no_actions { None } else { Some(choices) };
+                return Some(Command::Card { id, title, body, choices, seconds: seconds.unwrap_or(ASK_SECONDS), emotion, checklist, remove, update, reply });
             }
             let seconds = seconds.unwrap_or(if input.is_some() { INPUT_SECONDS } else { ASK_SECONDS });
             // Carte de saisie : les arguments restants sont les valeurs proposées (`choice`).
@@ -390,7 +450,7 @@ fn parse_command(args: &[String]) -> Option<Command> {
             if choices.is_empty() && input.is_none() {
                 choices = vec![t!("yes"), t!("no")];
             }
-            Some(Command::Ask { title, body, choices, seconds, emotion, reply, input, submit, focus })
+            Some(Command::Ask { title: title.unwrap_or_default(), body: body.unwrap_or_default(), choices, seconds, emotion, reply, input, submit, focus })
         }
     }
 }
@@ -2416,6 +2476,62 @@ mod tests {
         }
         let back: Vec<(String, f64, f64)> = relay::PARAMS.iter().map(|&(n, min, max, _)| (n.to_string(), min, max)).collect();
         assert_eq!(front, back);
+    }
+
+    #[test]
+    fn carte_vivante_avec_id() {
+        let Some(Command::Card { id, title, body, choices, checklist, remove, .. }) = parse_command(&args(
+            "pooka-app card --id plan --title Plan --body essai --check lire --check-done ecrire --check tester -- Go",
+        )) else {
+            panic!("carte attendue");
+        };
+        assert_eq!(id.as_deref(), Some("plan"));
+        assert_eq!((title.as_deref(), body.as_deref()), (Some("Plan"), Some("essai")));
+        assert_eq!(choices, Some(vec!["Go".to_string()]));
+        let steps: Vec<(String, bool)> = checklist.unwrap().into_iter().map(|s| (s.text, s.done)).collect();
+        assert_eq!(steps, [("lire".to_string(), false), ("ecrire".to_string(), true), ("tester".to_string(), false)]);
+        assert!(!remove);
+        // Mise à jour partielle : seules les étapes données changent.
+        let Some(Command::Card { title, body, choices, checklist, .. }) = parse_command(&args("pooka-app card --id plan --check-done lire")) else {
+            panic!("carte attendue");
+        };
+        assert!(title.is_none() && body.is_none() && choices.is_none());
+        assert_eq!(checklist.unwrap().len(), 1);
+        // Fichier de réponse des boutons : passé tel quel.
+        let Some(Command::Card { reply, .. }) = parse_command(&args("pooka-app card --id plan --reply C:/tmp/r.txt -- Oui Non")) else {
+            panic!("carte attendue");
+        };
+        assert_eq!(reply.as_deref(), Some("C:/tmp/r.txt"));
+        // Étapes et boutons vidés (à distinguer de « pas donnés »).
+        let Some(Command::Card { choices, checklist, update, .. }) = parse_command(&args("pooka-app card --id plan --update --no-check --no-actions")) else {
+            panic!("carte attendue");
+        };
+        assert!(update && choices.is_some_and(|c| c.is_empty()) && checklist.is_some_and(|c| c.is_empty()));
+        // Retrait, et refus sans id.
+        let Some(Command::Card { id, remove, .. }) = parse_command(&args("pooka-app card --id plan --remove")) else { panic!("retrait attendu") };
+        assert!(remove && id.as_deref() == Some("plan"));
+        assert!(parse_command(&args("pooka-app card --remove")).is_none());
+        // Sans id : carte simple, comme avant (titre et texte vides par défaut, pas de boutons).
+        let Some(Command::Card { id, title, body, choices, checklist, remove, seconds, .. }) = parse_command(&args("pooka-app card --title Salut")) else {
+            panic!("carte attendue");
+        };
+        assert!(id.is_none() && !remove && checklist.is_none());
+        assert_eq!((title.as_deref(), body.as_deref()), (Some("Salut"), Some("")));
+        assert_eq!(choices, Some(Vec::<String>::new()));
+        assert_eq!(seconds, super::ASK_SECONDS);
+    }
+
+    /// Le fichier de réponse d'une carte vivante : sous le préfixe d'`ask` (la vérification
+    /// d'`answer` exige le dossier temporaire), court, et différent pour deux ids voisins.
+    #[test]
+    fn fichiers_de_reponse_des_cartes() {
+        let name = |id: &str| relay::card_reply_path(id).file_name().unwrap().to_string_lossy().into_owned();
+        assert!(relay::card_reply_path("plan").starts_with(std::env::temp_dir()));
+        for id in ["plan", "a b/c", "éé", &"x".repeat(80)] {
+            assert!(name(id).starts_with("pooka-ask-card-") && name(id).ends_with(".txt"), "{}", name(id));
+        }
+        assert_ne!(name("plan"), name("plan2"));
+        assert!(name(&"x".repeat(80)).len() < 70, "{}", name(&"x".repeat(80)));
     }
 
     #[test]
