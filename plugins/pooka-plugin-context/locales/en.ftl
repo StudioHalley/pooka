@@ -13,5 +13,7 @@ setting-idle = Away after (s)
 setting-idle-help = Seconds without keyboard or mouse before being away.
 setting-ping = Heartbeat (s)
 setting-ping-help = Seconds between two heartbeats (activity.ping).
+setting-meeting = Meetings (mic, camera)
+setting-meeting-help = Publishes meeting.start and meeting.end when an app uses the microphone or the camera (video call, phone call). Windows only.
 setting-exclude = Excluded apps
 setting-exclude-help = Apps nothing comes out of (no name, no title, no OCR), by their name or their executable's: a password manager, a bank…

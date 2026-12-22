@@ -21,12 +21,20 @@ verrouillage (non essayé) ; pas encore Linux.
 | `activity.present` | présent : au lancement, ou retour au clavier ou à la souris | `present` (vrai), `idle_s`, `locked`, `away_s` (durée de l'absence, au retour) |
 | `activity.away` | absent : rien au clavier ni à la souris depuis `idle` secondes, ou session verrouillée | `present` (faux), `reason` (`idle` ou `locked`), `idle_s`, `locked` |
 | `activity.ping` | signe de vie toutes les `ping` secondes | `present`, `idle_s`, `locked` |
+| `meeting.start` | une appli se sert du micro ou de la caméra depuis 3 s (visio, appel), si `meeting` | `mic`, `camera` (vrai ou faux), `apps` (exécutables ou applis du Store) |
+| `meeting.change` | en réunion, la caméra s'allume ou s'éteint, ou les applis changent | mêmes données |
+| `meeting.end` | micro et caméra libres depuis 5 s | `seconds` (durée de la réunion) |
 
 Seulement les changements : rien n'est publié tant que la même fenêtre reste active. L'activité
 ajoute un signe de vie régulier, pour qu'une destination sache que le PC est toujours là. Rien
 n'est enregistré des touches ni des mouvements : seul compte le temps depuis la dernière entrée,
 que le système donne (Windows : `GetLastInputInfo` ; le verrouillage vient de l'état de la
 session, qui ne confond pas une invite UAC avec un écran verrouillé).
+
+Réunions (Windows) : le plugin lit, toutes les 2 secondes, le registre où Windows note qui se sert
+du micro et de la caméra (celui de l'icône du micro dans la barre des tâches). Rien n'est écouté ni
+filmé. Les plugins de Pooka (la dictée de voice-record) ne comptent pas, et une appli exclue compte
+sans être nommée.
 
 OCR : la fenêtre activée seule est capturée (crate `xcap`) et envoyée au service OCR, comme
 `curl -F "images=@page.png" <ocr>`. `text` reprend les blocs dans l'ordre de lecture, sans leur
@@ -48,6 +56,7 @@ plugins:
     activity: true   # facultatif ; false par défaut : chaque source s'active explicitement
     idle: 300        # facultatif ; secondes sans clavier ni souris avant « absent »
     ping: 60         # facultatif ; secondes entre deux signes de vie
+    meeting: true    # facultatif ; false par défaut : réunions (micro ou caméra pris), Windows
     exclude:         # facultatif ; applis dont rien ne sort (nom de l'appli ou de son exécutable)
       - KeePassXC
 ```

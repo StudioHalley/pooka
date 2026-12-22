@@ -18,6 +18,8 @@
 //!   et seule la dernière fenêtre demandée est traitée. Les fenêtres de Pooka sont ignorées.
 //! - `activity.present`, `activity.away`, `activity.ping` : présence au PC, si `activity` est
 //!   réglé (voir `activity`).
+//! - `meeting.start`, `meeting.change`, `meeting.end` : micro ou caméra pris (visio, appel), si
+//!   `meeting` est réglé (voir `meeting`).
 //!
 //! Réglages (entrée `plugins:` de config.yaml, reçus dans POOKA_PLUGIN_SETTINGS) :
 //!   titles    publier les titres des fenêtres (facultatif ; `false` par défaut : un titre peut
@@ -32,10 +34,12 @@
 //!             s'active explicitement)
 //!   idle      secondes sans clavier ni souris avant de passer absent (facultatif ; 300)
 //!   ping      secondes entre deux signes de vie `activity.ping` (facultatif ; 60)
+//!   meeting   publier les réunions : micro ou caméra pris (facultatif ; `false` par défaut)
 //!   exclude   applis dont rien ne sort, par leur nom ou celui de leur exécutable (facultatif) :
 //!             un gestionnaire de mots de passe, une banque…
 
 mod activity;
+mod meeting;
 
 use std::io::{BufRead, Cursor, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -90,6 +94,7 @@ fn send_settings() {
         { "key": "activity", "label": t!("setting-activity"), "type": "bool", "default": false },
         { "key": "idle", "label": t!("setting-idle"), "type": "number", "default": 300, "min": 10, "step": 1, "help": t!("setting-idle-help") },
         { "key": "ping", "label": t!("setting-ping"), "type": "number", "default": 60, "min": 5, "step": 1, "help": t!("setting-ping-help") },
+        { "key": "meeting", "label": t!("setting-meeting"), "type": "bool", "default": false, "help": t!("setting-meeting-help") },
         { "key": "exclude", "label": t!("setting-exclude"), "type": "list", "placeholder": "KeePassXC", "help": t!("setting-exclude-help") },
     ] }));
 }
@@ -319,6 +324,10 @@ fn main() {
         std::thread::spawn(move || activity::watch(idle, ping, publish));
     }
     let exclude: Vec<String> = settings["exclude"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
+    if settings["meeting"].as_bool().unwrap_or(false) {
+        let exclude = exclude.clone();
+        std::thread::spawn(move || meeting::watch(|app| excluded(app, std::path::Path::new(app), &exclude), publish));
+    }
     std::thread::spawn(serve);
     watch(titles, interval, ocr, &exclude);
 }

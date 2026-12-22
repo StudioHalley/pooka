@@ -13,5 +13,7 @@ setting-idle = Absent après (s)
 setting-idle-help = Secondes sans clavier ni souris avant de passer absent.
 setting-ping = Signe de vie (s)
 setting-ping-help = Secondes entre deux signes de vie (activity.ping).
+setting-meeting = Réunions (micro, caméra)
+setting-meeting-help = Publie meeting.start et meeting.end quand une appli se sert du micro ou de la caméra (visio, appel). Windows seulement.
 setting-exclude = Applis exclues
 setting-exclude-help = Applis dont rien ne sort (ni nom, ni titre, ni OCR), par leur nom ou celui de leur exécutable : un gestionnaire de mots de passe, une banque…
