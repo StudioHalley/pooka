@@ -64,6 +64,17 @@ body[data-mode="mini"] {
   flex: none;
   white-space: nowrap;
 }
+/* Onglet de chat : le nom du connecteur, raccourci s'il est long ; en italique s'il ne tourne plus
+   (ses discussions restent lisibles). */
+#tabs button[data-tab="chat"] span {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tabs button.off {
+  font-style: italic;
+  opacity: 0.7;
+}
 /* Fermer un terminal : visible sur l'onglet ouvert ou survolé (pas sur le premier). */
 #tabs .close {
   display: grid;

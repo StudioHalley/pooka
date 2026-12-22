@@ -6,7 +6,8 @@
 //! message, il reçoit toute la discussion et renvoie la réponse par morceaux.
 //!
 //! - Le plugin se déclare connecteur : notification `notifications/pooka/chat_connector`
-//!   `{ label }` (le nom montré dans l'onglet). Il le reste jusqu'à son arrêt.
+//!   `{ label }` (le nom de son onglet). Il le reste jusqu'à son arrêt. Chaque connecteur a son
+//!   onglet, avec ses discussions.
 //! - Un message à répondre : appel de son outil `pooka_chat`, `{ request, messages: [{ role, text,
 //!   files: [{ name, type, path }] }] }` (`role` : `user` ou `assistant` ; `path` : le fichier joint,
 //!   sur ce poste). Il répond tout de suite à l'appel, puis envoie la réponse par la notification
@@ -247,9 +248,14 @@ pub struct ConnectorInfo {
     label: String,
 }
 
+/// Les connecteurs qui tournent, dans l'ordre de leurs entrées de config.yaml : celui de leurs
+/// onglets.
 #[tauri::command]
 pub fn chat_connectors(chats: State<Chats>) -> Vec<ConnectorInfo> {
-    chats.connectors.lock().unwrap().iter().map(|(id, label)| ConnectorInfo { id: id.clone(), label: label.clone() }).collect()
+    let order: Vec<String> = super::load_config().ok().and_then(|c| c.plugins).unwrap_or_default().into_iter().map(|e| e.name).collect();
+    let mut list: Vec<ConnectorInfo> = chats.connectors.lock().unwrap().iter().map(|(id, label)| ConnectorInfo { id: id.clone(), label: label.clone() }).collect();
+    list.sort_by_key(|c| order.iter().position(|name| *name == c.id).unwrap_or(usize::MAX));
+    list
 }
 
 /// Le connecteur demandé par le dernier `show`, une seule fois.

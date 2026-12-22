@@ -144,7 +144,7 @@ For the tools only, without the reactions, with Claude Code or any MCP client:
 | `pooka-plugin-screenshot` | screenshots of every screen, of the front window or of a selected area; the Print Screen key; an editor to crop and add arrows, text, boxes, highlights, blur and numbered steps |
 | `pooka-plugin-files` | actions for files dropped on the character: zip, Markdown to HTML, images to PDF, git history |
 | `pooka-plugin-terminal` | a terminal window, normal, small next to the character, or docked at the bottom of the screen; several terminals in tabs |
-| `pooka-plugin-chat` | the Chat tab of the terminal window, connected to an OpenAI-compatible server (Ollama, vLLM, LM Studio…): saved conversations, attached files, streamed answers ([guide, in French](plugins/pooka-plugin-chat/README.md)) |
+| `pooka-plugin-chat` | a chat tab per server in the terminal window, connected to an OpenAI-compatible server (Ollama, vLLM, LM Studio…): saved conversations, attached files, streamed answers ([guide, in French](plugins/pooka-plugin-chat/README.md)) |
 | `pooka-plugin-keep-awake` | keeps the computer from going to sleep, for 30 minutes to 4 hours or with no limit |
 | `pooka-plugin-clock` | the time, timers, a stopwatch and alarms, each on its own card, with a ring |
 | `pooka-plugin-web` | mini web apps in cards next to the character; the list is edited in a grid |

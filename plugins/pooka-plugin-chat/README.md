@@ -1,18 +1,21 @@
 # pooka-plugin-chat : un connecteur de chat compatible OpenAI
 
-Plugin de Pooka : il branche l'onglet **Chat** de la fenêtre du terminal sur un serveur qui parle
+Plugin de Pooka : il ajoute un onglet de chat à la fenêtre du terminal, branché sur un serveur qui parle
 l'API de chat d'OpenAI (`POST /v1/chat/completions`, réponse en flux) : Ollama, vLLM, LM Studio,
 llama.cpp, Hermes Agent, ou l'API d'OpenAI elle-même…
 
-- Le cœur de Pooka dessine l'onglet et garde les discussions (`chats/`, à côté de config.yaml) ;
+- L'onglet porte le nom du connecteur (`label`), à côté de ceux des terminaux. Le cœur de Pooka le
+  dessine et garde les discussions (`chats/`, à côté de config.yaml) ;
   ce plugin ne garde rien. À chaque message, il reçoit toute la discussion et renvoie la réponse
   morceau par morceau. Le bouton ■ l'interrompt.
-- **Discuter avec …**, au menu de l'avatar, ouvre l'onglet Chat sur ce connecteur.
+- **Discuter avec …**, au menu de l'avatar, ouvre l'onglet de ce connecteur sur une nouvelle discussion.
 - Fichiers joints (le **+** de la saisie, collés ou déposés) : une image part dans le message (pour
   les modèles qui voient les images) ; un fichier texte (md, code, json, csv…, 512 Ko au plus) y
   est recopié ; un autre format (PDF…) est seulement nommé au modèle.
 - Plusieurs serveurs : une entrée par serveur dans config.yaml, chacune avec son nom (`plugin:
-  pooka-plugin-chat`). Une nouvelle discussion se fait avec le connecteur choisi dans l'onglet.
+  pooka-plugin-chat`) et son `label`. Chacune a son onglet, avec ses propres discussions, dans
+  l'ordre de config.yaml. Un connecteur arrêté garde un onglet en italique tant qu'il a des
+  discussions : elles restent lisibles.
 
 ## Activer
 

@@ -219,6 +219,7 @@ tab-terminal-n = Terminal { $n }
 tab-new-terminal = New terminal
 tab-close-terminal = Close this terminal (its shell stops)
 tab-chat = Chat
+tab-chat-off = This connector is not running: its conversations stay readable.
 
 # Chat tab: the list of chats, the open chat, the input.
 chat-new = New chat
@@ -246,7 +247,8 @@ chat-connector-missing = The connector "{ $connector }" is not running: check it
 chat-connector-stopped = The connector stopped during the answer.
 chat-busy = An answer is already in progress in this chat.
 chat-file-too-big = "{ $name }" is too big (at most { $max } MB).
-chat-pick-connector = Connector of the new chat
+chat-connector-off-title = { $name } is not running
+chat-connector-off = Its conversations stay readable. It will answer again as soon as it runs (Settings › Plugins).
 window-minimize = Minimize
 window-maximize = Maximize
 window-close = Close (the shell keeps running)

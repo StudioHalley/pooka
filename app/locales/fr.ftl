@@ -222,6 +222,7 @@ tab-terminal-n = Terminal { $n }
 tab-new-terminal = Nouveau terminal
 tab-close-terminal = Fermer ce terminal (son shell s'arrête)
 tab-chat = Chat
+tab-chat-off = Ce connecteur ne tourne pas : ses discussions restent lisibles.
 
 # Onglet Chat : la liste des discussions, la discussion ouverte, la saisie.
 chat-new = Nouvelle discussion
@@ -249,7 +250,8 @@ chat-connector-missing = Le connecteur « { $connector } » ne tourne pas : vér
 chat-connector-stopped = Le connecteur s'est arrêté pendant la réponse.
 chat-busy = Une réponse est déjà en cours dans cette discussion.
 chat-file-too-big = « { $name } » est trop gros (au plus { $max } Mo).
-chat-pick-connector = Connecteur de la nouvelle discussion
+chat-connector-off-title = { $name } ne tourne pas
+chat-connector-off = Ses discussions restent lisibles. Il reprendra la parole dès qu'il tournera de nouveau (Réglages › Plugins).
 window-minimize = Réduire
 window-maximize = Agrandir
 window-close = Fermer (le shell continue)

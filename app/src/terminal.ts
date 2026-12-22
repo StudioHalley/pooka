@@ -3,7 +3,7 @@
 // l'ouverture, ce qui a été écrit avant est rejoué ; les morceaux sont numérotés pour n'en afficher
 // aucun deux fois.
 // La barre de titre est celle de la page : on y choisit l'onglet (les terminaux, + pour en ouvrir
-// un, le chat) et le mode (normal, mini, dock).
+// un, puis un onglet de chat par connecteur) et le mode (normal, mini, dock).
 // Ouverte dans un navigateur (`npm run dev`, sans le cœur), la page est un aperçu : pas de shell,
 // et le chat prend un connecteur de démonstration.
 import "@xterm/xterm/css/xterm.css";
@@ -12,16 +12,17 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
-import { focusChat, initChat, setChatMode, startWith } from "./chat";
+import { chatTabs, focusChat, initChat, onChatTabsChange, setChatMode, setScope } from "./chat";
 import { tauriBackend } from "./chat-tauri";
 import { initI18n, onLocaleChange, t } from "./i18n";
 
 type Mode = "normal" | "mini" | "dock";
-/** Onglet ouvert : le chat, ou un terminal par son numéro. */
-type Tab = "chat" | number;
+/** Onglet ouvert : un terminal par son numéro, ou le chat d'un connecteur. */
+type Tab = number | { chat: string };
 
-/** Genre d'onglet retenu d'une ouverture à l'autre (`terminal` ou `chat`). */
+/** Onglet retenu d'une ouverture à l'autre : `terminal`, ou `chat:<connecteur>`. */
 const TAB_KEY = "pooka-terminal-tab";
+const isChat = (tab: Tab): tab is { chat: string } => typeof tab === "object";
 /** Le premier terminal : toujours là, il reçoit les commandes du menu. */
 const MAIN = 1;
 const tauri = isTauri();
@@ -98,9 +99,24 @@ function write([id, seq, data]: Chunk) {
   shell.term.write(bytes(data));
 }
 
-/** Onglets des terminaux, avant le + : « Terminal » s'il est seul, sinon numérotés par leur rang. */
+/** Onglets des terminaux, avant le + : « Terminal » s'il est seul, sinon numérotés par leur rang ;
+ *  après lui, ceux du chat, nommés par leur connecteur. */
 function renderTabs() {
-  for (const old of tabs.querySelectorAll("[data-tab=terminal]")) old.remove();
+  for (const old of tabs.querySelectorAll("[data-tab]")) old.remove();
+  for (const chat of chatTabs()) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.dataset.tab = "chat";
+    b.classList.toggle("off", !chat.running && chat.id !== "");
+    b.setAttribute("aria-selected", String(isChat(tab) && tab.chat === chat.id));
+    const label = document.createElement("span");
+    label.textContent = chat.label;
+    b.append(label);
+    if (!chat.running && chat.id) b.title = t("tab-chat-off");
+    b.onclick = () => setTab({ chat: chat.id });
+    tabs.append(b);
+  }
   let rank = 0;
   for (const shell of shells.values()) {
     rank++;
@@ -148,34 +164,39 @@ function closeShell(id: number) {
   else renderTabs();
 }
 
-function setTab(next: Tab) {
+/** Montre un onglet ; pour un chat, `fresh` y ouvre une nouvelle discussion. */
+function setTab(next: Tab, fresh = false) {
   if (typeof next === "number" && !shells.has(next)) next = MAIN;
+  // Un connecteur qui n'a plus d'onglet : le premier du chat.
+  if (isChat(next) && !chatTabs().some((c) => c.id === (next as { chat: string }).chat)) next = { chat: chatTabs()[0].id };
   tab = next;
   if (typeof next === "number") current = next;
-  const kind = next === "chat" ? "chat" : "terminal";
-  document.body.dataset.tab = kind;
-  localStorage.setItem(TAB_KEY, kind);
+  document.body.dataset.tab = isChat(next) ? "chat" : "terminal";
+  localStorage.setItem(TAB_KEY, isChat(next) ? `chat:${next.chat}` : "terminal");
   renderTabs();
-  tabs.querySelector("[data-tab=chat]")!.setAttribute("aria-selected", String(next === "chat"));
-  host.hidden = next === "chat";
-  document.getElementById("chat")!.hidden = next !== "chat";
+  host.hidden = isChat(next);
+  document.getElementById("chat")!.hidden = !isChat(next);
   for (const shell of shells.values()) shell.el.hidden = shell.id !== next;
-  const shell = shells.get(current)!;
-  if (next !== "chat" && !shell.opened) {
-    shell.term.open(shell.el);
-    shell.opened = true;
+  if (isChat(next)) {
+    setScope(next.chat, fresh).then(focusPane);
+  } else {
+    const shell = shells.get(current)!;
+    if (!shell.opened) {
+      shell.term.open(shell.el);
+      shell.opened = true;
+    }
   }
   focusPane();
   resize();
 }
 
 function focusPane() {
-  if (tab === "chat") focusChat();
+  if (isChat(tab)) focusChat();
   else shells.get(tab)?.term.focus();
 }
 
 function resize() {
-  if (tab === "chat") return;
+  if (isChat(tab)) return;
   const shell = shells.get(tab);
   if (!shell?.opened) return;
   shell.fit.fit();
@@ -203,7 +224,6 @@ function titleBar() {
     }
     win?.startDragging();
   });
-  tabs.querySelector<HTMLButtonElement>("[data-tab=chat]")!.onclick = () => setTab("chat");
   newButton.onclick = newShell;
   for (const b of document.querySelectorAll<HTMLButtonElement>("#modes button")) {
     b.onclick = () => (tauri ? invoke("terminal_set_mode", { mode: b.dataset.mode }) : setMode(b.dataset.mode as Mode));
@@ -229,10 +249,13 @@ async function main() {
   await initI18n();
   onLocaleChange(renderTabs);
   titleBar();
+  // Les onglets du chat suivent ses connecteurs ; celui qu'on regardait peut disparaître.
+  onChatTabsChange(() => (isChat(tab) && !chatTabs().some((c) => isChat(tab) && c.id === tab.chat) ? setTab({ chat: chatTabs()[0].id }) : renderTabs()));
   // Dans l'aperçu (navigateur), des discussions de démonstration.
   await initChat(tauri ? tauriBackend : (await import("./chat-demo")).demo);
   new ResizeObserver(resize).observe(host);
-  const saved: Tab = localStorage.getItem(TAB_KEY) === "chat" ? "chat" : MAIN;
+  const remembered = localStorage.getItem(TAB_KEY) ?? "";
+  const saved: Tab = remembered.startsWith("chat") ? { chat: remembered.slice(5) } : MAIN;
   if (!tauri) {
     addShell(MAIN);
     setMode("normal");
@@ -252,12 +275,9 @@ async function main() {
   waiting.splice(0).forEach(write);
   setTab(saved);
   // Le menu « Terminal » (ou une commande du menu) montre un terminal ; l'élément de menu d'un
-  // connecteur, l'onglet Chat, pour une discussion avec lui. Une demande faite avant que la page
+  // connecteur, son onglet, sur une nouvelle discussion. Une demande faite avant que la page
   // écoute l'attend dans le cœur.
-  const chatWith = (connector: string) => {
-    setTab("chat");
-    startWith(connector);
-  };
+  const chatWith = (connector: string) => setTab({ chat: connector }, true);
   await listen<number>("terminal_show", (e) => (invoke("terminal_take_show"), showTerminal(e.payload)));
   await listen<{ connector: string }>("chat_show", (e) => (invoke("chat_take_show"), chatWith(e.payload.connector)));
   const terminal = await invoke<number | null>("terminal_take_show");

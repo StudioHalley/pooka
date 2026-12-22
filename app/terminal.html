@@ -8,12 +8,11 @@
   <body data-tab="terminal">
     <!-- Barre de titre de pooka (celle du système n'a pas de place pour les onglets et les modes). -->
     <header id="titlebar">
-      <!-- Un onglet par terminal (construits par terminal.ts, avant le +), puis le chat. -->
+      <!-- Un onglet par terminal (construits par terminal.ts, avant le +), puis un par connecteur de chat. -->
       <div id="tabs" role="tablist">
         <button type="button" id="term-new" data-i18n-title="tab-new-terminal">
           <svg viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" /></svg>
         </button>
-        <button type="button" role="tab" data-tab="chat" data-i18n="tab-chat"></button>
       </div>
       <div id="modes" role="group">
         <button type="button" data-mode="normal" data-i18n="terminal-mode-normal" data-i18n-title="terminal-mode-normal-help"></button>
@@ -33,7 +32,8 @@
     <!-- Bord du haut du panneau du bas : on le tire pour changer sa hauteur. -->
     <div id="edge"></div>
     <div id="term" class="pane" role="tabpanel"></div>
-    <!-- Chat : la liste des discussions à gauche, la discussion ouverte à droite, la saisie en bas. -->
+    <!-- Chat, la même vue pour chaque connecteur : la liste de ses discussions à gauche, la discussion
+         ouverte à droite, la saisie en bas. -->
     <section id="chat" class="pane" role="tabpanel" hidden>
       <aside id="chat-side">
         <button type="button" id="chat-new">
@@ -49,8 +49,6 @@
             <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></svg>
           </button>
           <span id="chat-title"></span>
-          <span id="chat-connector"></span>
-          <select id="chat-connector-pick" hidden></select>
         </header>
         <div id="chat-messages" aria-live="polite"></div>
         <form id="chat-composer">
@@ -59,7 +57,7 @@
             <button type="button" id="chat-attach" class="icon" data-i18n-title="chat-attach">
               <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
             </button>
-            <textarea id="chat-input" rows="1" data-i18n-placeholder="chat-placeholder"></textarea>
+            <textarea id="chat-input" rows="1"></textarea>
             <button type="submit" id="chat-send" class="icon" data-i18n-title="chat-send">
               <svg class="send" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
               <svg class="stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>

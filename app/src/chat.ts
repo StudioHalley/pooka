@@ -1,9 +1,10 @@
-// Onglet Chat de la fenêtre du terminal : la liste des discussions à gauche (étroite, repliable),
-// la discussion ouverte à droite, et la saisie en bas, avec « + » pour joindre des fichiers (ou les
-// déposer, ou les coller).
+// Onglets de chat de la fenêtre du terminal, un par connecteur (un plugin qui répond morceau par
+// morceau : serveur compatible OpenAI, agent…), nommé par son `label`. Chacun montre la liste de
+// ses discussions à gauche (étroite, repliable), la discussion ouverte à droite, et la saisie en
+// bas, avec « + » pour joindre des fichiers (ou les déposer, ou les coller).
 // La vue ne sait pas à qui elle parle : le `Backend` tient les discussions (le cœur, voir chat.rs ;
-// dans l'aperçu d'un navigateur, une démonstration en mémoire), et chaque discussion a son
-// connecteur, un plugin qui répond morceau par morceau (serveur compatible OpenAI, agent…).
+// dans l'aperçu d'un navigateur, une démonstration en mémoire). Les onglets sont une seule vue, dont
+// on change le connecteur (`setScope`) ; terminal.ts dessine leurs boutons (`chatTabs`).
 import "./chat.css";
 import { onLocaleChange, t } from "./i18n";
 import { escapeHtml, renderMarkdown } from "./markdown";
@@ -12,6 +13,8 @@ export type Conversation = { id: string; title: string; connector: string; updat
 export type ConnectorInfo = { id: string; label: string };
 export type Attachment = { name: string; size: number; type: string };
 export type Message = { id: string; role: "user" | "assistant" | "error"; text: string; attachments?: Attachment[]; time: number };
+/** Onglet de chat : un connecteur, qui tourne ou dont il reste des discussions. */
+export type ChatTab = { id: string; label: string; running: boolean };
 
 export interface Backend {
   /** Les connecteurs qui tournent. */
@@ -27,8 +30,8 @@ export interface Backend {
   onConnectorsChange(f: () => void): void;
 }
 
-/** Connecteur choisi pour une nouvelle discussion, retenu d'une ouverture à l'autre. */
-const CONNECTOR_KEY = "pooka-chat-connector";
+/** Noms des connecteurs déjà vus : celui de l'onglet d'un connecteur arrêté qui a des discussions. */
+const LABELS_KEY = "pooka-chat-labels";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = $<HTMLElement>("chat");
@@ -36,8 +39,6 @@ const list = $<HTMLUListElement>("chat-list");
 const search = $<HTMLInputElement>("chat-search");
 const messagesEl = $<HTMLDivElement>("chat-messages");
 const titleEl = $<HTMLSpanElement>("chat-title");
-const connectorEl = $<HTMLSpanElement>("chat-connector");
-const pickEl = $<HTMLSelectElement>("chat-connector-pick");
 const composer = $<HTMLFormElement>("chat-composer");
 const input = $<HTMLTextAreaElement>("chat-input");
 const filesEl = $<HTMLUListElement>("chat-files");
@@ -49,8 +50,17 @@ const INPUT_MAX = 160;
 
 let backend: Backend | null = null;
 let connectors: ConnectorInfo[] = [];
-/** Connecteur d'une nouvelle discussion. */
-let chosen: string | null = localStorage.getItem(CONNECTOR_KEY);
+const labels: Record<string, string> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(LABELS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+})();
+/** Connecteur de l'onglet ouvert ("" : l'onglet seul, quand il n'y a aucun connecteur). */
+let scope = "";
+/** Discussion ouverte dans chaque onglet (`null` : une nouvelle), pour la retrouver en y revenant. */
+const opened = new Map<string, string | null>();
 let conversations: Conversation[] = [];
 let current: string | null = null;
 let messages: Message[] = [];
@@ -94,9 +104,12 @@ function attachmentChip(a: Attachment, removable?: number): string {
 
 // --- Liste des discussions -----------------------------------------------------------------
 
+/** Les discussions de l'onglet ouvert. */
+const inScope = () => conversations.filter((c) => c.connector === scope);
+
 function renderList() {
   const filter = search.value.trim().toLocaleLowerCase();
-  const shown = conversations.filter((c) => !filter || c.title.toLocaleLowerCase().includes(filter));
+  const shown = inScope().filter((c) => !filter || c.title.toLocaleLowerCase().includes(filter));
   list.innerHTML = shown.length
     ? shown
         .map((c) => {
@@ -121,8 +134,10 @@ list.addEventListener("click", async (e) => {
     confirming = null;
     await backend?.remove(id);
     conversations = conversations.filter((c) => c.id !== id);
-    if (current === id) await open(conversations[0]?.id ?? null);
-    return renderList();
+    if (current === id) await open(inScope()[0]?.id ?? null);
+    renderList();
+    // La dernière discussion d'un connecteur arrêté emporte son onglet.
+    return tabsChanged();
   }
   confirming = null;
   closeOverlay();
@@ -152,15 +167,20 @@ function messageHtml(m: Message, streaming = false): string {
   return `<div class="msg assistant${streaming ? " streaming" : ""}" data-id="${escapeHtml(m.id)}"><div class="body">${renderMarkdown(m.text)}</div>${copy}</div>`;
 }
 
-/** Le connecteur de la discussion ouverte (ou de la nouvelle), s'il tourne. */
+/** Le connecteur de l'onglet, s'il tourne. */
 function activeConnector(): ConnectorInfo | undefined {
-  const conversation = conversations.find((c) => c.id === current);
-  const id = conversation ? conversation.connector : chosen;
-  return connectors.find((c) => c.id === id);
+  return connectors.find((c) => c.id === scope);
 }
 
+/** Nom du connecteur de l'onglet, même arrêté. */
+const scopeLabel = () => activeConnector()?.label ?? labels[scope] ?? scope;
+
 function empty(): string {
-  const [title, text] = connectors.length ? [t("chat-empty-title"), t("chat-empty")] : [t("chat-no-connector-title"), t("chat-no-connector")];
+  const [title, text] = activeConnector()
+    ? [t("chat-empty-title"), t("chat-empty")]
+    : scope
+      ? [t("chat-connector-off-title", { name: scopeLabel() }), t("chat-connector-off")]
+      : [t("chat-no-connector-title"), t("chat-no-connector")];
   return `<div class="empty"><div class="empty-title">${escapeHtml(title)}</div><div>${escapeHtml(text)}</div></div>`;
 }
 
@@ -173,31 +193,11 @@ function renderMessages() {
 function renderHead() {
   const conversation = conversations.find((c) => c.id === current);
   titleEl.textContent = conversation?.title || t("chat-new-title");
-  // Discussion commencée : son connecteur (barré s'il ne tourne plus). Nouvelle discussion : le
-  // choix, s'il y a plusieurs connecteurs.
-  const pick = !conversation && connectors.length > 1;
-  pickEl.hidden = !pick;
-  connectorEl.hidden = pick;
-  if (pick) {
-    pickEl.innerHTML = connectors.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join("");
-    pickEl.value = activeConnector()?.id ?? connectors[0].id;
-    pickEl.title = t("chat-pick-connector");
-  } else {
-    const id = conversation ? conversation.connector : chosen;
-    const running = connectors.find((c) => c.id === id) ?? (!conversation ? connectors[0] : undefined);
-    connectorEl.textContent = running?.label ?? (conversation ? conversation.connector : "");
-    connectorEl.classList.toggle("missing", !!conversation && !running);
-  }
 }
-
-pickEl.onchange = () => {
-  chosen = pickEl.value;
-  localStorage.setItem(CONNECTOR_KEY, chosen);
-  updateSend();
-};
 
 async function open(id: string | null) {
   current = id;
+  opened.set(scope, id);
   messages = id && backend ? await backend.messages(id) : [];
   renderList();
   renderHead();
@@ -226,8 +226,6 @@ function autosize() {
 }
 
 function updateSend() {
-  // Nouvelle discussion sans choix valable : le premier connecteur.
-  if (!current && !connectors.some((c) => c.id === chosen)) chosen = connectors[0]?.id ?? null;
   const usable = !!activeConnector();
   const ready = usable && (!!input.value.trim() || files.length > 0);
   const stopping = !!busy && busy.conversation === current;
@@ -235,6 +233,7 @@ function updateSend() {
   sendButton.disabled = !stopping && (!ready || !!busy);
   sendButton.title = t(stopping ? "chat-stop" : "chat-send");
   input.disabled = !usable;
+  input.placeholder = usable ? t("chat-placeholder") : scope ? t("chat-connector-off-title", { name: scopeLabel() }) : "";
 }
 
 function renderFiles() {
@@ -311,6 +310,7 @@ composer.addEventListener("submit", async (e) => {
     const created = await backend.create(connector.id);
     conversations.unshift(created);
     current = created.id;
+    opened.set(scope, current);
   }
   const conversation = current;
   const sent = files;
@@ -402,15 +402,42 @@ export function focusChat() {
   input.focus();
 }
 
-/** Ouvre une nouvelle discussion avec ce connecteur (son élément de menu). */
-export function startWith(connector: string) {
-  chosen = connector;
-  localStorage.setItem(CONNECTOR_KEY, connector);
-  open(null);
+/** Les onglets : les connecteurs qui tournent (dans l'ordre de config.yaml), puis ceux qui ne
+ *  tournent plus mais ont des discussions ; un onglet « Chat » seul s'il n'y en a aucun. */
+export function chatTabs(): ChatTab[] {
+  const tabs: ChatTab[] = connectors.map((c) => ({ id: c.id, label: c.label, running: true }));
+  for (const c of conversations) {
+    if (!tabs.some((tab) => tab.id === c.connector)) tabs.push({ id: c.connector, label: labels[c.connector] ?? c.connector, running: false });
+  }
+  if (!tabs.length) tabs.push({ id: "", label: t("tab-chat"), running: false });
+  return tabs;
+}
+
+let tabsChanged = () => {};
+
+/** `f` est appelée quand les onglets changent (un connecteur part ou arrive, une discussion de
+ *  connecteur arrêté est supprimée). */
+export function onChatTabsChange(f: () => void) {
+  tabsChanged = f;
+}
+
+/** Montre l'onglet de ce connecteur : la discussion qu'on y avait laissée, sinon sa plus récente ;
+ *  `fresh` : une nouvelle discussion (l'élément de menu du connecteur). */
+export async function setScope(id: string, fresh = false) {
+  const changed = id !== scope;
+  scope = id;
+  confirming = null;
+  if (changed) search.value = "";
+  const left = opened.get(id);
+  const kept = left === null || inScope().some((c) => c.id === left);
+  await open(fresh ? null : opened.has(id) && kept ? left! : (inScope()[0]?.id ?? null));
 }
 
 async function refreshConnectors() {
   connectors = backend ? await backend.connectors() : [];
+  for (const c of connectors) labels[c.id] = c.label;
+  localStorage.setItem(LABELS_KEY, JSON.stringify(labels));
+  tabsChanged();
   renderHead();
   if (!messages.length) renderMessages();
   updateSend();
@@ -430,5 +457,4 @@ export async function initChat(b: Backend) {
   // Les « il y a 5 min » vieillissent.
   setInterval(renderList, 60_000);
   renderFiles();
-  await open(conversations[0]?.id ?? null);
 }
