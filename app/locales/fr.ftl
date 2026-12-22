@@ -26,6 +26,20 @@ menu-quit = Quitter
 menu-filter = Tape pour filtrer…
 menu-no-result = Aucun résultat
 
+# Réglages › MCP, pour les agents IA : chaque élément copie ce qu'il faut coller dans un agent.
+mcp-menu = MCP, pour les agents IA
+mcp-claude-plugin = Plugin Claude Code (réactions, autorisations)
+mcp-claude = Commande pour Claude Code
+mcp-copilot = Commande pour GitHub Copilot CLI
+mcp-gemini = Commande pour Gemini CLI
+mcp-codex = Commande pour Codex
+mcp-json = JSON pour Claude Desktop, VS Code, Cursor…
+mcp-path = Chemin de pooka-mcp
+mcp-copied = Copié ! Colle-la dans un terminal, puis relance l'agent.
+mcp-copied-plugin = Copié ! Colle ces deux lignes dans Claude Code, une à la fois.
+mcp-copied-path = Chemin de pooka-mcp copié.
+mcp-copy-failed = Pas pu copier : { $error }
+
 # Expressions (sous-menu « Expression »).
 face-auto = Automatique
 face-neutral = Neutre

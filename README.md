@@ -137,6 +137,18 @@ For the tools only, without the reactions, with Claude Code or any MCP client:
 `claude mcp add pooka -- pooka-mcp`. The tools are `say`, `set_emotion`, `set_mood`, `show_card`, `ask`,
 `move`, `resize` and `progress`. Details: [plugins/claude-code](plugins/claude-code/README.md) (in French).
 
+**Settings › MCP, for AI agents**, in the avatar's menu, copies what to paste, with the full path
+of `pooka-mcp`:
+
+| Agent | What is copied |
+|---|---|
+| Claude Code (plugin) | `/plugin marketplace add StudioHalley/pooka` and `/plugin install pooka@pooka` |
+| Claude Code | `claude mcp add --scope user pooka -- "<pooka-mcp>"` |
+| GitHub Copilot CLI | `copilot mcp add pooka -- "<pooka-mcp>"` |
+| Gemini CLI | `gemini mcp add --scope user pooka "<pooka-mcp>"` |
+| Codex | `codex mcp add pooka -- "<pooka-mcp>"` |
+| Claude Desktop, VS Code, Cursor… | a `"pooka"` entry (`type`, `command`) for `mcpServers` (or `servers` in VS Code's `mcp.json`) |
+
 ## Plugins
 
 | Plugin | What it adds |

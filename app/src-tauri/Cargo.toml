@@ -27,6 +27,8 @@ serde_json = "1"
 dirs = "6"
 tauri-plugin-global-shortcut = "2"
 base64 = "0.22"
+# Presse-papiers : Réglages › MCP copie ce qu'il faut coller dans un agent (mcp_setup.rs).
+arboard = { version = "3.7.0", default-features = false }
 # Traductions (cœur, page, pooka-mcp), partagées avec les plugins : voir LOCALES.md.
 pooka-i18n = { path = "../../i18n" }
 tauri-plugin-updater = "2"

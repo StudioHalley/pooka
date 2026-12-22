@@ -26,6 +26,20 @@ menu-quit = Quit
 menu-filter = Type to filter…
 menu-no-result = No results
 
+# Settings › MCP, for AI agents: each item copies what to paste in an agent.
+mcp-menu = MCP, for AI agents
+mcp-claude-plugin = Claude Code plugin (reactions, permissions)
+mcp-claude = Command for Claude Code
+mcp-copilot = Command for GitHub Copilot CLI
+mcp-gemini = Command for Gemini CLI
+mcp-codex = Command for Codex
+mcp-json = JSON for Claude Desktop, VS Code, Cursor…
+mcp-path = Path of pooka-mcp
+mcp-copied = Copied! Paste it in a terminal, then restart the agent.
+mcp-copied-plugin = Copied! Paste these two lines in Claude Code, one at a time.
+mcp-copied-path = Path of pooka-mcp copied.
+mcp-copy-failed = Couldn't copy: { $error }
+
 # Expressions (“Expression” submenu).
 face-auto = Automatic
 face-neutral = Neutral

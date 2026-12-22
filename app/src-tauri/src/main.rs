@@ -25,6 +25,7 @@ mod dragdrop;
 mod events;
 mod files;
 mod gravity;
+mod mcp_setup;
 mod panel;
 mod plugins;
 mod settings;
@@ -1851,6 +1852,7 @@ fn menu_model<R: Runtime>(app: &AppHandle<R>) -> Vec<MenuEntry> {
         double_click_menu(&menu, &double_click),
         MenuEntry::check("follow", t!("menu-follow"), follow),
         MenuEntry::check("autostart", t!("menu-autostart"), setup::autostart()),
+        mcp_setup::menu(),
     ];
     menu.extend([
         settings::menu(app, switches),
@@ -1908,6 +1910,7 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         id if id.starts_with("dblclick:") => set_double_click(app, &id["dblclick:".len()..]),
         id if id.starts_with("user:") => usermenu::run(app, &id["user:".len()..]),
         id if id.starts_with("files:") => files::run(app, &id["files:".len()..]),
+        id if id.starts_with("mcp:") => mcp_setup::copy(app, &id["mcp:".len()..]),
         id if id.starts_with("set:") => settings::choose(app, &id["set:".len()..]),
         id if id.starts_with("plugins:") => settings::toggle_plugin(app, &id["plugins:".len()..]),
         id if id.starts_with("plugin:") => {
