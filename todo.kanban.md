@@ -6,6 +6,12 @@
 
 ### Agents (MCP)
 
+#### Tester update_card depuis Claude Code (client MCP)
+<!-- id: task-1797951211208-10 -->
+La carte vivante est livrée (voir Shipped) et testée depuis Hermes ; reste à la voir depuis Claude Code, qui passe par le même serveur `pooka-mcp`.
+- [ ] Appeler `show_card` avec un `id`, puis `update_card`, depuis Claude Code
+Tags: `mcp` `agent` `test`
+
 #### Résultat des boutons de show_card
 <!-- id: task-1797951211208-2 -->
 `show_card(actions: [...])` ferme la carte sans dire quel bouton a été cliqué. Toute interaction doit passer par `ask`, qui bloque jusqu'au délai.
@@ -75,16 +81,16 @@ Tags: `ux`
 
 ## In Progress
 
-#### Cartes vivantes : show_card avec id + update_card (checklist)
-<!-- id: task-1797951211208-1 -->
-Un agent doit pouvoir montrer son plan d'étapes et le mettre à jour au fil de l'eau, sans empiler les bulles. Aujourd'hui `progress` ne gère qu'une barre unique.
-- [ ] `show_card` accepte un `id` réutilisable
-- [ ] Mise à jour d'une carte existante (titre, texte, cases à cocher) sans en recréer une
-- [ ] Test réel depuis Hermes (MCP) et Claude Code
-Tags: `mcp` `agent`
-<!-- priority: high -->
-<!-- assignee: hermes -->
-
 ## Blocked
 
 ## Shipped
+
+#### Cartes vivantes : show_card avec id + update_card (checklist)
+<!-- id: task-1797951211208-1 -->
+Un agent montre son plan d'étapes et le met à jour au fil de l'eau. `show_card` avec `id` ouvre une carte vivante de la pile ; `update_card(id, …)` ne change que les champs donnés (titre, texte, `checklist`, boutons), `remove: true` la ferme. Ligne de commande : `card --id … --check … --check-done … --remove`. Testé sur un build de dev : 52 + 5 tests Rust, tsc, build vite, carte affichée, mise à jour et retirée via MCP.
+- [x] `show_card` accepte un `id` réutilisable
+- [x] Mise à jour d'une carte existante (titre, texte, cases à cocher) sans en recréer une
+- [x] Test réel depuis Hermes (MCP)
+Tags: `mcp` `agent`
+<!-- priority: high -->
+<!-- assignee: hermes -->
