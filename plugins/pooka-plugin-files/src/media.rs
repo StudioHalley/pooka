@@ -25,6 +25,9 @@ pub const TO_MP4: &[&str] = &["mkv", "mov", "avi", "webm", "wmv", "flv", "m4v", 
 /// Durée la plus longue d'un GIF, en secondes : au-delà il serait énorme, et sa palette tiendrait
 /// trop de mémoire.
 const GIF_MAX: f64 = 30.0;
+/// Pas des curseurs d'un extrait, et durée sous laquelle ils n'ont pas de sens, en secondes.
+pub const STEP: f64 = 0.1;
+pub const SHORTEST: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Task {
@@ -112,11 +115,18 @@ pub fn range(text: &str, total: f64) -> Option<(f64, f64)> {
     (!(from.is_empty() && to.is_empty()) && end > start).then_some((start, end))
 }
 
-/// Une durée à lire : `0:07`, `12:30`, `1:02:03`.
-pub fn clock(seconds: f64) -> String {
-    let s = seconds as u64;
-    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+/// Extrait choisi par les curseurs. Au bout, il va jusqu'à la dernière image : les curseurs
+/// avancent par pas, la vidéo finit rarement dessus.
+pub fn between(start: f64, end: f64, total: f64) -> Option<(f64, f64)> {
+    let end = if end > last_step(total) - STEP / 2.0 { total } else { end };
+    (start >= 0.0 && end > start).then_some((start, end))
+}
+
+/// Dernière position des curseurs : le pas juste avant la fin.
+pub fn last_step(total: f64) -> f64 {
+    // Divisé, pas multiplié par 0,1 : 51 × 0,1 donne 5,1000000000000005.
+    let steps = (1.0 / STEP).round();
+    (total * steps).floor() / steps
 }
 
 /// La même dans un nom de fichier : `0m07s`, `1h02m03s`, `0m07.5s`.
@@ -299,7 +309,6 @@ mod tests {
     fn durees_lues_et_ecrites() {
         assert_eq!([seconds("83"), seconds("1:23"), seconds("0:01:23.5"), seconds("1:02:03")], [Some(83.0), Some(83.0), Some(83.5), Some(3723.0)]);
         assert_eq!([seconds("1:75"), seconds("abc"), seconds(""), seconds("1::2"), seconds("N/A"), seconds("nan")], [None; 6]);
-        assert_eq!([clock(7.9), clock(750.0), clock(3723.0)], ["0:07", "12:30", "1:02:03"]);
         assert_eq!([mark(7.0), mark(7.5), mark(3723.0), mark(59.96)], ["0m07s", "0m07.5s", "1h02m03s", "1m00s"]);
     }
 
@@ -315,6 +324,15 @@ mod tests {
         for bad in ["", "-", "10", "25-10", "70-80", "a-b"] {
             assert_eq!(range(bad, 60.0), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn extrait_par_les_curseurs() {
+        assert_eq!(between(1.0, 3.0, 5.133), Some((1.0, 3.0)));
+        // Au bout du rail (5,1) : jusqu'à la vraie fin.
+        assert_eq!(between(1.0, 5.1, 5.133), Some((1.0, 5.133)));
+        assert_eq!(between(3.0, 3.0, 5.133), None);
+        assert_eq!([last_step(5.133), last_step(5.1), last_step(0.75)], [5.1, 5.1, 0.7]);
     }
 
     #[test]

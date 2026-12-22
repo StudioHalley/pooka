@@ -48,12 +48,14 @@
 //!   curseur relâché (`sliders` de la carte), `{ card, action, value }`, `action` étant son id.
 //! - Carte de saisie, pour demander une valeur : notification `notifications/pooka/input`
 //!   `{ id, title, body?, field, submit?, focus?, seconds?, emotion? }`. `field` : `{ type, value?,
-//!   options?, min?, max?, step?, placeholder?, set? }` (voir `Field`), `type` parmi `text`,
-//!   `number`, `secret`, `choice` (`options` : textes ou `{ value, label }`) et `bool` ; `submit` :
+//!   options?, min?, max?, step?, placeholder?, set?, format? }` (voir `Field`), `type` parmi
+//!   `text`, `number`, `secret`, `choice` (`options` : textes ou `{ value, label }`), `bool` et
+//!   `range` (deux curseurs entre `min` et `max`, valeur `[début, fin]` ; `format: "time"` : des
+//!   durées, en secondes) ; `submit` :
 //!   libellé du bouton qui valide ; `focus` : le clavier vient tout de suite à la carte (quand
 //!   elle répond à un choix de l'utilisateur dans le menu ; sinon, à son premier clic dans le
 //!   champ) ; `seconds` : délai, 0 par défaut (jusqu'à la réponse). La réponse appelle l'outil
-//!   `pooka_input` du plugin, `{ id, value }` (texte, nombre ou booléen), `value` à `null` si la
+//!   `pooka_input` du plugin, `{ id, value }` (texte, nombre, booléen ou `[début, fin]`), `value` à `null` si la
 //!   carte est fermée. Un secret n'est jamais montré : Pooka retire sa `value` (`set` dit qu'il en
 //!   existe un) ; valider le champ vide le garde (réponse `null`).
 //! - Éléments du menu de l'avatar : notification `notifications/pooka/menu`

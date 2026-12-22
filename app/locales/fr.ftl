@@ -145,6 +145,8 @@ field-max = Au plus { $max }
 field-unchanged = Inchangé si vide
 field-show = Afficher
 field-hide = Masquer
+field-start = Début
+field-end = Fin
 field-number = Un nombre, s'il te plaît
 
 ## Redimensionner

@@ -142,6 +142,8 @@ field-max = At most { $max }
 field-unchanged = Unchanged if empty
 field-show = Show
 field-hide = Hide
+field-start = Start
+field-end = End
 field-number = A number, please
 
 ## Resize

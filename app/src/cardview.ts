@@ -326,7 +326,13 @@ export function loadWeb(v: View, card: LiveCard) {
 }
 
 /** Curseur tenu : un seul à la fois, comme le pointeur. */
-let gripped: { input: HTMLInputElement; since: number; hooks: Hooks } | null = null;
+let gripped: { input: HTMLInputElement; since: number; hooks: Pick<Hooks, "grip"> } | null = null;
+
+/** L'utilisateur tient ce curseur (ou le bouge encore) : voir `sliding`. */
+export function grip(input: HTMLInputElement, hooks: Pick<Hooks, "grip"> = {}) {
+  gripped = { input, since: Date.now(), hooks };
+  hooks.grip?.();
+}
 
 /** Un curseur est tenu : la fenêtre garde la souris (`updateClickThrough` de main.ts), même hors
  *  de la carte, jusqu'à ce qu'on le lâche. */
@@ -381,10 +387,7 @@ function slider(id: string, hooks: Hooks) {
   row.dataset.id = id;
   const input = Object.assign(document.createElement("input"), { type: "range" });
   input.oninput = () => fill(input);
-  input.onpointerdown = () => {
-    gripped = { input, since: Date.now(), hooks };
-    hooks.grip?.();
-  };
+  input.onpointerdown = () => grip(input, hooks);
   input.onchange = () => {
     input.dataset.until = String(Date.now() + HOLD_MS);
     hooks.action(id, Number(input.value));

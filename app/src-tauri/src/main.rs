@@ -300,6 +300,9 @@ struct Field {
     /// Le champ peut rester vide (`number` répond alors `""`) : la valeur par défaut.
     #[serde(default)]
     optional: bool,
+    /// `range` (deux curseurs, `value` : `[début, fin]`) : `time` montre des durées, en secondes.
+    #[serde(default)]
+    format: Option<String>,
 }
 
 impl Field {

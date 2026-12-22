@@ -32,9 +32,7 @@ action-folder = Folder
 
 ## Cutting a clip
 
-cut-body = Length: { $time }. Start and end, for example 0:10 - 0:25 (no end: until the last frame).
 cut-body-unknown = Start and end, for example 0:10 - 0:25.
-cut-again = I didn't get that, or it is outside the video ({ $time }). For example 0:10 - 0:25.
 cut-submit = Cut
 
 ## Errors
