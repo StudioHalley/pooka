@@ -8,11 +8,14 @@
 //! - `html` : Markdown en page HTML, à côté (voir `markdown`) ;
 //! - `pdf` : images en un PDF, une page chacune, à côté de la première (voir `pdf`) ;
 //! - `git` : l'historique git d'un fichier ou d'un dossier, dans le terminal de Pooka (voir `git`).
+//! - `mp4`, `shrink`, `audio`, `gif`, `cut` : des vidéos, par ffmpeg, si Pooka l'a trouvé (voir
+//!   `media`) ; `cut` demande d'abord le début et la fin sur une carte de saisie (`pooka_input`).
 //! Rien n'est jamais écrasé : `nom-2.zip`… Une carte montre le résultat, avec Ouvrir et Dossier ;
 //! un gros zip y montre sa progression. Le travail se fait à côté : le plugin répond toujours.
 
 mod git;
 mod markdown;
+mod media;
 mod pdf;
 mod zipper;
 
@@ -103,6 +106,8 @@ fn open(path: &Path, reveal: bool) -> std::io::Result<()> {
 struct Plugin {
     /// Fichiers du dernier résultat.
     last: Vec<PathBuf>,
+    /// Vidéo dont on attend l'extrait, et sa durée.
+    cutting: Option<(PathBuf, f64)>,
 }
 
 /// Carte du résultat : `title` (id de texte), le premier fichier, et combien d'autres.
@@ -141,6 +146,14 @@ fn start(plugin: &Arc<Mutex<Plugin>>, action: &str, paths: Vec<PathBuf>) -> Resu
         notify("notifications/pooka/run", json!({ "kind": "terminal", "command": command }));
         return Ok(format!("Historique git dans le terminal : {command}"));
     }
+    match action {
+        "mp4" => return convert(plugin, media::Task::Mp4, paths),
+        "shrink" => return convert(plugin, media::Task::Shrink, paths),
+        "audio" => return convert(plugin, media::Task::Audio, paths),
+        "gif" => return convert(plugin, media::Task::Gif, paths),
+        "cut" => return ask_cut(plugin, paths.into_iter().next().unwrap_or_default()),
+        _ => {}
+    }
     if !matches!(action, "zip" | "html" | "pdf") {
         return Err(format!("action inconnue : {action}"));
     }
@@ -174,6 +187,89 @@ fn start(plugin: &Arc<Mutex<Plugin>>, action: &str, paths: Vec<PathBuf>) -> Resu
     Ok(format!("{action} en cours"))
 }
 
+/// Travail de ffmpeg sur chaque vidéo, l'une après l'autre, avec sa carte de progression.
+fn convert(plugin: &Arc<Mutex<Plugin>>, task: media::Task, paths: Vec<PathBuf>) -> Result<String, String> {
+    let ffmpeg = media::ffmpeg().ok_or("ffmpeg introuvable")?;
+    let plugin = plugin.clone();
+    let title = match task {
+        media::Task::Mp4 => "card-mp4",
+        media::Task::Shrink => "card-shrink",
+        media::Task::Audio => "card-audio",
+        media::Task::Gif => "card-gif",
+        media::Task::Cut(..) => "card-cut",
+    };
+    std::thread::spawn(move || {
+        let job = media::Job::start();
+        let count = paths.len() as f64;
+        let mut done = Vec::new();
+        let mut error = None;
+        for (i, path) in paths.iter().enumerate() {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let mut show = |part: f64| {
+                let card = json!({
+                    "id": job.id,
+                    "title": t!("card-media-running"),
+                    "subtitle": name,
+                    "progress": { "value": (i as f64 + part) / count },
+                    "actions": [{ "id": "cancel", "label": t!("action-cancel") }],
+                });
+                notify("notifications/pooka/card", json!({ "card": card, "event": true }));
+            };
+            show(0.0);
+            match media::run(&ffmpeg, task, path, &job, &mut show) {
+                Ok(out) => done.push(out),
+                Err(e) => {
+                    error = Some(e);
+                    break;
+                }
+            }
+        }
+        notify("notifications/pooka/card", json!({ "card": { "id": job.id, "remove": true } }));
+        // Ce qui est déjà fait reste, et se voit.
+        show(&plugin, title, done);
+        if let Some(e) = error.filter(|_| !job.is_cancelled()) {
+            say(&t!("action-failed", error = e), Some("sad"));
+        }
+        job.end();
+    });
+    Ok("ffmpeg en cours".into())
+}
+
+/// « Couper un extrait » : demande le début et la fin.
+fn ask_cut(plugin: &Arc<Mutex<Plugin>>, path: PathBuf) -> Result<String, String> {
+    let ffmpeg = media::ffmpeg().ok_or("ffmpeg introuvable")?;
+    let plugin = plugin.clone();
+    std::thread::spawn(move || match media::probe(&ffmpeg, &path) {
+        Ok(info) if info.video => {
+            let body = if info.seconds > 0.0 { t!("cut-body", time = media::clock(info.seconds)) } else { t!("cut-body-unknown") };
+            plugin.lock().unwrap().cutting = Some((path, info.seconds));
+            cut_card(&body, "");
+        }
+        Ok(_) => say(&t!("action-failed", error = media::failed(&path, t!("no-video"))), Some("sad")),
+        Err(e) => say(&t!("action-failed", error = e), Some("sad")),
+    });
+    Ok("Extrait à choisir".into())
+}
+
+fn cut_card(body: &str, value: &str) {
+    let field = json!({ "type": "text", "value": value, "placeholder": "0:10 - 0:25" });
+    notify("notifications/pooka/input", json!({ "id": "cut", "title": t!("action-cut"), "body": body, "field": field, "submit": t!("cut-submit"), "focus": true }));
+}
+
+/// Réponse à la carte de l'extrait (`None` : fermée) ; illisible, elle revient.
+fn cut(plugin: &Arc<Mutex<Plugin>>, text: Option<&str>) -> Result<String, String> {
+    let Some((path, total)) = plugin.lock().unwrap().cutting.take() else { return Err("aucun extrait demandé".into()) };
+    let Some(text) = text else { return Ok("Extrait abandonné.".into()) };
+    match media::range(text, total) {
+        Some((start, end)) => convert(plugin, media::Task::Cut(start, end), vec![path]),
+        None => {
+            plugin.lock().unwrap().cutting = Some((path, total));
+            cut_card(&if total > 0.0 { t!("cut-again", time = media::clock(total)) } else { t!("cut-body-unknown") }, text);
+            Err("extrait illisible".into())
+        }
+    }
+}
+
 /// Clic sur un bouton de la carte.
 fn action(plugin: &Mutex<Plugin>, action: &str) -> Result<String, String> {
     let first = plugin.lock().unwrap().last.first().cloned().ok_or("aucun résultat")?;
@@ -195,13 +291,25 @@ fn tool_result(done: Result<String, String>) -> Value {
 
 fn main() {
     pooka_i18n::init(LOCALES, std::env::var("POOKA_LANG").ok().as_deref());
-    notify("notifications/pooka/files", json!({ "items": [
-        { "id": "zip", "label": t!("action-zip"), "dirs": true },
-        { "id": "html", "label": t!("action-html"), "ext": markdown::EXTENSIONS },
-        { "id": "pdf", "label": t!("action-pdf"), "ext": pdf::EXTENSIONS },
-        { "id": "git", "label": t!("action-git"), "dirs": true, "single": true, "inside": [".git"] },
-    ] }));
-    let plugin = Arc::new(Mutex::new(Plugin { last: Vec::new() }));
+    let mut items = vec![
+        json!({ "id": "zip", "label": t!("action-zip"), "dirs": true }),
+        json!({ "id": "html", "label": t!("action-html"), "ext": markdown::EXTENSIONS }),
+        json!({ "id": "pdf", "label": t!("action-pdf"), "ext": pdf::EXTENSIONS }),
+        json!({ "id": "git", "label": t!("action-git"), "dirs": true, "single": true, "inside": [".git"] }),
+    ];
+    if media::ffmpeg().is_some() {
+        items.extend([
+            json!({ "id": "cut", "label": t!("action-cut"), "ext": media::VIDEOS, "single": true }),
+            json!({ "id": "shrink", "label": t!("action-shrink"), "ext": media::VIDEOS }),
+            json!({ "id": "mp4", "label": t!("action-mp4"), "ext": media::TO_MP4 }),
+            json!({ "id": "gif", "label": t!("action-gif"), "ext": media::VIDEOS }),
+            json!({ "id": "audio", "label": t!("action-audio"), "ext": media::VIDEOS }),
+        ]);
+    }
+    notify("notifications/pooka/files", json!({ "items": items }));
+    // Relancé si le chemin de ffmpeg change : ses actions en dépendent.
+    notify("notifications/pooka/uses", json!({ "tools": ["ffmpeg"] }));
+    let plugin = Arc::new(Mutex::new(Plugin { last: Vec::new(), cutting: None }));
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
@@ -220,6 +328,11 @@ fn main() {
                     "inputSchema": { "type": "object", "properties": { "action": { "type": "string" }, "paths": { "type": "array", "items": { "type": "string" } } } },
                 },
                 {
+                    "name": "pooka_input",
+                    "description": "Début et fin de l'extrait à couper (id cut).",
+                    "inputSchema": { "type": "object", "properties": { "id": { "type": "string" }, "value": {} } },
+                },
+                {
                     "name": "pooka_action",
                     "description": "Clic sur un bouton de la carte du résultat.",
                     "inputSchema": { "type": "object", "properties": { "card": { "type": "string" }, "action": { "type": "string" } } },
@@ -231,6 +344,11 @@ fn main() {
                     "pooka_files" => {
                         let paths = args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect();
                         start(&plugin, args["action"].as_str().unwrap_or_default(), paths)
+                    }
+                    "pooka_input" => cut(&plugin, args["value"].as_str()),
+                    "pooka_action" if args["action"] == "cancel" => {
+                        media::cancel(args["card"].as_str().unwrap_or_default());
+                        Ok("Annulé.".into())
                     }
                     "pooka_action" => action(&plugin, args["action"].as_str().unwrap_or_default()),
                     other => Err(format!("outil inconnu : {other}")),
@@ -244,13 +362,15 @@ fn main() {
         };
         send(json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
+    // Entrée fermée : Pooka s'est arrêté.
+    media::stop_all();
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn langues_completes() {
-        let problems = pooka_i18n::check_crate(super::LOCALES, env!("CARGO_MANIFEST_DIR"), &["card-zip", "card-html", "card-pdf"]);
+        let problems = pooka_i18n::check_crate(super::LOCALES, env!("CARGO_MANIFEST_DIR"), &["card-zip", "card-html", "card-pdf", "card-mp4", "card-shrink", "card-audio", "card-gif", "card-cut"]);
         assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 

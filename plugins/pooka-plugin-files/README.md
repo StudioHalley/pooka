@@ -15,6 +15,20 @@ plugin y ajoute :
   dans le terminal de Pooka : `git log --follow -p` (chaque commit et son diff, renommages suivis)
   pour un fichier, `git log --stat` pour un dossier. Il faut le plugin terminal.
 
+Pour des vidéos (MP4, MKV, MOV, AVI, WebM…), quand Pooka trouve
+[ffmpeg](https://ffmpeg.org) (celui du PATH, ou Réglages › **ffmpeg**) :
+
+- **Couper un extrait…** : une carte demande le début et la fin (`0:10 - 0:25` ; sans début ou sans
+  fin : depuis le début, jusqu'au bout) ; à côté, `film-0m10s-0m25s.mp4`.
+- **Réduire la vidéo (720p)** : le petit côté à 720 pixels au plus, plus compressée ;
+  `film-720p.mp4`. Si elle n'y gagne rien, l'avatar le dit et rien n'est gardé.
+- **Convertir en MP4** : H.264 et AAC, lu partout ; aussi pour un GIF animé. Une vidéo déjà dans ces
+  formats change seulement de conteneur : c'est immédiat et sans perte.
+- **Convertir en GIF animé** : 12 images/s, 640 pixels de large au plus, 30 secondes au plus.
+- **Extraire le son (MP3)**.
+
+Une carte montre la progression, avec **Annuler** (le fichier commencé est effacé).
+
 Rien n'est jamais écrasé : `notes-2.html`… Une carte montre le résultat, avec **Ouvrir** et
 **Dossier**.
 
