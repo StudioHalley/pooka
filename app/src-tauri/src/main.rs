@@ -324,6 +324,9 @@ struct Field {
     /// Le champ peut rester vide (`number` répond alors `""`) : la valeur par défaut.
     #[serde(default)]
     optional: bool,
+    /// `range` (deux curseurs, `value` : `[début, fin]`) : `time` montre des durées, en secondes.
+    #[serde(default)]
+    format: Option<String>,
 }
 
 impl Field {
@@ -562,8 +565,9 @@ fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str, screen: Option<u
     let area = monitor.work_area();
     let (ax, ay) = (area.position.x, area.position.y);
     let (aw, ah) = (area.size.width as i32, area.size.height as i32);
-    let side = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
-    let (ox, oy) = ((size.width as i32 - side) / 2, (size.height as i32 - side) / 2);
+    let css = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64);
+    let scale = monitor.scale_factor();
+    let (side, (ox, oy)) = landing((size.width, size.height), css, k, scale);
     let (w, h) = (side, side);
     // Garde une valeur dans [lo, hi] ; un écran plus petit que l'avatar le colle en haut à gauche.
     let fit = |v: i32, lo: i32, hi: i32| if hi <= lo { lo } else { v.clamp(lo, hi) };
@@ -577,7 +581,7 @@ fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str, screen: Option<u
         // pas la place au-dessus) ; l'avatar reste entier dans la zone de travail.
         "cursor" => match cursor {
             Some(c) => {
-                let gap = (12.0 * k).round() as i32;
+                let gap = (12.0 * scale).round() as i32;
                 let x = fit(c.x.round() as i32 - w / 2, ax, ax + aw - w);
                 let above = c.y.round() as i32 - h - gap;
                 let y = if above >= ay { above } else { fit(c.y.round() as i32 + gap, ay, ay + ah - h) };
@@ -586,8 +590,9 @@ fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str, screen: Option<u
             None => return,
         },
         xy => match xy.split_once(',').map(|(x, y)| (x.trim().parse::<i32>(), y.trim().parse::<i32>())) {
-            // Avec `--screen`, les pixels sont ceux de cet écran.
-            Some((Ok(x), Ok(y))) => if screen.is_some() { (ax + x, ay + y) } else { (x, y) },
+            // Avec `--screen`, à partir du coin de cet écran (barre des tâches comprise).
+            Some((Ok(x), Ok(y))) if screen.is_some() => (monitor.position().x + x, monitor.position().y + y),
+            Some((Ok(x), Ok(y))) => (x, y),
             _ => return,
         },
     };
@@ -603,7 +608,21 @@ fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str, screen: Option<u
             let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
             std::thread::sleep(Duration::from_millis(20));
         }
+        // Arrivé sur un écran d'une autre échelle, le système redimensionne la fenêtre et peut la
+        // décaler : elle est replacée une fois le changement fait.
+        if scale != k {
+            std::thread::sleep(Duration::from_millis(100));
+            let _ = window.set_position(tauri::PhysicalPosition::new(target.0, target.1));
+        }
     });
+}
+
+/// Côté de l'avatar et sa place dans la fenêtre (il y est centré), en pixels de l'écran d'arrivée :
+/// la fenêtre, de taille `window` à l'échelle `from`, y prendra l'échelle `to`.
+fn landing(window: (u32, u32), css: f64, from: f64, to: f64) -> (i32, (i32, i32)) {
+    let side = (css * to).round() as i32;
+    let there = |v: u32| (v as f64 * to / from).round() as i32;
+    (side, ((there(window.0) - side) / 2, (there(window.1) - side) / 2))
 }
 
 /// Délai d'attente de l'état de l'avatar (`pooka-app state`) : un lancement à froid prend une
@@ -836,6 +855,13 @@ fn run_command<R: Runtime>(app: &AppHandle<R>, cmd: Command) {
         Command::Show => set_visible(app, true),
         Command::Hide => set_visible(app, false),
         Command::Profile { name } => switch_profile(app, &name),
+        // Avatar caché : personne ne verrait la question. Réponse vide tout de suite, comme une
+        // carte fermée, plutôt que de faire attendre l'appelant jusqu'au bout du délai.
+        Command::Ask { reply: Some(reply), .. } if !app.state::<Visible>().0.load(Ordering::Relaxed) => {
+            if let Err(e) = write_reply(&reply, "") {
+                eprintln!("{e}");
+            }
+        }
         cmd => {
             // Une bulle est aussi un événement : un plugin (la synthèse vocale) peut la lire.
             if let Command::Say { text, emotion } = &cmd {
@@ -1324,8 +1350,12 @@ fn write_reply(reply: &str, text: &str) -> Result<(), String> {
 }
 
 /// Cache ou remontre la fenêtre de l'avatar (`hide`, `show`) ; au retour, elle repasse devant les
-/// autres fenêtres comme au lancement.
+/// autres fenêtres comme au lancement. Caché, l'utilisateur le ramène par « Montrer l'avatar »
+/// (systray), le raccourci du menu, ou en relançant Pooka.
 fn set_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    if app.state::<Visible>().0.swap(visible, Ordering::Relaxed) == visible {
+        return;
+    }
     if let Some(window) = app.get_webview_window("avatar") {
         if visible {
             let _ = window.show();
@@ -1334,7 +1364,7 @@ fn set_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
             let _ = window.hide();
         }
     }
-    app.state::<Visible>().0.store(visible, Ordering::Relaxed);
+    refresh_tray(app);
 }
 
 /// État de l'avatar (`pooka-app state`, outil `get_state` de pooka-mcp) : personnage actif et
@@ -2073,6 +2103,9 @@ fn menu_model<R: Runtime>(app: &AppHandle<R>) -> Vec<MenuEntry> {
     let current = app.state::<Current>().0.lock().unwrap().clone();
     let shortcuts = usermenu::entries(&load_config().ok().and_then(|c| c.menu).unwrap_or_default());
     let mut menu = Vec::new();
+    if !app.state::<Visible>().0.load(Ordering::Relaxed) {
+        menu.push(MenuEntry::action("show", t!("menu-show")));
+    }
     if !shortcuts.is_empty() {
         menu.push(MenuEntry::submenu(t!("menu-shortcuts"), shortcuts));
     }
@@ -2146,6 +2179,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match id {
         "quit" => app.exit(0),
+        "show" => set_visible(app, true),
         "follow" => {
             let on = !app.state::<Follow>().0.fetch_xor(true, Ordering::Relaxed);
             let _ = app.emit("follow", on);
@@ -2209,6 +2243,7 @@ fn register_hotkey<R: Runtime>(app: &AppHandle<R>, wanted: &str) -> Result<(), S
         app.global_shortcut()
             .on_shortcut(shortcut, |app, _, event| {
                 if event.state == ShortcutState::Pressed {
+                    set_visible(app, true);
                     let _ = app.emit("hotkey_menu", ());
                 }
             })
@@ -2350,6 +2385,9 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(cmd) = parse_command(&args) {
                 run_command(app, cmd);
+            } else if args.len() <= 1 {
+                // Relancé à la main : on cherche l'avatar.
+                set_visible(app, true);
             }
         }))
         .manage(Loaded(Mutex::new(loaded)))
@@ -2755,6 +2793,15 @@ mod tests {
         assert!(parse_command(&args("pooka-app show now")).is_none());
         let Some(Command::Profile { name }) = parse_command(&args("pooka-app character cat")) else { panic!() };
         assert_eq!(name, "cat");
+    }
+
+    #[test]
+    fn arrivee_sur_un_autre_ecran() {
+        // Même échelle : l'avatar (200) centré dans sa fenêtre (1000 × 700).
+        assert_eq!(super::landing((1000, 700), 200.0, 1.0, 1.0), (200, (400, 250)));
+        // De 100 % à 150 %, et retour : tout grandit ou rapetisse d'autant.
+        assert_eq!(super::landing((1000, 700), 200.0, 1.0, 1.5), (300, (600, 375)));
+        assert_eq!(super::landing((1500, 1050), 200.0, 1.5, 1.0), (200, (400, 250)));
     }
 
     /// Les émotions de `state` sont celles de `FACES` (les 15 expressions des personnages).

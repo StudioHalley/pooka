@@ -18,8 +18,8 @@ plugin y ajoute :
 Pour des vidéos (MP4, MKV, MOV, AVI, WebM…), quand Pooka trouve
 [ffmpeg](https://ffmpeg.org) (celui du PATH, ou Réglages › **ffmpeg**) :
 
-- **Couper un extrait…** : une carte demande le début et la fin (`0:10 - 0:25` ; sans début ou sans
-  fin : depuis le début, jusqu'au bout) ; à côté, `film-0m10s-0m25s.mp4`.
+- **Couper un extrait…** : deux curseurs pour le début et la fin, avec leur position (qu'on peut
+  aussi taper) et la durée de l'extrait ; à côté, `film-0m10s-0m25s.mp4`.
 - **Réduire la vidéo (720p)** : le petit côté à 720 pixels au plus, plus compressée ;
   `film-720p.mp4`. Si elle n'y gagne rien, l'avatar le dit et rien n'est gardé.
 - **Convertir en MP4** : H.264 et AAC, lu partout ; aussi pour un GIF animé. Une vidéo déjà dans ces

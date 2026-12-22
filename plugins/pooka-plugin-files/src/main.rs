@@ -241,9 +241,9 @@ fn ask_cut(plugin: &Arc<Mutex<Plugin>>, path: PathBuf) -> Result<String, String>
     let plugin = plugin.clone();
     std::thread::spawn(move || match media::probe(&ffmpeg, &path) {
         Ok(info) if info.video => {
-            let body = if info.seconds > 0.0 { t!("cut-body", time = media::clock(info.seconds)) } else { t!("cut-body-unknown") };
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             plugin.lock().unwrap().cutting = Some((path, info.seconds));
-            cut_card(&body, "");
+            cut_card(&name, info.seconds, "");
         }
         Ok(_) => say(&t!("action-failed", error = media::failed(&path, t!("no-video"))), Some("sad")),
         Err(e) => say(&t!("action-failed", error = e), Some("sad")),
@@ -251,20 +251,34 @@ fn ask_cut(plugin: &Arc<Mutex<Plugin>>, path: PathBuf) -> Result<String, String>
     Ok("Extrait à choisir".into())
 }
 
-fn cut_card(body: &str, value: &str) {
-    let field = json!({ "type": "text", "value": value, "placeholder": "0:10 - 0:25" });
+/// Deux curseurs sur la durée de la vidéo ; si elle est inconnue (ou trop courte pour un curseur),
+/// un texte.
+fn cut_card(name: &str, total: f64, value: &str) {
+    let (body, field) = if total >= media::SHORTEST {
+        let end = media::last_step(total);
+        (name.to_string(), json!({ "type": "range", "format": "time", "min": 0, "max": end, "step": media::STEP, "value": [0, end] }))
+    } else {
+        (t!("cut-body-unknown"), json!({ "type": "text", "value": value, "placeholder": "0:10 - 0:25" }))
+    };
     notify("notifications/pooka/input", json!({ "id": "cut", "title": t!("action-cut"), "body": body, "field": field, "submit": t!("cut-submit"), "focus": true }));
 }
 
 /// Réponse à la carte de l'extrait (`None` : fermée) ; illisible, elle revient.
-fn cut(plugin: &Arc<Mutex<Plugin>>, text: Option<&str>) -> Result<String, String> {
+fn cut(plugin: &Arc<Mutex<Plugin>>, value: &Value) -> Result<String, String> {
     let Some((path, total)) = plugin.lock().unwrap().cutting.take() else { return Err("aucun extrait demandé".into()) };
-    let Some(text) = text else { return Ok("Extrait abandonné.".into()) };
-    match media::range(text, total) {
+    if value.is_null() {
+        return Ok("Extrait abandonné.".into());
+    }
+    let range = match value.as_array().map(Vec::as_slice) {
+        Some([start, end]) => start.as_f64().zip(end.as_f64()).and_then(|(start, end)| media::between(start, end, total)),
+        _ => media::range(value.as_str().unwrap_or_default(), total),
+    };
+    match range {
         Some((start, end)) => convert(plugin, media::Task::Cut(start, end), vec![path]),
         None => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             plugin.lock().unwrap().cutting = Some((path, total));
-            cut_card(&if total > 0.0 { t!("cut-again", time = media::clock(total)) } else { t!("cut-body-unknown") }, text);
+            cut_card(&name, total, value.as_str().unwrap_or_default());
             Err("extrait illisible".into())
         }
     }
@@ -345,7 +359,7 @@ fn main() {
                         let paths = args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect();
                         start(&plugin, args["action"].as_str().unwrap_or_default(), paths)
                     }
-                    "pooka_input" => cut(&plugin, args["value"].as_str()),
+                    "pooka_input" => cut(&plugin, &args["value"]),
                     "pooka_action" if args["action"] == "cancel" => {
                         media::cancel(args["card"].as_str().unwrap_or_default());
                         Ok("Annulé.".into())

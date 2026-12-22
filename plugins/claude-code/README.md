@@ -43,7 +43,7 @@ lui-même.
 | `move` | déplace l'avatar : coin, centre, `cursor` (juste au-dessus de la souris), ou position en pixels ; `screen` : numéro d'écran (celui de `get_state`), sinon celui où il est |
 | `resize` | redimensionne l'avatar : taille en pixels (`size`), ou pourcentage de l'actuelle (`percent`) ; retenue pour ce personnage, comme par « Redimensionner » |
 | `set_character` | change de personnage (nom pris dans `get_state`), comme le menu « Personnage » |
-| `show` / `hide` | remontre l'avatar, ou cache sa fenêtre jusqu'à `show` |
+| `show` / `hide` | remontre l'avatar, ou cache sa fenêtre jusqu'à `show` ; l'utilisateur le ramène aussi par « Montrer l'avatar » (systray), le raccourci du menu, ou en relançant Pooka |
 | `progress` | barre de progression d'une tâche longue (`value`, ou `done`/`total`) ; l'avatar est content à la fin, triste en cas d'erreur |
 
 ## Installer

@@ -31,6 +31,8 @@ use relay::{ask_blocking, card_reply_path, input_value, relay, state_blocking, E
 
 /// Version du protocole proposée quand le client n'en demande pas.
 const PROTOCOL: &str = "2025-06-18";
+/// Attente de l'état : un lancement à froid de l'avatar prend 1 à 2 s.
+const STATE_SECONDS: f64 = 8.0;
 const POSITIONS: [&str; 5] = ["top-left", "top-right", "bottom-left", "bottom-right", "center"];
 
 const INSTRUCTIONS: &str = "pooka is the user's avatar: a small character shown on top of their windows, \
@@ -347,7 +349,7 @@ fn tools() -> Value {
         },
         {
             "name": "hide",
-            "description": "Hides the avatar's window until show: bubbles, cards and everything it would display stay out of sight. Only when the user asked to put the avatar away.",
+            "description": "Hides the avatar's window until show: bubbles, cards and everything it would display stay out of sight, and ask cannot be answered. The user can also bring it back from the tray menu. Only when the user asked to put the avatar away.",
             "inputSchema": { "type": "object", "properties": {} }
         }
     ])
@@ -507,6 +509,31 @@ fn move_args(args: &Value) -> Result<Vec<String>, String> {
     Ok(cmd)
 }
 
+/// L'état de l'avatar, s'il répond.
+fn state(app: &Path, before: &[String]) -> Option<Value> {
+    serde_json::from_str(&state_blocking(app, before, STATE_SECONDS)?).ok()
+}
+
+/// Refuse un écran ou un personnage que l'avatar n'a pas : la commande relayée, elle, ne dit rien
+/// à l'agent.
+fn check_known(state: &Value, screen: Option<i64>, character: Option<&str>) -> Result<(), String> {
+    let list = |key: &str, field: &str| -> Vec<Value> { state[key].as_array().into_iter().flatten().map(|v| v[field].clone()).collect() };
+    let shown = |known: &[Value]| known.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), String::from)).collect::<Vec<_>>().join(", ");
+    if let Some(screen) = screen {
+        let known = list("screens", "index");
+        if !known.contains(&json!(screen)) {
+            return Err(format!("No screen {screen}. Screens: {}.", shown(&known)));
+        }
+    }
+    if let Some(name) = character {
+        let known = list("characters", "id");
+        if !known.contains(&json!(name)) {
+            return Err(format!("No character “{name}”. Characters: {}.", shown(&known)));
+        }
+    }
+    Ok(())
+}
+
 /// Résultat d'un appel d'outil : texte, et `isError` si l'outil n'a pas pu agir.
 fn result(text: impl Into<String>, error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text.into() }], "isError": error })
@@ -527,7 +554,7 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
     let command: Vec<String> = match params["name"].as_str().unwrap_or_default() {
         "get_state" => {
             // Réponse par un fichier, comme `ask` : un lancement à froid de l'avatar prend 1 à 2 s.
-            return match state_blocking(app, before, 8.0) {
+            return match state_blocking(app, before, STATE_SECONDS) {
                 Some(text) => result(text, false),
                 None => result("The avatar did not answer (is Pooka running?).", true),
             };
@@ -537,6 +564,9 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             let name = name.trim();
             if name.is_empty() {
                 return result("The name is empty.", true);
+            }
+            if let Some(Err(e)) = state(app, before).map(|s| check_known(&s, None, Some(name))) {
+                return result(e, true);
             }
             vec!["character".into(), name.to_string()]
         }
@@ -601,6 +631,9 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             let answer = ask_blocking(app, before, &ask, seconds);
             return match if input.is_some() { answer.and_then(|a| input_value(&a)) } else { answer } {
                 Some(answer) => result(answer, false),
+                None if state(app, before).is_some_and(|s| s["visible"] == false) => {
+                    result("The avatar is hidden: the user did not see the question. Ask another way.", true)
+                }
                 None => result("No answer: the user closed the card or didn't answer in time.", false),
             };
         }
@@ -626,7 +659,14 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             cmd
         }
         "move" => match move_args(args) {
-            Ok(cmd) => cmd,
+            Ok(cmd) => {
+                // `cursor` va là où est la souris : l'écran donné est ignoré.
+                let screen = args["screen"].as_i64().filter(|_| args["to"] != "cursor");
+                if let Some(Err(e)) = screen.and_then(|_| state(app, before)).map(|s| check_known(&s, screen, None)) {
+                    return result(e, true);
+                }
+                cmd
+            }
             Err(e) => return result(e, true),
         },
         "resize" => match (args["size"].as_f64(), args["percent"].as_f64()) {
@@ -645,7 +685,7 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{card_args, input_args, mood_args, move_args};
+    use super::{check_known, card_args, input_args, mood_args, move_args};
     use serde_json::json;
 
     #[test]
@@ -658,6 +698,14 @@ mod tests {
         assert!(move_args(&json!({ "to": "center", "screen": 0 })).is_err());
         assert!(move_args(&json!({ "to": "somewhere" })).is_err());
         assert!(move_args(&json!({ "x": 10 })).is_err());
+    }
+
+    #[test]
+    fn ecran_ou_personnage_inconnu() {
+        let state = json!({ "screens": [{ "index": 1 }, { "index": 2 }], "characters": [{ "id": "pooka" }, { "id": "cat" }] });
+        assert!(check_known(&state, Some(2), Some("cat")).is_ok());
+        assert_eq!(check_known(&state, Some(3), None).unwrap_err(), "No screen 3. Screens: 1, 2.");
+        assert_eq!(check_known(&state, None, Some("licorne")).unwrap_err(), "No character “licorne”. Characters: pooka, cat.");
     }
 
     #[test]

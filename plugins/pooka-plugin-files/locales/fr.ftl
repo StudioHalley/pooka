@@ -32,9 +32,7 @@ action-folder = Dossier
 
 ## Couper un extrait
 
-cut-body = Durée : { $time }. Début et fin, par exemple 0:10 - 0:25 (sans fin : jusqu'au bout).
 cut-body-unknown = Début et fin, par exemple 0:10 - 0:25.
-cut-again = Je n'ai pas compris, ou c'est hors de la vidéo ({ $time }). Par exemple 0:10 - 0:25.
 cut-submit = Couper
 
 ## Erreurs

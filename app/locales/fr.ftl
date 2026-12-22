@@ -14,6 +14,7 @@ error-in = { $what } : { $error }
 ## Menu de l'avatar
 
 menu-shortcuts = Raccourcis
+menu-show = Montrer l'avatar
 menu-say = Dire quelque chose
 menu-character = Personnage
 menu-expression = Expression
@@ -145,6 +146,8 @@ field-max = Au plus { $max }
 field-unchanged = Inchangé si vide
 field-show = Afficher
 field-hide = Masquer
+field-start = Début
+field-end = Fin
 field-number = Un nombre, s'il te plaît
 
 ## Redimensionner

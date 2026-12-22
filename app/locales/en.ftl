@@ -14,6 +14,7 @@ error-in = { $what }: { $error }
 ## Avatar menu
 
 menu-shortcuts = Shortcuts
+menu-show = Show the avatar
 menu-say = Say something
 menu-character = Character
 menu-expression = Expression
@@ -142,6 +143,8 @@ field-max = At most { $max }
 field-unchanged = Unchanged if empty
 field-show = Show
 field-hide = Hide
+field-start = Start
+field-end = End
 field-number = A number, please
 
 ## Resize
