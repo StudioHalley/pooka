@@ -112,7 +112,9 @@ pooka-app ask --title "Deploy?" Yes No     # card with buttons; prints the answe
 pooka-app ask --title "Name?" --input text # card with a text field (number, secret, choice, bool…)
 pooka-app progress build 42%               # progress bar (--title, --text, --done, --error)
 pooka-app card --id plan --check "Read"    # live card with steps: --check-done, --title, --body, --remove, buttons
-pooka-app move top-right                   # move the character (a corner, center, or x,y in pixels)
+pooka-app move top-right                   # move the character (a corner, center, cursor, or x,y; --screen n)
+pooka-app state                            # the avatar's state as JSON (character, emotions, screens, position)
+pooka-app character cat                    # change the character; pooka-app show / hide: show or hide the avatar
 pooka-app resize 200                       # resize it: largest side in pixels, or 150% of the current size
 pooka-mcp                                  # MCP server over stdio, for agents
 ```
@@ -136,8 +138,8 @@ After installing Pooka (so that `pooka-mcp` is on the PATH), restart Claude Code
 ```
 
 For the tools only, without the reactions, with Claude Code or any MCP client:
-`claude mcp add pooka -- pooka-mcp`. The tools are `say`, `set_emotion`, `set_mood`, `show_card`, `update_card`,
-`card_result`, `ask`, `move`, `resize` and `progress`. Details: [plugins/claude-code](plugins/claude-code/README.md) (in French).
+`claude mcp add pooka -- pooka-mcp`. The tools are `get_state`, `say`, `set_emotion`, `set_mood`, `show_card`, `update_card`,
+`card_result`, `ask`, `move`, `resize`, `set_character`, `show`, `hide` and `progress`. Details: [plugins/claude-code](plugins/claude-code/README.md) (in French).
 
 **Settings › MCP, for AI agents**, in the avatar's menu, copies what to paste, with the full path
 of `pooka-mcp`:

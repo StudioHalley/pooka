@@ -156,9 +156,19 @@ struct Avatar {
 ///   l'utilisateur a fermée le reste, sauf si on lui donne de nouveaux boutons.
 ///   Avec `--reply fichier`, le bouton cliqué y est écrit à la fermeture (rien sans choix), comme
 ///   la réponse d'`ask` : pooka-mcp s'en sert pour `card_result` ;
-/// - `pooka-app move position` : déplace l'avatar (`top-left`, `top-right`, `bottom-left`,
-///   `bottom-right`, `center`, ou `x,y` : coin haut gauche de l'avatar, en pixels de l'écran).
+/// - `pooka-app move [position] [--screen n]` : déplace l'avatar (`top-left`, `top-right`,
+///   `bottom-left`, `bottom-right`, `center`, `cursor` : juste au-dessus du curseur, ou `x,y` :
+///   coin haut gauche de l'avatar, en pixels de l'écran). `--screen n` : l'écran visé, son numéro
+///   dans `state` (celui de l'avatar par défaut ; `x,y` sont alors ceux de cet écran ; `cursor`
+///   l'ignore). Exécutée par Rust, pas la webview ;
+/// - `pooka-app state [--reply fichier]` : l'état de l'avatar en JSON (personnage, émotions qu'il
+///   sait montrer, personnages disponibles, taille, position, écrans, visibilité), écrit sur la
+///   sortie standard (voir `state_and_wait`), ou dans le fichier `--reply` pour pooka-mcp.
 ///   Exécutée par Rust, pas la webview ;
+/// - `pooka-app show` / `pooka-app hide` : montre ou cache la fenêtre de l'avatar. Exécutées par
+///   Rust, pas la webview ;
+/// - `pooka-app character nom` : change de personnage, comme le menu « Personnage ». Exécutée par
+///   Rust, pas la webview ;
 /// - `pooka-app resize taille` : redimensionne l'avatar, `200` (plus grand côté, en pixels CSS) ou
 ///   `150%` (de la taille actuelle), dans les bornes de « Redimensionner », et retient la taille
 ///   pour ce personnage comme lui. Exécutée par Rust, pas la webview ;
@@ -214,7 +224,21 @@ enum Command {
         #[serde(default)]
         reply: Option<String>,
     },
-    Move { to: String },
+    /// `screen` : l'écran visé, son numéro dans `state` (1, 2… ; la zone de travail de cet écran) ;
+    /// sans lui, celui où se trouve l'avatar.
+    Move {
+        to: String,
+        #[serde(default)]
+        screen: Option<u32>,
+    },
+    /// L'état de l'avatar en JSON (`pooka-app state`), écrit dans `reply` (celui d'`ask`).
+    State {
+        #[serde(default)]
+        reply: Option<String>,
+    },
+    /// Cache la fenêtre de l'avatar ; `Show` la remontre.
+    Hide,
+    Show,
     Resize { size: f32, relative: bool },
     /// Change de personnage (profil de config.yaml), comme le menu « Personnage ». Un nom
     /// inconnu laisse l'avatar tel quel (il dit l'erreur).
@@ -315,7 +339,7 @@ impl Field {
 const ASK_SECONDS: f64 = 30.0;
 /// Délai par défaut d'une carte de saisie : le temps de taper.
 const INPUT_SECONDS: f64 = 120.0;
-const COMMANDS: [&str; 8] = ["say", "emote", "ask", "card", "move", "resize", "progress", "mood"];
+const COMMANDS: [&str; 12] = ["say", "emote", "ask", "card", "move", "resize", "progress", "mood", "state", "show", "hide", "character"];
 
 /// Taille de `resize` : en pixels (`200`) ou en pourcentage de la taille actuelle (`150%`, renvoie
 /// `true`). `None` si illisible ou pas plus grande que zéro.
@@ -359,7 +383,31 @@ fn parse_command(args: &[String]) -> Option<Command> {
             let seconds = rest.get(1).and_then(|s| s.parse().ok()).unwrap_or(3.0);
             Some(Command::Emote { emotion, seconds })
         }
-        "move" => Some(Command::Move { to: rest.first()?.clone() }),
+        "move" => {
+            let (mut to, mut screen) = (None, None);
+            let mut it = rest.iter();
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--screen" => screen = Some(it.next()?.parse().ok()?),
+                    position if to.is_none() => to = Some(position.to_string()),
+                    _ => return None,
+                }
+            }
+            Some(Command::Move { to: to?, screen })
+        }
+        "state" => {
+            let (mut reply, mut it) = (None, rest.iter());
+            while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--reply" => reply = Some(it.next()?.clone()),
+                    _ => return None,
+                }
+            }
+            Some(Command::State { reply })
+        }
+        "show" => rest.is_empty().then_some(Command::Show),
+        "hide" => rest.is_empty().then_some(Command::Hide),
+        "character" => Some(Command::Profile { name: rest.first()?.clone() }),
         "resize" => parse_size(rest.first()?).map(|(size, relative)| Command::Resize { size, relative }),
         "progress" => {
             let mut it = rest.iter();
@@ -491,27 +539,55 @@ fn work_area(window: WebviewWindow) -> Option<[f64; 4]> {
 }
 
 /// Déplace l'avatar en glissant (environ 0,3 s) vers une position de `Command::Move`, dans la zone
-/// de travail de son écran (sans la barre des tâches). C'est l'avatar, centré dans la fenêtre, qui
-/// va au coin : le reste de la fenêtre, transparent, déborde de l'écran.
-fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str) {
-    let (Some(monitor), Ok(size), Ok(from), Ok(k)) = (avatar_monitor(window), window.outer_size(), window.outer_position(), window.scale_factor())
-    else {
+/// de travail de l'écran visé (sans la barre des tâches) : celui de `screen` (numéro de `state`),
+/// celui du curseur pour `cursor`, sinon celui de l'avatar. C'est l'avatar, centré dans la
+/// fenêtre, qui va au coin : le reste de la fenêtre, transparent, déborde de l'écran.
+fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str, screen: Option<u32>) {
+    let (Ok(size), Ok(from), Ok(k)) = (window.outer_size(), window.outer_position(), window.scale_factor()) else {
         return;
     };
+    // `cursor` va là où est le curseur, quel que soit `screen`.
+    let screen = if to == "cursor" { None } else { screen };
+    let cursor = window.cursor_position().ok().filter(|_| to == "cursor");
+    let monitors = window.available_monitors().unwrap_or_default();
+    let monitor = match screen {
+        Some(n) if n >= 1 => monitors.into_iter().nth((n - 1) as usize),
+        Some(_) => None,
+        None => match cursor {
+            Some(c) => window.monitor_from_point(c.x, c.y).ok().flatten().or_else(|| avatar_monitor(window)),
+            None => avatar_monitor(window),
+        },
+    };
+    let Some(monitor) = monitor else { return };
     let area = monitor.work_area();
     let (ax, ay) = (area.position.x, area.position.y);
     let (aw, ah) = (area.size.width as i32, area.size.height as i32);
     let side = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
     let (ox, oy) = ((size.width as i32 - side) / 2, (size.height as i32 - side) / 2);
     let (w, h) = (side, side);
+    // Garde une valeur dans [lo, hi] ; un écran plus petit que l'avatar le colle en haut à gauche.
+    let fit = |v: i32, lo: i32, hi: i32| if hi <= lo { lo } else { v.clamp(lo, hi) };
     let avatar = match to {
         "top-left" => (ax, ay),
         "top-right" => (ax + aw - w, ay),
         "bottom-left" => (ax, ay + ah - h),
         "bottom-right" => (ax + aw - w, ay + ah - h),
         "center" => (ax + (aw - w) / 2, ay + (ah - h) / 2),
-        xy => match xy.split_once(',').map(|(x, y)| (x.trim().parse(), y.trim().parse())) {
-            Some((Ok(x), Ok(y))) => (x, y),
+        // Juste au-dessus du curseur, centré sur lui, à quelques pixels (ou sous lui, s'il n'y a
+        // pas la place au-dessus) ; l'avatar reste entier dans la zone de travail.
+        "cursor" => match cursor {
+            Some(c) => {
+                let gap = (12.0 * k).round() as i32;
+                let x = fit(c.x.round() as i32 - w / 2, ax, ax + aw - w);
+                let above = c.y.round() as i32 - h - gap;
+                let y = if above >= ay { above } else { fit(c.y.round() as i32 + gap, ay, ay + ah - h) };
+                (x, fit(y, ay, ay + ah - h))
+            }
+            None => return,
+        },
+        xy => match xy.split_once(',').map(|(x, y)| (x.trim().parse::<i32>(), y.trim().parse::<i32>())) {
+            // Avec `--screen`, les pixels sont ceux de cet écran.
+            Some((Ok(x), Ok(y))) => if screen.is_some() { (ax + x, ay + y) } else { (x, y) },
             _ => return,
         },
     };
@@ -528,6 +604,38 @@ fn move_avatar<R: Runtime>(window: &WebviewWindow<R>, to: &str) {
             std::thread::sleep(Duration::from_millis(20));
         }
     });
+}
+
+/// Délai d'attente de l'état de l'avatar (`pooka-app state`) : un lancement à froid prend une
+/// seconde ou deux.
+const STATE_SECONDS: f64 = 8.0;
+
+/// `pooka-app state` lancé par l'appelant (sans `--reply`) : demande l'état à l'avatar (relayé par
+/// ce même exe) et l'écrit sur la sortie standard. Renvoie le code de sortie, ou `None` si ce
+/// n'est pas un `state` posé par l'appelant.
+fn state_and_wait(args: &[String]) -> Option<i32> {
+    if !matches!(parse_command(args), Some(Command::State { reply: None })) {
+        return None;
+    }
+    let i = args.iter().position(|a| a == "state")?;
+    let exe = std::env::current_exe().ok()?;
+    match relay::state_blocking(&exe, &args[1..i], STATE_SECONDS) {
+        Some(text) => {
+            println!("{text}");
+            Some(0)
+        }
+        None => {
+            eprintln!("{}", t!("state-timeout"));
+            Some(1)
+        }
+    }
+}
+
+/// Commande `move` : déplace l'avatar vers `to`, dans la zone de travail de l'écran visé.
+fn move_command<R: Runtime>(app: &AppHandle<R>, to: &str, screen: Option<u32>) {
+    if let Some(window) = app.get_webview_window("avatar") {
+        move_avatar(&window, to, screen);
+    }
 }
 
 /// Glisser de l'avatar en cours.
@@ -708,19 +816,25 @@ fn resize_command<R: Runtime>(window: &WebviewWindow<R>, size: f32, relative: bo
     }
 }
 
-/// Exécute une commande reçue par l'instance : `move` et `resize` ici, le reste dans la webview.
+/// Exécute une commande reçue par l'instance : `move`, `resize`, `state`, `show`/`hide` et
+/// `character` ici, le reste dans la webview.
 fn run_command<R: Runtime>(app: &AppHandle<R>, cmd: Command) {
     match cmd {
-        Command::Move { to } => {
-            if let Some(window) = app.get_webview_window("avatar") {
-                move_avatar(&window, &to);
-            }
-        }
+        Command::Move { to, screen } => move_command(app, &to, screen),
         Command::Resize { size, relative } => {
             if let Some(window) = app.get_webview_window("avatar") {
                 resize_command(&window, size, relative);
             }
         }
+        Command::State { reply } => {
+            if let Some(reply) = reply {
+                if let Err(e) = write_reply(&reply, &state_json(app).to_string()) {
+                    eprintln!("{e}");
+                }
+            }
+        }
+        Command::Show => set_visible(app, true),
+        Command::Hide => set_visible(app, false),
         Command::Profile { name } => switch_profile(app, &name),
         cmd => {
             // Une bulle est aussi un événement : un plugin (la synthèse vocale) peut la lire.
@@ -739,6 +853,8 @@ struct Loaded(Mutex<Result<Avatar, String>>);
 struct Pending(std::sync::Mutex<Option<Command>>);
 /// Les yeux suivent la souris (case « Réglages › Suivre la souris »).
 struct Follow(AtomicBool);
+/// La fenêtre de l'avatar est montrée (`hide` la cache, `show` la remontre).
+struct Visible(AtomicBool);
 
 /// Personnage affiché (profil de config.yaml), même si son chargement a échoué.
 struct Current(Mutex<String>);
@@ -1180,26 +1296,102 @@ fn take_pending(pending: State<Pending>) -> Option<Command> {
 }
 
 /// Réponse à une carte `ask` : écrite dans son fichier de réponse (vide si la carte a été fermée).
-/// Une carte de saisie y écrit `{"value": …}` (voir `relay::input_value`). Seuls les fichiers
-/// `pooka-ask-*` du dossier temporaire sont acceptés.
+/// Une carte de saisie y écrit `{"value": …}` (voir `relay::input_value`).
 #[tauri::command]
 fn answer(reply: String, choice: String, value: Option<serde_json::Value>) -> Result<(), String> {
-    let path = PathBuf::from(&reply);
+    let text = match value {
+        Some(value) => serde_json::json!({ "value": value }).to_string(),
+        None => choice,
+    };
+    write_reply(&reply, &text)
+}
+
+/// Écrit un fichier de réponse (`--reply` d'`ask`, d'une carte à boutons ou de `state`). Seuls les
+/// fichiers `pooka-ask-*` du dossier temporaire sont acceptés. Écrit à côté puis renomme :
+/// l'appelant ne lit jamais une réponse à moitié écrite.
+fn write_reply(reply: &str, text: &str) -> Result<(), String> {
+    let path = PathBuf::from(reply);
     let name_ok = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(relay::REPLY_PREFIX));
     let dir_ok = match (path.parent().map(std::fs::canonicalize), std::fs::canonicalize(std::env::temp_dir())) {
         (Some(Ok(dir)), Ok(temp)) => dir == temp,
         _ => false,
     };
     if !name_ok || !dir_ok {
-        return Err(t!("reply-refused", path = reply.as_str()));
+        return Err(t!("reply-refused", path = reply));
     }
-    let text = match value {
-        Some(value) => serde_json::json!({ "value": value }).to_string(),
-        None => choice,
-    };
-    // Écrit à côté puis renomme : l'appelant ne lit jamais une réponse à moitié écrite.
     let partial = path.with_extension("part");
     std::fs::write(&partial, text).and_then(|_| std::fs::rename(&partial, &path)).map_err(|e| e.to_string())
+}
+
+/// Cache ou remontre la fenêtre de l'avatar (`hide`, `show`) ; au retour, elle repasse devant les
+/// autres fenêtres comme au lancement.
+fn set_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    if let Some(window) = app.get_webview_window("avatar") {
+        if visible {
+            let _ = window.show();
+            keep_on_top(&window);
+        } else {
+            let _ = window.hide();
+        }
+    }
+    app.state::<Visible>().0.store(visible, Ordering::Relaxed);
+}
+
+/// État de l'avatar (`pooka-app state`, outil `get_state` de pooka-mcp) : personnage actif et
+/// émotions qu'il sait montrer, personnages disponibles, taille, position, écrans, visibilité.
+fn state_json<R: Runtime>(app: &AppHandle<R>) -> serde_json::Value {
+    let loaded = app.state::<Loaded>().0.lock().unwrap().clone();
+    let visible = app.state::<Visible>().0.load(Ordering::Relaxed);
+    let mut out = serde_json::Map::new();
+    match &loaded {
+        Ok(av) => {
+            // Une version paramétrique sait les 15 humeurs ; un personnage en images, celles de ses variantes.
+            let emotions: Vec<&str> = if av.rig.is_some() { relay::EMOTIONS.to_vec() } else { av.faces.keys().map(String::as_str).collect() };
+            out.insert("character".into(), serde_json::json!({ "id": av.profile, "label": character_label(&av.profile), "parametric": av.rig.is_some() }));
+            out.insert("emotions".into(), serde_json::json!(emotions));
+            out.insert("size".into(), serde_json::json!(av.size));
+        }
+        Err(e) => {
+            out.insert("error".into(), serde_json::json!(e));
+        }
+    }
+    out.insert("characters".into(), serde_json::json!(characters().into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect::<Vec<_>>()));
+    out.insert("visible".into(), serde_json::json!(visible));
+    if let Some(window) = app.get_webview_window("avatar") {
+        // Position de l'avatar (son coin haut gauche, pixels de l'écran) : il est centré dans la
+        // fenêtre, qui déborde autour de lui.
+        let k = window.scale_factor().unwrap_or(1.0);
+        if let (Ok(p), Ok(size)) = (window.outer_position(), window.outer_size()) {
+            let side = loaded.as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
+            let x = p.x + (size.width as i32 - side) / 2;
+            let y = p.y + (size.height as i32 - side) / 2;
+            out.insert("position".into(), serde_json::json!({ "x": x, "y": y }));
+        }
+        let id_of = |m: &tauri::Monitor| (m.position().x, m.position().y, m.size().width, m.size().height);
+        let primary = window.primary_monitor().ok().flatten().map(|m| id_of(&m));
+        let current = avatar_monitor(&window).map(|m| id_of(&m));
+        let screens: Vec<serde_json::Value> = window
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                let a = m.work_area();
+                serde_json::json!({
+                    "index": i + 1,
+                    "name": m.name().cloned().unwrap_or_default(),
+                    "primary": primary == Some(id_of(m)),
+                    "current": current == Some(id_of(m)),
+                    "x": m.position().x, "y": m.position().y,
+                    "width": m.size().width, "height": m.size().height,
+                    "work_area": { "x": a.position.x, "y": a.position.y, "width": a.size.width, "height": a.size.height },
+                    "scale": m.scale_factor(),
+                })
+            })
+            .collect();
+        out.insert("screens".into(), serde_json::json!(screens));
+    }
+    serde_json::Value::Object(out)
 }
 
 #[tauri::command]
@@ -2131,12 +2323,17 @@ fn main() {
     if let Some(code) = ask_and_wait(&args) {
         std::process::exit(code);
     }
+    if let Some(code) = state_and_wait(&args) {
+        std::process::exit(code);
+    }
     write_starter_config();
     let (profile, loaded) = initial_avatar();
-    // Une commande de lancement exécutée par Rust (`move`, `resize`) attend la fenêtre ; les autres,
-    // la webview.
+    // Une commande de lancement exécutée par Rust (`move`, `resize`, `state`, `show`/`hide`,
+    // `character`) attend la fenêtre ; les autres, la webview.
     let (native, pending) = match parse_command(&args) {
-        Some(cmd @ (Command::Move { .. } | Command::Resize { .. })) => (Some(cmd), None),
+        Some(cmd @ (Command::Move { .. } | Command::Resize { .. } | Command::State { .. } | Command::Show | Command::Hide | Command::Profile { .. })) => {
+            (Some(cmd), None)
+        }
         cmd => (None, cmd),
     };
     let follow = loaded.as_ref().map_or(true, |a| a.follow);
@@ -2158,6 +2355,7 @@ fn main() {
         .manage(Loaded(Mutex::new(loaded)))
         .manage(Current(Mutex::new(profile.clone())))
         .manage(Follow(AtomicBool::new(follow)))
+        .manage(Visible(AtomicBool::new(true)))
         .manage(Pending(std::sync::Mutex::new(pending)))
         .manage(MenuFocus(Mutex::new(0)))
         .manage(terminal::Output::default())
@@ -2532,6 +2730,38 @@ mod tests {
         }
         assert_ne!(name("plan"), name("plan2"));
         assert!(name(&"x".repeat(80)).len() < 70, "{}", name(&"x".repeat(80)));
+    }
+
+    #[test]
+    fn introspection_et_placement() {
+        // move : `--screen` avant ou après la position, `cursor`, `x,y`.
+        let Some(Command::Move { to, screen }) = parse_command(&args("pooka-app move center --screen 2")) else { panic!() };
+        assert_eq!((to.as_str(), screen), ("center", Some(2)));
+        let Some(Command::Move { to, screen }) = parse_command(&args("pooka-app move --screen 1 top-left")) else { panic!() };
+        assert_eq!((to.as_str(), screen), ("top-left", Some(1)));
+        let Some(Command::Move { to, screen }) = parse_command(&args("pooka-app move cursor")) else { panic!() };
+        assert_eq!((to.as_str(), screen), ("cursor", None));
+        let Some(Command::Move { to, screen }) = parse_command(&args("pooka-app move 100,200 --screen 2")) else { panic!() };
+        assert_eq!((to.as_str(), screen), ("100,200", Some(2)));
+        for wrong in ["move", "move center --screen", "move center --screen abc", "move center extra"] {
+            assert!(parse_command(&args(&format!("pooka-app {wrong}"))).is_none(), "{wrong}");
+        }
+        // state (--reply : celui de pooka-mcp), show, hide, character.
+        assert!(matches!(parse_command(&args("pooka-app state")), Some(Command::State { reply: None })));
+        let Some(Command::State { reply }) = parse_command(&args("pooka-app state --reply C:/tmp/r.txt")) else { panic!() };
+        assert_eq!(reply.as_deref(), Some("C:/tmp/r.txt"));
+        assert!(matches!(parse_command(&args("pooka-app show")), Some(Command::Show)));
+        assert!(matches!(parse_command(&args("pooka-app hide")), Some(Command::Hide)));
+        assert!(parse_command(&args("pooka-app show now")).is_none());
+        let Some(Command::Profile { name }) = parse_command(&args("pooka-app character cat")) else { panic!() };
+        assert_eq!(name, "cat");
+    }
+
+    /// Les émotions de `state` sont celles de `FACES` (les 15 expressions des personnages).
+    #[test]
+    fn emotions_de_state() {
+        let faces: Vec<&str> = super::FACES.iter().map(|(n, _)| *n).collect();
+        assert_eq!(relay::EMOTIONS, faces.as_slice());
     }
 
     #[test]

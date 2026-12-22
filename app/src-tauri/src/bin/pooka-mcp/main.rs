@@ -27,15 +27,7 @@ use serde_json::{json, Value};
 mod relay;
 mod hook;
 
-use relay::{ask_blocking, card_reply_path, input_value, relay, PARAMS};
-
-/// Les expressions des personnages, telles que les outils les proposent.
-macro_rules! names {
-    ($($name:literal),* $(,)?) => {
-        &[$($name),*]
-    };
-}
-const EMOTIONS: &[&str] = with_emotions!(names);
+use relay::{ask_blocking, card_reply_path, input_value, relay, state_blocking, EMOTIONS, PARAMS};
 
 /// Version du protocole proposée quand le client n'en demande pas.
 const PROTOCOL: &str = "2025-06-18";
@@ -48,6 +40,8 @@ a bar (progress) for a long task, a question (ask) only when a decision from the
 A card given an id is live: show_card opens it, update_card updates it in place (a checklist shows the \
 steps of a long task) and removes it at the end. When a live card has buttons (actions), card_result \
 waits for the click and tells which button the user clicked. \
+get_state tells the avatar's character, the emotions it can show, its screens and where it is; \
+set_character, show and hide change the character or put the avatar away. \
 Write in the user's language.";
 
 fn main() {
@@ -181,7 +175,13 @@ fn tools() -> Value {
         .iter()
         .map(|&(name, min, max, what)| (name.to_string(), json!({ "type": "number", "minimum": min, "maximum": max, "description": what })))
         .collect();
+    let positions: Vec<&str> = POSITIONS.iter().copied().chain(["cursor"]).collect();
     json!([
+        {
+            "name": "get_state",
+            "description": "Returns the avatar's state as JSON: the active character (id, label, parametric), the emotions it can show, the characters available (id, label), its size in pixels, its position (top-left corner of the avatar, screen pixels), whether it is visible, and the screens (index, name, primary, current, x, y, width, height, work_area, scale). Call it before using an emotion or a character you are not sure the avatar has.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
         {
             "name": "say",
             "description": "Makes the avatar say a short sentence, in a bubble that disappears by itself. To announce something without interrupting the user.",
@@ -309,13 +309,14 @@ fn tools() -> Value {
         },
         {
             "name": "move",
-            "description": "Moves the avatar on the screen: to a corner, to the center, or to a position in pixels.",
+            "description": "Moves the avatar on the screen: to a corner, to the center, near the mouse pointer (cursor), or to a position in pixels; optionally to another screen (its number from get_state).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "to": { "type": "string", "enum": POSITIONS, "description": "A named position, within the screen's work area." },
-                    "x": { "type": "integer", "description": "Top-left corner of the avatar, in screen pixels (with y), instead of to." },
-                    "y": { "type": "integer" }
+                    "to": { "type": "string", "enum": positions, "description": "A named position within the screen's work area; “cursor” puts the avatar just above the mouse pointer." },
+                    "x": { "type": "integer", "description": "Top-left corner of the avatar, in screen pixels (with y), instead of to. Relative to that screen's top-left corner when screen is given." },
+                    "y": { "type": "integer" },
+                    "screen": { "type": "integer", "minimum": 1, "description": "Screen number from get_state (screens[].index). Default: the screen the avatar is on." }
                 }
             }
         },
@@ -329,6 +330,25 @@ fn tools() -> Value {
                     "percent": { "type": "number", "description": "Instead of size: relative to the current size (50 halves it, 200 doubles it)." }
                 }
             }
+        },
+        {
+            "name": "set_character",
+            "description": "Changes the avatar's character, as the Character menu does (the choice is kept). Use an id from get_state's characters.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "name": { "type": "string", "description": "Character id, as in get_state characters[].id." } },
+                "required": ["name"]
+            }
+        },
+        {
+            "name": "show",
+            "description": "Shows the avatar again after hide.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "hide",
+            "description": "Hides the avatar's window until show: bubbles, cards and everything it would display stay out of sight. Only when the user asked to put the avatar away.",
+            "inputSchema": { "type": "object", "properties": {} }
         }
     ])
 }
@@ -470,6 +490,23 @@ fn card_args(args: &Value, update: bool) -> Result<Vec<String>, String> {
     Ok(cmd)
 }
 
+/// Arguments de `pooka-app move` : une position nommée (`cursor` compris), ou `x,y` ; `--screen n`
+/// pour viser un autre écran (son numéro dans `get_state`).
+fn move_args(args: &Value) -> Result<Vec<String>, String> {
+    let mut cmd = match (args["to"].as_str(), args["x"].as_i64(), args["y"].as_i64()) {
+        (Some(to), _, _) if POSITIONS.contains(&to) || to == "cursor" => vec!["move".to_string(), to.to_string()],
+        (_, Some(x), Some(y)) => vec!["move".to_string(), format!("{x},{y}")],
+        _ => return Err(format!("Expected position: to among {POSITIONS:?} or cursor, or x and y.")),
+    };
+    if let Some(screen) = args["screen"].as_i64() {
+        if screen < 1 {
+            return Err("The screen number starts at 1 (see get_state screens[].index).".into());
+        }
+        cmd.extend(["--screen".into(), screen.to_string()]);
+    }
+    Ok(cmd)
+}
+
 /// Résultat d'un appel d'outil : texte, et `isError` si l'outil n'a pas pu agir.
 fn result(text: impl Into<String>, error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text.into() }], "isError": error })
@@ -488,6 +525,23 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
         cmd
     };
     let command: Vec<String> = match params["name"].as_str().unwrap_or_default() {
+        "get_state" => {
+            // Réponse par un fichier, comme `ask` : un lancement à froid de l'avatar prend 1 à 2 s.
+            return match state_blocking(app, before, 8.0) {
+                Some(text) => result(text, false),
+                None => result("The avatar did not answer (is Pooka running?).", true),
+            };
+        }
+        "set_character" => {
+            let name = s("name");
+            let name = name.trim();
+            if name.is_empty() {
+                return result("The name is empty.", true);
+            }
+            vec!["character".into(), name.to_string()]
+        }
+        "show" => vec!["show".into()],
+        "hide" => vec!["hide".into()],
         "say" if !s("text").trim().is_empty() => with_emotion(vec!["say".into(), s("text")]),
         "say" => return result("The text is empty.", true),
         "set_emotion" => vec!["emote".into(), s("emotion"), args["seconds"].as_f64().unwrap_or(3.0).to_string()],
@@ -571,10 +625,9 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             }
             cmd
         }
-        "move" => match (args["to"].as_str(), args["x"].as_i64(), args["y"].as_i64()) {
-            (Some(to), _, _) if POSITIONS.contains(&to) => vec!["move".into(), to.into()],
-            (_, Some(x), Some(y)) => vec!["move".into(), format!("{x},{y}")],
-            _ => return result(format!("Expected position: to among {POSITIONS:?}, or x and y."), true),
+        "move" => match move_args(args) {
+            Ok(cmd) => cmd,
+            Err(e) => return result(e, true),
         },
         "resize" => match (args["size"].as_f64(), args["percent"].as_f64()) {
             (Some(px), _) if px > 0.0 => vec!["resize".into(), px.round().to_string()],
@@ -592,8 +645,20 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{card_args, input_args, mood_args};
+    use super::{card_args, input_args, mood_args, move_args};
     use serde_json::json;
+
+    #[test]
+    fn deplacements() {
+        assert_eq!(move_args(&json!({ "to": "top-right" })).unwrap(), ["move", "top-right"]);
+        assert_eq!(move_args(&json!({ "to": "cursor" })).unwrap(), ["move", "cursor"]);
+        assert_eq!(move_args(&json!({ "to": "center", "screen": 2 })).unwrap(), ["move", "center", "--screen", "2"]);
+        assert_eq!(move_args(&json!({ "x": 10, "y": -5, "screen": 1 })).unwrap(), ["move", "10,-5", "--screen", "1"]);
+        assert_eq!(move_args(&json!({ "x": 10, "y": 20 })).unwrap(), ["move", "10,20"]);
+        assert!(move_args(&json!({ "to": "center", "screen": 0 })).is_err());
+        assert!(move_args(&json!({ "to": "somewhere" })).is_err());
+        assert!(move_args(&json!({ "x": 10 })).is_err());
+    }
 
     #[test]
     fn cartes_et_etapes() {

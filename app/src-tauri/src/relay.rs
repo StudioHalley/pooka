@@ -102,6 +102,39 @@ pub fn ask_blocking(app: &Path, before: &[String], ask: &[String], seconds: f64)
     None
 }
 
+/// Les 15 expressions des personnages, dans l'ordre de `with_emotions!` : ce que `get_state` dit
+/// savoir montrer à un personnage paramétrique. Le test `emotions_de_state` les tient égales à
+/// `FACES`.
+macro_rules! names {
+    ($($name:literal),* $(,)?) => {
+        &[$($name),*]
+    };
+}
+pub const EMOTIONS: &[&str] = with_emotions!(names);
+
+/// État de l'avatar (`pooka-app state`, outil `get_state` de pooka-mcp) : la commande relayée
+/// répond par un fichier `--reply`, comme `ask`. `None` si l'avatar n'a pas répondu dans le délai
+/// (quelques secondes : il vient peut-être de se lancer).
+pub fn state_blocking(app: &Path, before: &[String], seconds: f64) -> Option<String> {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let reply = std::env::temp_dir().join(format!("{REPLY_PREFIX}state-{}-{nanos}.txt", std::process::id()));
+    let args: Vec<String> = before
+        .iter()
+        .cloned()
+        .chain(["state".to_string(), "--reply".to_string(), reply.to_string_lossy().into_owned()])
+        .collect();
+    relay(app, &args).ok()?;
+    let deadline = std::time::Instant::now() + Duration::from_secs_f64(seconds);
+    while std::time::Instant::now() < deadline {
+        if let Ok(text) = std::fs::read_to_string(&reply) {
+            let _ = std::fs::remove_file(&reply);
+            return Some(text);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    None
+}
+
 /// Fichier de réponse d'une carte vivante à boutons (`show_card` avec un `id` et des `actions`,
 /// puis `card_result` de pooka-mcp) : le bouton cliqué y est écrit (« Oui »), ou rien quand la
 /// carte est fermée sans choix. Nom tiré de l'id (lettres, chiffres, `-`, `_`), avec une empreinte

@@ -32,6 +32,7 @@ lui-même.
 
 | Outil | Effet |
 |---|---|
+| `get_state` | l'état de l'avatar en JSON : personnage actif et émotions qu'il sait montrer, personnages disponibles, taille, position, écrans, visibilité |
 | `say` | bulle courte, avec une émotion facultative |
 | `set_emotion` | change l'expression (`auto` : animation automatique) |
 | `set_mood` | humeur de fond, gardée jusqu'à la suivante ; valeurs brutes du visage et bouche qui parle pour Pooka |
@@ -39,8 +40,10 @@ lui-même.
 | `update_card` | met à jour sur place la carte vivante du même `id` : seuls les champs donnés changent (titre, texte, étapes à cocher, boutons ; de nouveaux boutons repartent à zéro, une liste vide retire les étapes ou les boutons) ; une carte que l'utilisateur a fermée le reste, sauf avec de nouveaux boutons ; `remove: true` la ferme |
 | `card_result` | attend qu'on clique un bouton d'une carte vivante (`id`) et renvoie son libellé ; une seule réponse : le clic, ou la fermeture de la carte sans choix (« pas de réponse »), ou le délai écoulé (`timeout_seconds`, 60 s par défaut) |
 | `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
-| `move` | déplace l'avatar : coin, centre, ou position en pixels |
+| `move` | déplace l'avatar : coin, centre, `cursor` (juste au-dessus de la souris), ou position en pixels ; `screen` : numéro d'écran (celui de `get_state`), sinon celui où il est |
 | `resize` | redimensionne l'avatar : taille en pixels (`size`), ou pourcentage de l'actuelle (`percent`) ; retenue pour ce personnage, comme par « Redimensionner » |
+| `set_character` | change de personnage (nom pris dans `get_state`), comme le menu « Personnage » |
+| `show` / `hide` | remontre l'avatar, ou cache sa fenêtre jusqu'à `show` |
 | `progress` | barre de progression d'une tâche longue (`value`, ou `done`/`total`) ; l'avatar est content à la fin, triste en cas d'erreur |
 
 ## Installer
