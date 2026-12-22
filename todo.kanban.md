@@ -74,17 +74,17 @@ Tags: `ux`
 
 ## In Progress
 
-#### Résultat des boutons de show_card
-<!-- id: task-1797951211208-2 -->
-`show_card(actions: [...])` ferme la carte sans dire quel bouton a été cliqué. Toute interaction doit passer par `ask`, qui bloque jusqu'au délai.
-- [ ] Exposer une réponse (handle + polling, ou notification MCP) quand un bouton est cliqué
-- [ ] Fermeture de la carte sans réponse = « pas de réponse », comme pour `ask`
-Tags: `mcp` `agent`
-<!-- assignee: hermes -->
-
 ## Blocked
 
 ## Shipped
+
+#### Résultat des boutons de show_card
+<!-- id: task-1797951211208-2 -->
+`show_card(actions: [...])` fermait la carte sans dire quel bouton était cliqué. Avec un `id`, une carte vivante à boutons reçoit `--reply` : le libellé cliqué y est écrit, ou rien quand la carte est fermée sans choix (× ou `update_card(remove)`). `card_result(id, timeout_seconds)` attend le clic (60 s par défaut) et répond une fois : le libellé, « fermée sans choix » ou « pas de clic à temps ». Testé sur un build de dev : clic « Oui » → `Oui`, retrait → « fermée sans choix », délai → « pas de clic à temps », nouveaux boutons repartent à zéro.
+- [x] Exposer une réponse (handle + polling, ou notification MCP) quand un bouton est cliqué
+- [x] Fermeture de la carte sans réponse = « pas de réponse », comme pour `ask`
+Tags: `mcp` `agent`
+<!-- assignee: hermes -->
 
 #### Cartes vivantes : show_card avec id + update_card (checklist)
 <!-- id: task-1797951211208-1 -->
