@@ -39,6 +39,20 @@ Sans `command`, Pooka cherche le plugin par son nom : à côté de son exécutab
 puis dans un dossier `plugins/<nom>/` du dépôt : `plugin.py` (lancé par Python), ou un exécutable
 `<nom>` (dans le dossier, ou compilé dans `plugins/target/release/`).
 
+Avec `plugin`, l'entrée lance un autre plugin, cherché de la même façon, sous son propre nom et
+avec ses propres réglages : plusieurs entrées pour le même plugin (un connecteur de chat par
+serveur, par exemple).
+
+```yaml
+plugins:
+  - name: chat-ollama
+    plugin: pooka-plugin-chat
+    url: http://localhost:11434/v1
+  - name: chat-vllm
+    plugin: pooka-plugin-chat
+    url: http://localhost:8000/v1
+```
+
 Avec `command`, le plugin vit où l'on veut, dans son propre dépôt par exemple : Pooka n'a pas besoin
 de le connaître. Dans « Réglages › Plugins », il porte le `label` de ses réglages
 (`notifications/pooka/settings`) dès qu'il a tourné, sinon son nom.
@@ -57,7 +71,7 @@ Le plugin reçoit dans son environnement :
 
 | Variable | Contenu |
 |---|---|
-| `POOKA_PLUGIN_SETTINGS` | Ses réglages en JSON : les clés de son entrée autres que `name`, `command`, `args`. Jamais sur la ligne de commande, où un jeton se verrait. |
+| `POOKA_PLUGIN_SETTINGS` | Ses réglages en JSON : les clés de son entrée autres que `name`, `command`, `plugin`, `args`, `enabled`. Jamais sur la ligne de commande, où un jeton se verrait. |
 | `POOKA_PLUGIN_DATA` | Un dossier à lui (`data/<nom>/`, à côté de config.yaml) pour garder un état d'un lancement à l'autre. |
 | `POOKA_LANG` | La langue de l'interface (`fr`, `en`…), dans laquelle il écrit ses libellés, cartes et bulles. |
 

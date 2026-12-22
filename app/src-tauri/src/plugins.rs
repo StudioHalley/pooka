@@ -134,6 +134,9 @@ pub struct Entry {
     /// Programme à lancer ; sinon `plugins/<name>/plugin.py` ou l'exe du plugin (dans son
     /// dossier, ou compilé dans `plugins/target/release/`), cherché depuis l'exécutable.
     pub command: Option<String>,
+    /// Plugin à lancer sous ce nom, cherché comme sans `command` (`pooka-plugin-chat`…) : plusieurs
+    /// entrées pour le même plugin, chacune avec ses réglages (un connecteur de chat par serveur).
+    pub plugin: Option<String>,
     #[serde(default)]
     pub args: Vec<String>,
     /// `false` : plugin coupé (Réglages › Plugins) ; son entrée et ses réglages restent.
@@ -816,7 +819,8 @@ fn matches(pattern: &str, kind: &str) -> bool {
     }
 }
 
-/// Programme et arguments du plugin : `command` de la config, sinon l'exécutable `<name>` à côté
+/// Programme et arguments du plugin : `command` de la config, sinon l'exécutable `<name>` (ou
+/// `<plugin>`) à côté
 /// de pooka-app (copie installée seulement : l'empaquetage en laisse aussi des copies à côté du
 /// build de développement, qui vieilliraient), sinon, dans un dossier `plugins/<name>/` cherché
 /// depuis l'exécutable (le dépôt) : `plugin.py` (lancé par Python), ou un exécutable `<name>` (à
@@ -825,7 +829,7 @@ fn command_of(entry: &Entry) -> Result<(String, Vec<String>), String> {
     if let Some(command) = &entry.command {
         return Ok((command.clone(), entry.args.clone()));
     }
-    let name = &entry.name;
+    let name = entry.plugin.as_ref().unwrap_or(&entry.name);
     let exe_name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     if let Some(beside) = exe.parent().map(|d| d.join(&exe_name)).filter(|p| super::setup::installed() && p.exists()) {

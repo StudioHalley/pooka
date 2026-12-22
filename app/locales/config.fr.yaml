@@ -47,3 +47,6 @@ plugins:
 #  - name: pooka-plugin-lua            # vos scripts Lua (dossier scripts/, à côté de ce fichier)
 #  - name: pooka-plugin-clock          # heure, minuteurs, chronomètre et alarmes
 #  - name: pooka-plugin-web            # mini applis web dans des cartes (Réglages › Web)
+#  - name: pooka-plugin-chat           # onglet Chat du terminal, sur un serveur compatible OpenAI
+#    url: http://localhost:11434/v1    # Ollama, par exemple
+#    model: llama3.1

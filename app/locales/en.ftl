@@ -84,6 +84,7 @@ yaml-complex-list = `{ $key }`: list too complex, edit it by hand
 yaml-not-list = `{ $key }` is not a list
 # Settings › Plugins: one checkbox per plugin, under its name (`plugin-label-<plugin>`).
 settings-plugins = Plugins
+plugin-label-pooka-plugin-chat = Chat (OpenAI-compatible server)
 plugin-label-pooka-plugin-clock = Clock
 plugin-label-pooka-plugin-context = Context (active window)
 plugin-label-pooka-plugin-files = Dropped files
@@ -239,7 +240,7 @@ chat-copy = Copy
 chat-empty-title = What shall we talk about?
 chat-empty = Type below; "+" attaches files, or drop them here.
 chat-no-connector-title = No connector
-chat-no-connector = Add a chat plugin (Ollama or another OpenAI-compatible server) to the plugins of config.yaml.
+chat-no-connector = Add pooka-plugin-chat to the plugins of config.yaml, with the address of an OpenAI-compatible server (Ollama, vLLM, LM Studio…).
 chat-error = The answer failed: { $error }
 chat-connector-missing = The connector "{ $connector }" is not running: check its settings and the Settings › Plugins menu.
 chat-connector-stopped = The connector stopped during the answer.

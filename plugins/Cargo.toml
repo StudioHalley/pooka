@@ -5,6 +5,7 @@
 resolver = "2"
 members = [
     "pooka-annotate",
+    "pooka-plugin-chat",
     "pooka-plugin-clock",
     "pooka-plugin-context",
     "pooka-plugin-files",

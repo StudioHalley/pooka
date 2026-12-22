@@ -22,6 +22,7 @@ const ext = windows ? ".exe" : "";
 
 /** Plugins livrés ; celui des notifications n'existe que sous Windows. */
 const PLUGINS = [
+  "pooka-plugin-chat",
   "pooka-plugin-clock",
   "pooka-plugin-context",
   "pooka-plugin-files",

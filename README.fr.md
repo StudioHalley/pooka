@@ -148,7 +148,8 @@ Pour les outils seuls, sans les réactions, avec Claude Code ou tout client MCP 
 |---|---|
 | `pooka-plugin-screenshot` | captures de chaque écran, de la fenêtre au premier plan ou d'une zone choisie ; la touche Impr. écran ; un éditeur pour recadrer et ajouter flèches, texte, cadres, surligneur, flou et pastilles numérotées |
 | `pooka-plugin-files` | des actions pour les fichiers déposés sur le personnage : zip, Markdown en HTML, images en PDF, historique git |
-| `pooka-plugin-terminal` | une fenêtre de terminal, normale, en petit à côté du personnage, ou ancrée en bas de l'écran |
+| `pooka-plugin-terminal` | une fenêtre de terminal, normale, en petit à côté du personnage, ou ancrée en bas de l'écran ; plusieurs terminaux en onglets |
+| `pooka-plugin-chat` | l'onglet Chat de la fenêtre du terminal, branché sur un serveur compatible OpenAI (Ollama, vLLM, LM Studio…) : discussions gardées, fichiers joints, réponse en flux ([mode d'emploi](plugins/pooka-plugin-chat/README.md)) |
 | `pooka-plugin-keep-awake` | empêche l'ordinateur de se mettre en veille, de 30 minutes à 4 heures ou sans limite |
 | `pooka-plugin-clock` | l'heure, des minuteurs, un chronomètre et des alarmes, chacun sur sa carte, avec sonnerie |
 | `pooka-plugin-web` | des mini applis web dans des cartes à côté du personnage ; la liste se règle dans une grille |
