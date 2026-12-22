@@ -501,7 +501,20 @@ fn drag_start(window: WebviewWindow, drag: State<Drag>) {
         on.store(false, Ordering::Relaxed);
         // La webview redevient traversable hors de l'avatar, même si le relâchement lui a échappé.
         let _ = window.emit("drag_end", ());
+        if last != (p0.x, p0.y) {
+            if let Some((x, y)) = avatar_place(&window) {
+                events::publish(window.app_handle(), "pooka", "avatar.moved", serde_json::json!({ "x": x, "y": y }));
+            }
+        }
     });
+}
+
+/// Coin haut gauche de l'avatar (centré dans la fenêtre), en pixels de l'écran : la forme `x,y`
+/// de `move`.
+fn avatar_place<R: Runtime>(window: &WebviewWindow<R>) -> Option<(i32, i32)> {
+    let (size, pos, k) = (window.outer_size().ok()?, window.outer_position().ok()?, window.scale_factor().ok()?);
+    let side = window.state::<Loaded>().0.lock().unwrap().as_ref().map_or(0.0, |a| a.size as f64 * k).round() as i32;
+    Some((pos.x + (size.width as i32 - side) / 2, pos.y + (size.height as i32 - side) / 2))
 }
 
 #[tauri::command]
@@ -991,6 +1004,7 @@ enum GestureDone {
 #[tauri::command]
 fn avatar_gesture<R: Runtime>(app: AppHandle<R>, host: State<Arc<plugins::Host>>, ctrl: bool, alt: bool, shift: bool, meta: bool) -> GestureDone {
     let meta = meta || platform::win_key_down();
+    events::publish(&app, "pooka", "avatar.dblclick", serde_json::json!({ "ctrl": ctrl, "alt": alt, "shift": shift, "meta": meta }));
     if !(ctrl || alt || shift || meta) {
         let chosen = load_config().ok().and_then(|c| c.double_click).filter(|id| id != DOUBLE_CLICK_REACT);
         if let Some(id) = chosen.filter(|id| action_ids(&menu_model(&app)).contains(id)) {
@@ -1059,6 +1073,21 @@ fn set_double_click<R: Runtime>(app: &AppHandle<R>, id: &str) {
         Ok(()) => refresh_tray(app),
         Err(e) => run_command(app, Command::Say { text: t!("setting-not-saved", label = t!("setting-double-click"), error = e), emotion: Some("sad".into()) }),
     }
+}
+
+/// Clic simple sur l'avatar (la page attend de savoir que ce n'est pas un double-clic), publié
+/// pour les scripts et les plugins : il ne fait rien d'autre.
+#[tauri::command]
+fn avatar_click<R: Runtime>(app: AppHandle<R>, ctrl: bool, alt: bool, shift: bool, meta: bool) {
+    let meta = meta || platform::win_key_down();
+    events::publish(&app, "pooka", "avatar.click", serde_json::json!({ "ctrl": ctrl, "alt": alt, "shift": shift, "meta": meta }));
+}
+
+/// L'expression montrée a changé (la page ne dit ni les clignements ni les regards de côté, ni
+/// l'aperçu du menu « Expression »).
+#[tauri::command]
+fn avatar_mood<R: Runtime>(app: AppHandle<R>, mood: String, previous: String) {
+    events::publish(&app, "pooka", "avatar.mood", serde_json::json!({ "mood": mood, "previous": previous }));
 }
 
 /// Appui sur l'avatar (bouton gauche) : avec la touche Windows enfoncée, le menu Démarrer ne
@@ -2106,6 +2135,8 @@ fn main() {
             plugin_input,
             avatar_gesture,
             avatar_press,
+            avatar_click,
+            avatar_mood,
             input_focus,
             input_blur,
             input_end,

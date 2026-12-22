@@ -339,12 +339,14 @@ function show(name: string) {
     current = name;
     avatarEl.dataset.expr = name;
     puppet.setMood(name);
+    tellMood(name);
     return;
   }
   if (!faces.has(name)) name = "neutral";
   const prev = faces.get(current);
   const next = faces.get(name)!;
   if (next.classList.contains("on")) return;
+  tellMood(name);
   faces.forEach((el) => el.classList.remove("under"));
   if (prev && prev !== next) prev.classList.add("under");
   faces.forEach((el) => el.classList.toggle("on", el === next));
@@ -353,6 +355,17 @@ function show(name: string) {
   avatarEl.dataset.expr = name;
   clearTimeout(underTimer);
   underTimer = window.setTimeout(() => prev?.classList.remove("under"), FADE_MS + 20);
+}
+
+/** Le cœur publie chaque changement d'expression (`avatar.mood`), pour les scripts et les
+ *  plugins : pas les clignements ni les regards de côté de l'animation automatique, ni l'aperçu du
+ *  menu « Expression ». */
+const UNTOLD = new Set(["blink", "look_left", "look_right"]);
+let told = "neutral";
+function tellMood(name: string) {
+  if (UNTOLD.has(name) || previewFace !== null || name === told) return;
+  invoke("avatar_mood", { mood: name, previous: told });
+  told = name;
 }
 
 function after(minMs: number, spreadMs: number) {
@@ -883,9 +896,12 @@ window.addEventListener("blur", async () => {
 // laisse pas l'avatar monter jusqu'en haut de l'écran.
 let pressed: { x: number; y: number } | null = null;
 let dragging = false;
+/** Un glisser a eu lieu depuis l'appui : le relâché n'est pas un clic. */
+let dragged = false;
 avatarEl.addEventListener("mousedown", (e) => {
   if (e.button !== 0) return;
   pressed = { x: e.screenX, y: e.screenY };
+  dragged = false;
   // Clic avec la touche Windows (Super+double-clic) : le cœur empêche le menu Démarrer de s'ouvrir
   // à son relâché (il lit lui-même la touche, `metaKey` n'y suffit pas forcément).
   invoke("avatar_press", { meta: e.metaKey });
@@ -894,6 +910,7 @@ window.addEventListener("mousemove", (e) => {
   if (pressed && e.buttons === 1 && Math.hypot(e.screenX - pressed.x, e.screenY - pressed.y) > 4) {
     pressed = null;
     dragging = true;
+    dragged = true;
     invoke("drag_start");
   }
 });
@@ -909,7 +926,18 @@ listen("drag_end", () => {
 // plugin (`Super+DoubleClick`…) : le cœur s'en charge. Pour un élément du cœur, l'avatar fait un
 // petit saut pour dire qu'il a compris ; pour un plugin, rien (il montre ce qu'il fait, et une
 // capture d'écran prise tout de suite le figerait en plein saut). Sinon, la réaction habituelle.
+// Clic simple : publié par le cœur (`avatar.click`) pour les scripts, sans autre effet. Il attend
+// `CLICK_MS` pour ne pas compter le premier clic d'un double-clic.
+const CLICK_MS = 400;
+let clickTimer = 0;
+avatarEl.addEventListener("click", (e) => {
+  clearTimeout(clickTimer);
+  if (e.detail !== 1 || dragged) return;
+  const mods = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey };
+  clickTimer = window.setTimeout(() => invoke("avatar_click", mods), CLICK_MS);
+});
 avatarEl.addEventListener("dblclick", async (e) => {
+  clearTimeout(clickTimer);
   const mods = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey };
   const done = await invoke<"none" | "jump" | "plugin">("avatar_gesture", mods).catch(() => "none");
   if (done !== "none") {

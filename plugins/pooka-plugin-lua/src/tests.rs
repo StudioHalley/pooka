@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::*;
-use crate::engine::{matches, unique_id, Engine};
+use crate::engine::{matches, unique_id, Engine, Schedule};
 
 fn french() {
     pooka_i18n::init(LOCALES, Some("fr"));
@@ -182,6 +182,56 @@ fn minuteries() {
     let next = e.tick().unwrap();
     assert_eq!(says(&mut e), ["répétée 1"]);
     assert!(next > Duration::from_secs(3000), "la répétée s'est annulée, reste l'heure : {next:?}");
+}
+
+/// Une heure locale : 2026-12-21 est un lundi.
+fn le(day: u32, time: &str) -> chrono::NaiveDateTime {
+    chrono::NaiveDate::from_ymd_opt(2026, 12, day).unwrap().and_time(chrono::NaiveTime::parse_from_str(time, "%H:%M:%S").unwrap())
+}
+
+#[test]
+fn horaires_de_timer_at() {
+    let at = |text: &str, now| Schedule::parse(text).unwrap().next_after(now);
+    assert_eq!(at("17:30", le(21, "09:00:00")), le(21, "17:30:00"));
+    assert_eq!(at("17:30", le(21, "17:30:00")), le(22, "17:30:00"), "l'heure exacte est passée");
+    assert_eq!(at("7:05:30", le(21, "08:00:00")), le(22, "07:05:30"));
+    // Vendredi soir : lundi.
+    assert_eq!(at("mon-fri 08:15", le(25, "09:00:00")), le(28, "08:15:00"));
+    assert_eq!(at("SAT,sun 10:00", le(21, "09:00:00")), le(26, "10:00:00"));
+    // Plage qui passe par dimanche.
+    assert_eq!(at("fri-mon 09:00", le(22, "08:00:00")), le(25, "09:00:00"));
+    assert_eq!(at("fri-mon 09:00", le(27, "10:00:00")), le(28, "09:00:00"));
+    for bad in ["", "25:00", "17h30", "lun-ven 17:30", "mon-fri", "mon 17:30 x", "mon-xyz 17:30"] {
+        assert_eq!(Schedule::parse(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn timer_at_a_l_heure_dite() {
+    let mut e = engine(r#"timer.at("mon-fri 17:30", function() avatar.say("Fin de journée !") end)"#);
+    e.take_outbox();
+    // Premier tour : la prochaine fois est calculée, rien n'est appelé.
+    let next = e.tick_at(le(21, "17:29:50")).unwrap();
+    assert!(next <= Duration::from_secs(10), "{next:?}");
+    assert!(says(&mut e).is_empty());
+    e.tick_at(le(21, "17:30:01"));
+    assert_eq!(says(&mut e), ["Fin de journée !"]);
+    e.tick_at(le(21, "17:30:30"));
+    assert!(says(&mut e).is_empty(), "une seule fois par jour");
+    // Relue souvent : une mise en veille n'arrête pas l'heure du mur.
+    assert!(e.tick_at(le(21, "18:00:00")).unwrap() <= Duration::from_secs(20));
+    // PC en veille à l'heure dite, réveillé bien plus tard : pas de rappel en retard.
+    e.tick_at(le(22, "19:00:00"));
+    assert!(says(&mut e).is_empty());
+    e.tick_at(le(23, "17:30:00"));
+    assert_eq!(says(&mut e), ["Fin de journée !"]);
+}
+
+#[test]
+fn timer_at_heure_illisible() {
+    let mut e = engine(r#"timer.at("17h30", function() end)"#);
+    let errors = e.take_errors();
+    assert!(errors[0].contains("timer.at") && errors[0].contains("17h30"), "{errors:?}");
 }
 
 #[test]

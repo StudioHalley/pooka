@@ -30,3 +30,9 @@ open-failed = Cannot open the scripts folder: { $error }
 error-api = the scripts API could not be set up: { $error }
 error-read = cannot read { $file }: { $error }
 error-too-long = script stopped after { $seconds } s of computing (an endless loop?)
+error-delay = invalid delay: { $seconds }
+# The expected format stays in English: it is what one types in the script.
+error-at = timer.at: unreadable time "{ $when }" (examples: "17:30", "mon-fri 08:15", "sat,sun 10:00")
+error-mood-arg = avatar.mood: a name or a table, not { $kind }
+error-hotkey-taken = hotkey.bind: "{ $keys }" is already taken by a script
+error-json = json.decode: { $error }

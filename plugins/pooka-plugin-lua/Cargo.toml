@@ -11,3 +11,5 @@ serde_json = "1.0.154"
 mlua = { version = "0.12.3", features = ["lua54", "vendored", "serialize"] }
 ureq = { version = "3.5.0", features = ["json"] }
 arboard = "3.7.0"
+# Heure locale de `timer.at`.
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use chrono::{Datelike, NaiveDateTime, NaiveTime};
 use mlua::serde::SerializeOptions;
 use mlua::{Function, HookTriggers, Lua, LuaSerdeExt, Table, Value as LuaValue, Variadic, VmState};
 use pooka_i18n::t;
@@ -28,6 +29,11 @@ pub const LIMIT: Duration = Duration::from_secs(5);
 /// Intervalle le plus court d'une minuterie répétée : un script réagit, il n'anime pas image par
 /// image (voir docs/animation.md).
 pub const MIN_EVERY: Duration = Duration::from_millis(250);
+/// `timer.at` : l'heure est relue au moins à ce rythme (une mise en veille arrête l'horloge
+/// d'`Instant`, pas celle du mur), et une heure manquée de plus de `LATE` (PC en veille) attend
+/// le prochain jour.
+const RECHECK: Duration = Duration::from_secs(20);
+const LATE: chrono::TimeDelta = chrono::TimeDelta::minutes(2);
 /// Préfixes des ids de menu : un élément ajouté par `menu.add`, une touche de `hotkey.bind`.
 pub const SCRIPT_ITEM: &str = "script:";
 pub const HOTKEY_ITEM: &str = "hotkey:";
@@ -40,9 +46,67 @@ struct Callback {
 }
 
 struct Timer {
-    at: Instant,
-    every: Option<Duration>,
+    due: Due,
     callback: Callback,
+}
+
+enum Due {
+    /// `timer.after` (sans répétition) et `timer.every`.
+    At(Instant, Option<Duration>),
+    /// `timer.at` : prochaine fois, heure locale ; `None` : pas encore calculée (au prochain tour).
+    Daily(Schedule, Option<NaiveDateTime>),
+}
+
+/// Horaire de `timer.at` : les jours permis (bit 0 : lundi) et l'heure.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Schedule {
+    days: u8,
+    time: NaiveTime,
+}
+
+const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+impl Schedule {
+    /// `"17:30"`, `"07:05:30"`, `"mon-fri 17:30"`, `"sat,sun 10:00"`, `"fri-mon 9:00"` (jours en
+    /// anglais, comme tout ce qu'on tape).
+    pub fn parse(text: &str) -> Option<Schedule> {
+        let mut parts = text.split_whitespace();
+        let (days, time) = match (parts.next()?, parts.next(), parts.next()) {
+            (time, None, _) => (0x7f, time),
+            (days, Some(time), None) => (Schedule::days(days)?, time),
+            _ => return None,
+        };
+        let time = NaiveTime::parse_from_str(time, "%H:%M").or_else(|_| NaiveTime::parse_from_str(time, "%H:%M:%S")).ok()?;
+        Some(Schedule { days, time })
+    }
+
+    fn days(text: &str) -> Option<u8> {
+        let day = |name: &str| DAYS.iter().position(|d| d.eq_ignore_ascii_case(name.trim()));
+        let mut days = 0u8;
+        for item in text.split(',') {
+            let (from, to) = match item.split_once('-') {
+                Some((a, b)) => (day(a)?, day(b)?),
+                None => (day(item)?, day(item)?),
+            };
+            let mut d = from;
+            loop {
+                days |= 1 << d;
+                if d == to {
+                    break;
+                }
+                d = (d + 1) % 7;
+            }
+        }
+        Some(days)
+    }
+
+    /// La première fois après `now` (exclu).
+    pub fn next_after(&self, now: NaiveDateTime) -> NaiveDateTime {
+        (0..=7)
+            .map(|i| (now.date() + chrono::Days::new(i)).and_time(self.time))
+            .find(|t| *t > now && self.days & (1 << t.weekday().num_days_from_monday()) != 0)
+            .expect("au moins un jour par semaine")
+    }
 }
 
 /// Ce que les scripts ont déclaré, rangé dans l'état Lua (`app_data`).
@@ -223,27 +287,56 @@ impl Engine {
 
     /// Lance les minuteries échues ; renvoie le délai jusqu'à la prochaine.
     pub fn tick(&mut self) -> Option<Duration> {
+        self.tick_at(chrono::Local::now().naive_local())
+    }
+
+    /// `tick`, à cette heure locale (les tests la choisissent).
+    pub fn tick_at(&mut self, local: NaiveDateTime) -> Option<Duration> {
         let now = Instant::now();
         let due: Vec<Callback> = self.with(|d| {
-            let ids: Vec<u64> = d.timers.iter().filter(|(_, t)| t.at <= now).map(|(id, _)| *id).collect();
             let mut due = Vec::new();
-            for id in ids {
-                let timer = d.timers.get_mut(&id).expect("minuterie");
-                let callback = timer.callback.clone();
-                match timer.every {
-                    Some(every) => timer.at = now + every,
-                    None => {
-                        d.timers.remove(&id);
+            let mut done = Vec::new();
+            for (id, timer) in d.timers.iter_mut() {
+                match &mut timer.due {
+                    Due::At(at, every) if *at <= now => {
+                        due.push(timer.callback.clone());
+                        match every {
+                            Some(every) => *at = now + *every,
+                            None => done.push(*id),
+                        }
                     }
+                    Due::At(..) => {}
+                    Due::Daily(schedule, next) => match next {
+                        Some(t) if *t <= local => {
+                            if local - *t <= LATE {
+                                due.push(timer.callback.clone());
+                            }
+                            *next = Some(schedule.next_after(local));
+                        }
+                        Some(_) => {}
+                        None => *next = Some(schedule.next_after(local)),
+                    },
                 }
-                due.push(callback);
+            }
+            for id in done {
+                d.timers.remove(&id);
             }
             due
         });
         for c in due {
             self.call(&c.script, c.func, ());
         }
-        self.with(|d| d.timers.values().map(|t| t.at).min()).map(|at| at.saturating_duration_since(Instant::now()))
+        let now = Instant::now();
+        self.with(|d| {
+            d.timers
+                .values()
+                .map(|t| match t.due {
+                    Due::At(at, _) => at.saturating_duration_since(now),
+                    Due::Daily(_, Some(next)) => (next - local).to_std().unwrap_or_default().min(RECHECK),
+                    Due::Daily(_, None) => Duration::ZERO,
+                })
+                .min()
+        })
     }
 
     /// L'API des scripts.
@@ -324,7 +417,7 @@ impl Engine {
                     LuaValue::String(name) => command["mood"] = json!(name.to_str()?.to_string()),
                     LuaValue::Table(values) => command["values"] = lua.from_value(LuaValue::Table(values))?,
                     LuaValue::Nil => {}
-                    other => return Err(mlua::Error::RuntimeError(format!("avatar.mood : nom ou table attendu, pas {}", other.type_name()))),
+                    other => return Err(mlua::Error::RuntimeError(t!("error-mood-arg", kind = other.type_name()))),
                 }
                 if let Some(options) = options {
                     if let Some(talking) = options.get::<Option<bool>>("talking")? {
@@ -366,7 +459,7 @@ impl Engine {
             lua.create_function(|lua, (keys, func): (String, Function)| {
                 let mut d = declared(lua);
                 if d.hotkeys.iter().any(|(k, _)| k.eq_ignore_ascii_case(&keys)) {
-                    return Err(mlua::Error::RuntimeError(format!("hotkey.bind : « {keys} » déjà prise par un script")));
+                    return Err(mlua::Error::RuntimeError(t!("error-hotkey-taken", keys = keys.as_str())));
                 }
                 let callback = d.callback(func)?;
                 d.hotkeys.push((keys, callback));
@@ -378,7 +471,7 @@ impl Engine {
         let timer = lua.create_table()?;
         let add_timer = |lua: &Lua, seconds: f64, func: Function, every: bool| -> mlua::Result<u64> {
             if !seconds.is_finite() || seconds < 0.0 {
-                return Err(mlua::Error::RuntimeError(format!("délai invalide : {seconds}")));
+                return Err(mlua::Error::RuntimeError(t!("error-delay", seconds = seconds)));
             }
             let delay = Duration::from_secs_f64(seconds);
             let delay = if every { delay.max(MIN_EVERY) } else { delay };
@@ -386,11 +479,23 @@ impl Engine {
             let callback = d.callback(func)?;
             d.next_timer += 1;
             let id = d.next_timer;
-            d.timers.insert(id, Timer { at: Instant::now() + delay, every: every.then_some(delay), callback });
+            d.timers.insert(id, Timer { due: Due::At(Instant::now() + delay, every.then_some(delay)), callback });
             Ok(id)
         };
         timer.set("after", lua.create_function(move |lua, (seconds, func): (f64, Function)| add_timer(lua, seconds, func, false))?)?;
         timer.set("every", lua.create_function(move |lua, (seconds, func): (f64, Function)| add_timer(lua, seconds, func, true))?)?;
+        timer.set(
+            "at",
+            lua.create_function(|lua, (when, func): (String, Function)| {
+                let schedule = Schedule::parse(&when).ok_or_else(|| mlua::Error::RuntimeError(t!("error-at", when = when.as_str())))?;
+                let mut d = declared(lua);
+                let callback = d.callback(func)?;
+                d.next_timer += 1;
+                let id = d.next_timer;
+                d.timers.insert(id, Timer { due: Due::Daily(schedule, None), callback });
+                Ok(id)
+            })?,
+        )?;
         timer.set(
             "cancel",
             lua.create_function(|lua, id: u64| {
@@ -464,7 +569,7 @@ impl Engine {
         json_table.set(
             "decode",
             lua.create_function(|lua, text: String| {
-                let value: Value = serde_json::from_str(&text).map_err(|e| mlua::Error::RuntimeError(format!("json.decode : {e}")))?;
+                let value: Value = serde_json::from_str(&text).map_err(|e| mlua::Error::RuntimeError(t!("error-json", error = e.to_string())))?;
                 to_lua(lua, &value)
             })?,
         )?;

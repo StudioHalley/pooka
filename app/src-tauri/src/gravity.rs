@@ -137,6 +137,9 @@ struct Body {
     focus: Option<isize>,
     /// Téléportation en cours : quand bouger, où (centre de l'avatar) et sur quelle fenêtre.
     warp: Option<(Instant, f64, Top)>,
+    /// Point le plus haut (y de la fenêtre) depuis qu'il est en l'air : la hauteur de la chute,
+    /// publiée à l'arrivée (`avatar.landed`).
+    highest: Option<f64>,
     seed: u64,
 }
 
@@ -160,6 +163,7 @@ impl Body {
             told: None,
             focus: None,
             warp: None,
+            highest: None,
             seed,
         }
     }
@@ -305,6 +309,7 @@ fn step<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, gravity: &Gra
 
     match body.phase {
         Phase::Air => {
+            body.highest = Some(body.highest.map_or(body.y, |h| h.min(body.y)));
             body.vy += GRAVITY * k * dt;
             let (mut nx, mut ny) = (body.x + body.vx * dt, body.y + body.vy * dt);
             // Bords de l'écran (zone de travail) : il rebondit.
@@ -339,6 +344,10 @@ fn step<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, gravity: &Gra
                         body.vy = 0.0;
                         body.phase = Phase::Ground(support);
                         body.walking = false;
+                        // Posé : la hauteur de la chute en pixels CSS (comme la taille de l'avatar).
+                        let fall = (ny - body.highest.take().unwrap_or(ny)).max(0.0) / k;
+                        let on = if matches!(support, Support::Floor) { "taskbar" } else { "window" };
+                        super::events::publish(app, "pooka", "avatar.landed", json!({ "on": on, "fall": fall.round() }));
                         body.switch_at = now + Duration::from_millis(body.random((800, 2500)));
                     }
                 }

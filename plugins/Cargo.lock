@@ -3891,6 +3891,7 @@ name = "pooka-plugin-lua"
 version = "0.1.0"
 dependencies = [
  "arboard",
+ "chrono",
  "mlua",
  "pooka-i18n",
  "serde_json",

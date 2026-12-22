@@ -70,18 +70,32 @@ scripts que vous comprenez.
 `source` le plugin qui l'a publié). Au chargement, Pooka rappelle l'état courant (la fenêtre au
 premier plan, la présence…) : ce rappel n'appelle pas `fn`, mais `events.last` le connaît.
 
-Événements utiles aujourd'hui :
+Les événements qu'on peut écouter :
 
 | Type | Source | `data` |
 |---|---|---|
-| `window.focus` | plugin Contexte | `{ app, title?, window, … }` : la fenêtre passée au premier plan |
-| `window.title` | plugin Contexte | `{ app, window, title }` : son titre a changé |
-| `window.none` | plugin Contexte | `{}` : une appli exclue est au premier plan |
-| `activity.present`, `activity.away` | plugin Contexte | présence à l'ordinateur |
+| `avatar.click` | Pooka | `{ ctrl, alt, shift, meta }` : un clic simple sur le personnage (il arrive 0,4 s après, pour ne pas compter le premier clic d'un double-clic) |
+| `avatar.dblclick` | Pooka | `{ ctrl, alt, shift, meta }` : un double-clic (en plus de son action, Réglages › Double-clic) |
+| `avatar.moved` | Pooka | `{ x, y }` : lâché après un glisser ; `avatar.move(e.data.x .. "," .. e.data.y)` l'y ramène |
+| `avatar.landed` | Pooka | `{ on, fall }` : mode gravité, posé sur la barre des tâches (`on = "taskbar"`) ou une fenêtre (`"window"`) après une chute de `fall` pixels |
+| `avatar.mood` | Pooka | `{ mood, previous }` : son expression a changé (pas les clignements) |
 | `avatar.say` | Pooka | `{ text, emotion }` : une bulle |
 | `avatar.drop` | Pooka | des fichiers déposés sur le personnage |
+| `window.focus` | plugin Contexte | `{ app, path, title?, window, … }` : la fenêtre passée au premier plan |
+| `window.title` | plugin Contexte | `{ app, window, title }` : son titre a changé (réglage `titles`) |
+| `window.none` | plugin Contexte | `{}` : le bureau, ou une appli exclue au premier plan |
+| `activity.present` | plugin Contexte | présent ; `away_s` (durée de l'absence) seulement au retour, pas au lancement (réglage `activity`) |
+| `activity.away` | plugin Contexte | `{ reason }` : `"idle"` (rien au clavier ni à la souris depuis `idle` s) ou `"locked"` (session verrouillée) |
+| `meeting.start`, `meeting.change` | plugin Contexte | `{ mic, camera, apps }` : une appli se sert du micro ou de la caméra (réglage `meeting`, Windows) |
+| `meeting.end` | plugin Contexte | `{ seconds }` : micro et caméra libres |
+| `ha.state` | plugin Home Assistant | `{ entity, name, from, to, attributes }` : une entité du menu ou de « Autres entités suivies » change d'état |
+| `voice.transcript` | plugin voice-record | `{ text, seconds }` : une dictée transcrite |
 | `plugin.started`, `plugin.stopped` | Pooka | `{ name }` |
+| `config.reloaded` | Pooka | config.yaml a changé |
 | `update.available` | Pooka | `{ from, version, notes }` : une mise à jour |
+| `lua.log`, `lua.error` | ce plugin | `log(…)` et les erreurs des scripts |
+
+Attention aux boucles : un script qui change l'expression à chaque `avatar.mood` se relance lui-même.
 
 Le Journal (menu **Journal**) montre tous les événements, avec leur `data` : le plus simple pour
 savoir quoi écouter.
@@ -107,6 +121,7 @@ savoir quoi écouter.
 | `hotkey.bind(touches, fn)` | une touche globale (`"Ctrl+Alt+K"`, `"PrintScreen"`…), ou un geste sur le personnage (`"Ctrl+DoubleClick"`) |
 | `timer.after(secondes, fn)` | appelle `fn` une fois ; renvoie un id |
 | `timer.every(secondes, fn)` | appelle `fn` à intervalles (au moins 0,25 s) ; renvoie un id |
+| `timer.at(heure, fn)` | appelle `fn` chaque jour à cette heure : `"17:30"`, `"07:05:30"`, avec des jours en anglais : `"mon-fri 08:15"`, `"sat,sun 10:00"` ; renvoie un id. PC en veille à l'heure dite : pas de rappel en retard (au-delà de 2 minutes) |
 | `timer.cancel(id)` | arrête une minuterie |
 
 L'id d'un élément de menu vient de son libellé : renommer un élément oblige à le choisir de nouveau
@@ -149,8 +164,32 @@ menu.add("Presse-papiers en majuscules", function()
   avatar.say("C'est fait.", "happy")
 end)
 
--- De retour à l'ordinateur après une absence.
+-- De retour à l'ordinateur après une absence (pas au lancement de Pooka).
 on("activity.present", function(e)
-  avatar.say("Re-bonjour !", "joy")
+  if e.data.away_s then avatar.say("Re-bonjour !", "joy") end
+end)
+
+-- En visio, il se fait discret ; après, il le dit.
+on("meeting.start", function() avatar.mood("sleepy") end)
+on("meeting.end", function(e)
+  avatar.mood("auto")
+  avatar.say(("Réunion finie (%d min)."):format(e.data.seconds // 60), "happy")
+end)
+
+-- La fin de la journée, en semaine.
+timer.at("mon-fri 17:30", function() avatar.say("C'est l'heure de fermer !", "joy") end)
+
+-- Quelqu'un sonne (binary_sensor.sonnette dans « Autres entités suivies » du plugin Home Assistant).
+on("ha.state", function(e)
+  if e.data.entity == "binary_sensor.sonnette" and e.data.to == "on" then
+    avatar.move("center")
+    avatar.say("On sonne à la porte !", "surprised")
+  end
+end)
+
+-- Un clic : il fait un clin d'œil. Lancé en mode gravité de haut : « Aïe ! »
+on("avatar.click", function() avatar.emote("wink") end)
+on("avatar.landed", function(e)
+  if e.data.fall > 300 then avatar.say("Aïe !", "dizzy") end
 end)
 ```
