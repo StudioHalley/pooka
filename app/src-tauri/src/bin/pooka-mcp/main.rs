@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 mod relay;
 mod hook;
 
-use relay::{ask_blocking, input_value, relay, PARAMS};
+use relay::{ask_blocking, card_reply_path, input_value, relay, PARAMS};
 
 /// Les expressions des personnages, telles que les outils les proposent.
 macro_rules! names {
@@ -46,7 +46,8 @@ keeping them company while they work. Its tools show something to the user witho
 terminal. Use them sparingly: a bubble (say) for short news, a card (show_card) for richer information, \
 a bar (progress) for a long task, a question (ask) only when a decision from the user is really needed. \
 A card given an id is live: show_card opens it, update_card updates it in place (a checklist shows the \
-steps of a long task) and removes it at the end. \
+steps of a long task) and removes it at the end. When a live card has buttons (actions), card_result \
+waits for the click and tells which button the user clicked. \
 Write in the user's language.";
 
 fn main() {
@@ -217,7 +218,7 @@ fn tools() -> Value {
         },
         {
             "name": "show_card",
-            "description": "Shows an information card next to the avatar (title, text, checklist of steps, optional buttons that close it). Without an id it is a simple card that goes away after its time; with an id it is a live card, which stays until update_card removes it or the user closes it. Doesn't wait for an answer: to ask a question, use ask.",
+            "description": "Shows an information card next to the avatar (title, text, checklist of steps, optional buttons that close it). Without an id it is a simple card that goes away after its time; with an id it is a live card, which stays until update_card removes it or the user closes it, and card_result(id) tells which button was clicked. Doesn't wait for an answer: to ask a question, use ask.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -234,7 +235,7 @@ fn tools() -> Value {
         },
         {
             "name": "update_card",
-            "description": "Updates in place a live card opened by show_card with the same id: only the fields given change (title, body, checklist, actions). remove: true closes the card.",
+            "description": "Updates in place a live card opened by show_card with the same id: only the fields given change (title, body, checklist, actions). actions replaces the buttons and starts a new wait for a click; remove: true closes the card.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -245,6 +246,18 @@ fn tools() -> Value {
                     "actions": choices,
                     "emotion": emotion,
                     "remove": { "type": "boolean", "description": "true: closes the card." }
+                },
+                "required": ["id"]
+            }
+        },
+        {
+            "name": "card_result",
+            "description": "Waits for the user to click one of the buttons (actions) of a live card opened by show_card with this id, and returns the label clicked. The answer is given once: a click, or the card being closed (×, or update_card with remove), ends it. Says there was no answer if the card was closed without a choice or nobody clicked in time.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "The card's identifier, as given to show_card." },
+                    "timeout_seconds": { "type": "number", "description": "How long to wait for a click, in seconds (60 by default; 0 checks once, without waiting)." }
                 },
                 "required": ["id"]
             }
@@ -426,6 +439,13 @@ fn card_args(args: &Value, update: bool) -> Result<Vec<String>, String> {
     if !actions.is_empty() {
         fields += 1;
     }
+    // Carte vivante à boutons : la réponse du clic (ou de la fermeture) passe par un fichier que
+    // `card_result` attend ; une ancienne réponse (boutons précédents) ne compte plus.
+    if live && !actions.is_empty() {
+        let path = card_reply_path(id);
+        let _ = std::fs::remove_file(&path);
+        cmd.extend(["--reply".into(), path.to_string_lossy().into_owned()]);
+    }
     if update && fields == 0 {
         return Err("Nothing to update: give a title, a body, a checklist, actions, or remove.".into());
     }
@@ -474,6 +494,31 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
             Ok(cmd) => with_emotion(cmd),
             Err(e) => return result(e, true),
         },
+        "card_result" => {
+            let id = s("id");
+            let id = id.trim();
+            if id.is_empty() {
+                return result("The id is empty.", true);
+            }
+            let seconds = args["timeout_seconds"].as_f64().unwrap_or(60.0).max(0.0);
+            let path = card_reply_path(id);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
+            loop {
+                if let Ok(choice) = std::fs::read_to_string(&path) {
+                    let _ = std::fs::remove_file(&path);
+                    return if choice.is_empty() {
+                        result("No answer: the card was closed without a choice.", false)
+                    } else {
+                        result(choice, false)
+                    };
+                }
+                if std::time::Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            return result("No answer: no button was clicked in time.", false);
+        }
         "ask" => {
             let input = args["input"].as_object();
             let choices = list("choices");
@@ -557,6 +602,13 @@ mod tests {
         assert!(card_args(&json!({ "id": "plan", "checklist": [""] }), true).is_err());
         // Sans id : carte simple, délai par défaut.
         assert_eq!(card_args(&json!({ "title": "Salut" }), false).unwrap(), ["card", "--title", "Salut", "--timeout", "30"]);
+        // Carte vivante à boutons : un fichier de réponse, le même que `card_result` attend ; pas
+        // de fichier sans boutons (une mise à jour qui ne change que les étapes le garde).
+        let buttons = card_args(&json!({ "id": "plan", "title": "Plan", "actions": ["Oui", "Non"] }), false).unwrap();
+        let reply = crate::relay::card_reply_path("plan").to_string_lossy().into_owned();
+        assert!(buttons.windows(2).any(|w| w[0] == "--reply" && w[1] == reply), "{buttons:?}");
+        assert_eq!(buttons, card_args(&json!({ "id": "plan", "title": "Plan", "actions": ["Oui", "Non"] }), false).unwrap());
+        assert!(!card_args(&json!({ "id": "plan", "title": "Plan" }), false).unwrap().iter().any(|a| a == "--reply"));
     }
 
     #[test]

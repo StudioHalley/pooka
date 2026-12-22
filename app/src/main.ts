@@ -43,6 +43,8 @@ type Command =
       choices: string[] | null;
       checklist: { text: string; done?: boolean }[] | null;
       remove: boolean;
+      /** Fichier où écrire le bouton cliqué, ou rien à la fermeture sans choix (`card_result`). */
+      reply: string | null;
       seconds: number;
       emotion: string | null;
     }
@@ -753,26 +755,48 @@ window.addEventListener("drop", (e) => {
   if (e.dataTransfer) sendDrop(surfaceAt(e.clientX, e.clientY), e.dataTransfer);
 });
 
-/** Cartes vivantes de la ligne de commande (outil MCP `show_card` avec un id, puis `update_card`),
- *  par id : chaque appel ne change que les champs qu'il donne. Elles restent dans la pile, jusqu'à
- *  leur retrait (`remove`) ou leur fermeture, et gardent leur place d'une mise à jour à l'autre. */
-const cliCards = new Map<string, LiveCard>();
+/** Carte vivante de la ligne de commande (outils MCP `show_card` avec un id, `update_card`,
+ *  `card_result`), par id : chaque appel ne change que les champs qu'il donne. `reply` : le fichier
+ *  où écrire le bouton cliqué (ou rien à la fermeture sans choix) ; `answered` : une réponse est
+ *  déjà partie pour ce jeu de boutons. La carte reste dans la pile, jusqu'à son retrait (`remove`)
+ *  ou sa fermeture, et garde sa place d'une mise à jour à l'autre. */
+type CliCard = { card: LiveCard; reply: string | null; answered: boolean };
+const cliCards = new Map<string, CliCard>();
+
+/** Réponse d'une carte de la ligne de commande : le bouton cliqué, ou `null` quand elle est
+ *  fermée sans choix. Une seule réponse par jeu de boutons (le premier clic, ou la fermeture). */
+function answerCliCard(id: string, choice: string | null) {
+  const entry = cliCards.get(id);
+  if (!entry?.reply || entry.answered) return;
+  entry.answered = true;
+  invoke("answer", { reply: entry.reply, choice: choice ?? "", value: null });
+}
 
 function updateCliCard(cmd: Extract<Command, { kind: "card" }>) {
   const id = cmd.id!;
+  const prev = cliCards.get(id);
   if (cmd.remove) {
+    // Retirée par l'agent sans clic : pas de réponse, comme une carte fermée.
+    if (prev?.reply && !prev.answered) {
+      prev.answered = true;
+      invoke("answer", { reply: prev.reply, choice: "", value: null });
+    }
     cliCards.delete(id);
     updateLive("cli", { id, remove: true }, false);
     return;
   }
-  const next: LiveCard = { ...(cliCards.get(id) ?? { id }), id, display: "always" };
-  if (cmd.title !== null) next.title = cmd.title;
-  if (cmd.body !== null) next.body = cmd.body;
-  if (cmd.checklist !== null) next.checklist = cmd.checklist;
-  if (cmd.choices?.length) next.actions = cmd.choices.map((label) => ({ id: label, label }));
-  cliCards.set(id, next);
+  const card: LiveCard = { ...(prev?.card ?? { id }), id, display: "always" };
+  if (cmd.title !== null) card.title = cmd.title;
+  if (cmd.body !== null) card.body = cmd.body;
+  if (cmd.checklist !== null) card.checklist = cmd.checklist;
+  if (cmd.choices?.length) card.actions = cmd.choices.map((label) => ({ id: label, label }));
+  // Un fichier de réponse est donné avec un nouveau jeu de boutons (pooka-mcp a effacé l'ancienne
+  // réponse) : la prochaine réponse repart à zéro.
+  const reply = cmd.reply ?? prev?.reply ?? null;
+  const answered = cmd.reply === null ? (prev?.answered ?? false) : false;
+  cliCards.set(id, { card, reply, answered });
   if (cmd.emotion) emote(cmd.emotion, 3000);
-  updateLive("cli", next, true);
+  updateLive("cli", card, true);
 }
 
 function run(cmd: Command) {
@@ -790,9 +814,12 @@ function run(cmd: Command) {
   } else if (cmd.kind === "card") {
     if (cmd.id) updateCliCard(cmd);
     else {
-      // Carte d'information : ses boutons la ferment, sans réponse à renvoyer.
+      // Carte d'information : ses boutons la ferment, sans réponse à renvoyer — sauf avec `--reply`.
       if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
-      showCard({ title: cmd.title ?? "", body: cmd.body ?? "", actions: cmd.choices ?? [] }, cmd.seconds, false, () => {});
+      showCard({ title: cmd.title ?? "", body: cmd.body ?? "", actions: cmd.choices ?? [] }, cmd.seconds, false, (choice) => {
+        // Fermée sans bouton cliqué : `choice` est nul.
+        if (cmd.reply) invoke("answer", { reply: cmd.reply, choice: choice ?? "", value: null });
+      });
     }
   } else {
     const { reply, emotion, seconds } = cmd;
@@ -1067,6 +1094,7 @@ async function main() {
     await invoke<Record<string, Display>>("card_displays"),
     await invoke<Record<string, { mode?: Placement }>>("card_windows"),
     (state) => (state === "done" ? emote("happy", 3000) : emote("sad", 4000)),
+    answerCliCard,
   );
   // Carte détachée (cardwin.ts) : son ×, ou un mode choisi dans son engrenage.
   await listen<{ key: string; command: string; value?: string }>("card_command", (e) =>

@@ -102,6 +102,26 @@ pub fn ask_blocking(app: &Path, before: &[String], ask: &[String], seconds: f64)
     None
 }
 
+/// Fichier de réponse d'une carte vivante à boutons (`show_card` avec un `id` et des `actions`,
+/// puis `card_result` de pooka-mcp) : le bouton cliqué y est écrit (« Oui »), ou rien quand la
+/// carte est fermée sans choix. Nom tiré de l'id (lettres, chiffres, `-`, `_`), avec une empreinte
+/// de l'id en hexadécimal pour que deux ids voisins ne se rencontrent pas ; sous le préfixe
+/// `REPLY_PREFIX`, pour passer la vérification de `answer` comme les réponses d'`ask`.
+#[cfg_attr(not(test), allow(dead_code))] // pooka-mcp s'en sert (`card_result`) ; dans pooka-app, seuls les tests
+pub fn card_reply_path(id: &str) -> std::path::PathBuf {
+    let safe: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .take(24)
+        .collect();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in id.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    std::env::temp_dir().join(format!("{REPLY_PREFIX}card-{safe}-{hash:016x}.txt"))
+}
+
 /// Valeur saisie dans la réponse d'une carte de saisie (`ask --input`), `{"value": …}`, en texte
 /// (`true`, `42`…). `None` sans valeur.
 pub fn input_value(reply: &str) -> Option<String> {

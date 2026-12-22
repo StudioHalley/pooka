@@ -136,7 +136,7 @@ After installing Pooka (so that `pooka-mcp` is on the PATH), restart Claude Code
 
 For the tools only, without the reactions, with Claude Code or any MCP client:
 `claude mcp add pooka -- pooka-mcp`. The tools are `say`, `set_emotion`, `set_mood`, `show_card`, `update_card`,
-`ask`, `move`, `resize` and `progress`. Details: [plugins/claude-code](plugins/claude-code/README.md) (in French).
+`card_result`, `ask`, `move`, `resize` and `progress`. Details: [plugins/claude-code](plugins/claude-code/README.md) (in French).
 
 **Settings › MCP, for AI agents**, in the avatar's menu, copies what to paste, with the full path
 of `pooka-mcp`:
