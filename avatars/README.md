@@ -260,7 +260,7 @@ Préciser : l'espèce, la palette, les accessoires, et si les yeux sont pleins o
 | `avatars/ghost/` | fantôme blanc | noir bleuté unis | corps festonné, joues roses |
 | `avatars/wolf/` | louveteau gris | bleu glacier, pupille ronde | museau allongé, collerette de poils |
 | `avatars/raccoon/` | raton laveur | crème, pupille ronde | masque noir = orbites, queue annelée |
-| `avatars/hermes/` | bébé Hermès, le dieu messager | bleus, pupille ronde | sans orbite (paupières couleur peau), casque ailé, cape, caducée, lettre, sandales ailées |
+| `avatars/hermes/` | Hermès, le messager des dieux en coursier d'aujourd'hui | blanc et iris vert, pupille ronde | sans orbite (paupières couleur peau), dessin écrit par `draw.py`, casquette et baskets ailées, sweat à capuche, sacoche, signe V |
 | `avatars/zombie/` | zombie vert pâle (Halloween) | jaune pâle, petite pupille ronde | orbites creusées violettes, cicatrice recousue, chemise déchirée, orteil qui sort de la chaussure |
 | `avatars/reaper/` | faucheuse (Halloween) | jaunes lumineux unis | visage d'ombre = orbite, encre claire ; capuche, mains d'os, faux |
 | `avatars/skeleton/` | squelette (Halloween) | blancs, pupille ronde violette | orbites noires, encre couleur d'os ; fait coucou, seau-citrouille de bonbons |

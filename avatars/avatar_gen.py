@@ -252,7 +252,7 @@ def write_rig(spec: Spec, rig: Rig, folder: Path) -> None:
     src = re.sub(r'<g class="anim-tail"([^>]*?) style="transform-origin[^"]*"', r'<g\1', src)
     src = src.replace('<g class="anim-tail" ', '<g ')
     # Ce qui n'appartient qu'aux variantes figées (des sourcils peints, que le rig fait bouger).
-    src = re.sub(r'\s*<g data-face-only>.*?</g>', '', src, flags=re.S)
+    src = re.sub(r'\s*<g data-face-only(?:="")?>.*?</g>', '', src, flags=re.S)
     for part, (x, y) in rig.pivots.items():
         src = re.sub(rf'data-part="{part}"(?! data-pivot)', f'data-part="{part}" data-pivot="{x} {y}"', src)
     for m in re.finditer(r'data-part="(head|ear|tail)"(?! data-pivot)', src):
