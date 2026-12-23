@@ -9,9 +9,14 @@ fn french() {
     pooka_i18n::init(LOCALES, Some("fr"));
 }
 
+/// Pooka ne répond pas.
+fn nobody() -> Ask {
+    Rc::new(|_, _, _| Err("personne".into()))
+}
+
 fn engine(script: &str) -> Engine {
     french();
-    Engine::from_sources(vec![("test.lua".into(), Ok(script.into()))], None)
+    Engine::from_sources(vec![("test.lua".into(), Ok(script.into()))], None, nobody())
 }
 
 /// Les notifications envoyées, de cette méthode-là.
@@ -139,6 +144,7 @@ fn erreurs_avec_fichier_et_ligne() {
             ("bon.lua".into(), Ok("menu.add('A', function() local t = nil; t.x = 1 end)".into())),
         ],
         None,
+        nobody(),
     );
     let errors = e.take_errors();
     assert_eq!(errors.len(), 2, "{errors:?}");
@@ -268,7 +274,7 @@ fn dossier_neuf_avec_l_exemple_qui_ne_fait_rien() {
     let before = fingerprint(&dir);
     assert_eq!(before.len(), 1);
     french();
-    let mut e = Engine::load(&dir);
+    let mut e = Engine::load(&dir, nobody());
     assert_eq!(e.loaded, ["exemple.lua"]);
     assert!(e.take_errors().is_empty());
     let menu = sent(&mut e, "notifications/pooka/menu");
@@ -277,7 +283,7 @@ fn dossier_neuf_avec_l_exemple_qui_ne_fait_rien() {
     std::fs::write(dir.join("lib").join("outils.lua"), "return { nom = 'outils' }").unwrap();
     std::fs::write(dir.join("a.lua"), "local o = require 'outils'; menu.add(o.nom, function() end)").unwrap();
     assert_ne!(fingerprint(&dir), before);
-    let mut e = Engine::load(&dir);
+    let mut e = Engine::load(&dir, nobody());
     assert!(e.take_errors().is_empty());
     let menu = sent(&mut e, "notifications/pooka/menu");
     assert_eq!(menu[0]["items"][0]["items"][0]["id"], "script:outils");
@@ -291,4 +297,67 @@ fn ne_pas_deranger() {
     let dnd: Vec<&str> = commands.iter().filter(|c| c["kind"] == "dnd").map(|c| c["state"].as_str().unwrap()).collect();
     assert_eq!(dnd, ["on", "45m"]);
     assert!(commands.iter().any(|c| c["text"] == "feu" && c["urgent"] == true));
+}
+
+#[test]
+fn piloter_l_avatar() {
+    let mut e = engine(
+        r#"
+        avatar.show() avatar.hide()
+        avatar.resize(150) avatar.resize("120%")
+        avatar.character("hermes")
+        avatar.move("cursor") avatar.move("center", { screen = 2 })
+        progress.set("copie", "Copie", 0.4, "4 / 10")
+        progress.done("copie", "Fini")
+        progress.set("envoi", "Envoi")
+        progress.fail("envoi")
+        "#,
+    );
+    assert!(e.take_errors().is_empty());
+    assert_eq!(
+        sent(&mut e, "notifications/pooka/command"),
+        [
+            json!({ "kind": "show" }),
+            json!({ "kind": "hide" }),
+            json!({ "kind": "resize", "size": 150.0, "relative": false }),
+            json!({ "kind": "resize", "size": 120.0, "relative": true }),
+            json!({ "kind": "profile", "name": "hermes" }),
+            json!({ "kind": "move", "to": "cursor" }),
+            json!({ "kind": "move", "to": "center", "screen": 2 }),
+            json!({ "kind": "progress", "id": "copie", "title": "Copie", "text": "4 / 10", "value": 0.4, "state": "running" }),
+            json!({ "kind": "progress", "id": "copie", "title": "Copie", "text": "Fini", "value": 1.0, "state": "done" }),
+            json!({ "kind": "progress", "id": "envoi", "title": "Envoi", "text": null, "value": null, "state": "running" }),
+            json!({ "kind": "progress", "id": "envoi", "title": "Envoi", "text": null, "value": null, "state": "error" }),
+        ]
+    );
+    let mut e = engine("avatar.resize('grand')");
+    assert!(e.take_errors()[0].contains("« grand »"));
+}
+
+#[test]
+fn questions_a_pooka() {
+    french();
+    let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    let ask: Ask = Rc::new(move |method, params, before| {
+        seen.borrow_mut().push((method.to_string(), params.clone(), before.len()));
+        Ok(match method {
+            "pooka/state" => json!({ "do_not_disturb": true, "character": { "id": "pooka" } }),
+            "pooka/menu_list" => json!({ "items": [{ "id": "say", "path": "Dire quelque chose", "label": "Dire quelque chose" }] }),
+            _ => json!({ "chosen": params["item"] == "say" }),
+        })
+    });
+    let script = r#"
+        avatar.dnd(true)
+        if avatar.state().do_not_disturb then avatar.say(avatar.state().character.id) end
+        menu.choose(menu.list()[1].id)
+        menu.choose("Absent")
+    "#;
+    let mut e = Engine::from_sources(vec![("test.lua".into(), Ok(script.into()))], None, ask);
+    assert_eq!(e.take_errors(), ["menu.choose : « Absent » n'est pas dans le menu (voir menu.list)"]);
+    let asked = asked.borrow();
+    // La commande d'avant part avant la question ; la bulle, avant la suivante.
+    assert_eq!(asked.iter().map(|(m, _, n)| (m.as_str(), *n)).collect::<Vec<_>>(), [("pooka/state", 1), ("pooka/state", 0), ("pooka/menu_list", 1), ("pooka/menu_choose", 0), ("pooka/menu_choose", 0)]);
+    let mut e = engine("avatar.state()");
+    assert!(e.take_errors()[0].contains("personne"));
 }

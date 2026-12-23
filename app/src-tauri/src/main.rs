@@ -30,6 +30,7 @@ mod gravity;
 mod mcp_setup;
 mod panel;
 mod plugins;
+mod query;
 mod settings;
 mod setup;
 mod terminal;

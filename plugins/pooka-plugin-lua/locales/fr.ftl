@@ -35,4 +35,7 @@ error-delay = délai invalide : { $seconds }
 error-at = timer.at : heure illisible « { $when } » (exemples : "17:30", "mon-fri 08:15", "sat,sun 10:00")
 error-mood-arg = avatar.mood : un nom ou une table, pas { $kind }
 error-hotkey-taken = hotkey.bind : « { $keys } » est déjà prise par un script
+error-size = avatar.resize : taille illisible « { $size } » (exemples : 150, "120%")
+error-menu = menu.choose : « { $item } » n'est pas dans le menu (voir menu.list)
+error-no-answer = Pooka n'a pas répondu
 error-json = json.decode : { $error }

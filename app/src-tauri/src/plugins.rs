@@ -70,6 +70,8 @@
 //!   items }] }` : les éléments de menu de ces plugins-là (ceux qui tournent), jamais ceux du cœur
 //!   (Raccourcis, Réglages, Quitter…). `notifications/pooka/menu_choose` `{ plugin, item }` choisit
 //!   un élément, comme dans le menu de l'avatar, s'il fait partie de ce qui lui est envoyé.
+//! - Demander quelque chose à Pooka : requêtes `pooka/state`, `pooka/menu_list` et
+//!   `pooka/menu_choose` (avec un `id`, Pooka répond), voir `query`.
 //! - Touches globales : notification `notifications/pooka/hotkeys` `{ items: [{ keys, item }] }`,
 //!   qui remplace celles du plugin (liste vide : aucune). `keys` s'écrit comme `hotkey` de
 //!   config.yaml (`PrintScreen`, `Ctrl+Shift+S`…). Pooka réserve chaque touche pour lui ; un appui,
@@ -515,8 +517,22 @@ impl Host {
         self.request(plugin, "tools/call", json!({ "name": "pooka_input", "arguments": { "id": id, "value": value } }));
     }
 
-    /// Choix d'un élément de menu du plugin.
+    /// Choix d'un élément de menu du plugin, par l'utilisateur.
     pub fn menu(&self, plugin: &str, item: &str) {
+        self.touch(plugin);
+        self.choose_item(plugin, item);
+    }
+
+    /// Le même choix, par un plugin (`query`, un script Lua) : c'est l'utilisateur qui s'en sert
+    /// seulement s'il vient de se servir de ce plugin-là (une touche, un élément de « Scripts »).
+    pub fn menu_for(&self, from: &str, plugin: &str, item: &str) {
+        if self.recent(from) {
+            self.touch(plugin);
+        }
+        self.choose_item(plugin, item);
+    }
+
+    fn choose_item(&self, plugin: &str, item: &str) {
         self.request(plugin, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item } }));
     }
 
@@ -545,7 +561,9 @@ impl Host {
                 app.global_shortcut()
                     .on_shortcut(shortcut, move |app, _, event| {
                         if event.state == ShortcutState::Pressed {
-                            app.state::<Arc<Host>>().request(&owner, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item, "hotkey": true } }));
+                            let host = app.state::<Arc<Host>>();
+                            host.touch(&owner);
+                            host.request(&owner, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item, "hotkey": true } }));
                         }
                     })
                     .map(|()| shortcut)
@@ -576,6 +594,7 @@ impl Host {
     /// l'action choisie dans Réglages › Double-clic) : `{ item, gesture: true }`. Pas de menu
     /// ouvert, donc rien à attendre avant d'agir (une capture d'écran, par exemple).
     pub fn gesture_menu(&self, plugin: &str, item: &str) {
+        self.touch(plugin);
         self.request(plugin, "tools/call", json!({ "name": "pooka_menu", "arguments": { "item": item, "gesture": true } }));
     }
 
@@ -679,6 +698,16 @@ impl Host {
 
     fn handle<R: Runtime>(&self, app: &AppHandle<R>, plugin: &str, line: &str) {
         if let Ok(msg) = serde_json::from_str::<Value>(line) {
+            // Une requête (avec un `id`) attend une réponse ; les notifications, non.
+            if let (Some(id), Some(method)) = (msg.get("id"), msg["method"].as_str()) {
+                let mut reply = json!({ "jsonrpc": "2.0", "id": id });
+                match super::query::answer(app, plugin, method, &msg["params"]) {
+                    Ok(result) => reply["result"] = result,
+                    Err(e) => reply["error"] = json!({ "code": -32601, "message": e }),
+                }
+                self.send(plugin, reply);
+                return;
+            }
             if msg["method"] == "notifications/pooka/menu" {
                 let items: Vec<MenuItem> = serde_json::from_value(msg["params"]["items"].clone()).unwrap_or_default();
                 self.menus.lock().unwrap().insert(plugin.to_string(), items);

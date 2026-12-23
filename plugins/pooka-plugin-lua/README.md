@@ -109,7 +109,11 @@ savoir quoi écouter.
 | `avatar.dnd(état)` | « Ne pas déranger » : `true`, `false`, `"toggle"`, ou une durée (`"45m"`, `"2h"`) |
 | `avatar.emote(émotion, secondes?)` | une expression passagère (2 s par défaut) |
 | `avatar.mood(nom_ou_valeurs, options?)` | humeur de fond : `avatar.mood("happy")`, `avatar.mood({ smile = 0.8, ear = -10 })` ; options `{ talking = true, seconds = 5 }` |
-| `avatar.move(où)` | `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`, `"center"`, ou `"x,y"` |
+| `avatar.move(où, options?)` | `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`, `"center"`, `"cursor"` (près de la souris), ou `"x,y"` ; `{ screen = 2 }` : sur cet écran (son numéro dans `avatar.state().screens`) |
+| `avatar.show()`, `avatar.hide()` | montre ou cache le personnage |
+| `avatar.resize(taille)` | sa taille, en pixels (`150`) ou par rapport à l'actuelle (`"120%"`) |
+| `avatar.character(nom)` | change de personnage : un `id` de `avatar.state().characters` |
+| `avatar.state()` | son état, une table : `character` (`{ id, label }`), `characters`, `emotions`, `size`, `visible`, `do_not_disturb`, `position` (`{ x, y }`), `screens` (`{ index, name, primary, current, width, height… }`) |
 
 Émotions : `neutral`, `happy`, `joy`, `sad`, `angry`, `surprised`, `sleepy`, `blink`, `wink`,
 `love`, `dizzy`… (celles de la commande `pooka emote`). Valeurs de `mood` : celles de la commande
@@ -120,6 +124,8 @@ savoir quoi écouter.
 | Fonction | Ce qu'elle fait |
 |---|---|
 | `menu.add(libellé, fn)` | un élément sous **Scripts** ; il peut aussi être choisi dans **Réglages › Double-clic** |
+| `menu.choose(élément)` | choisit un élément du menu du personnage, comme un clic : son chemin (`"Horloge/Minuteur/5 min"`) ou son id ; une erreur s'il n'y est pas |
+| `menu.list()` | ces éléments : une liste de `{ id, path, label, checked }` |
 | `hotkey.bind(touches, fn)` | une touche globale (`"Ctrl+Alt+K"`, `"PrintScreen"`…), ou un geste sur le personnage (`"Ctrl+DoubleClick"`) |
 | `timer.after(secondes, fn)` | appelle `fn` une fois ; renvoie un id |
 | `timer.every(secondes, fn)` | appelle `fn` à intervalles (au moins 0,25 s) ; renvoie un id |
@@ -129,8 +135,29 @@ savoir quoi écouter.
 L'id d'un élément de menu vient de son libellé : renommer un élément oblige à le choisir de nouveau
 dans Réglages › Double-clic.
 
+`menu.choose` atteint tout ce que les plugins mettent au menu (Horloge, Garder éveillé, captures,
+Home Assistant…), les Raccourcis, « Ne pas déranger », les personnages et les expressions. Pas les
+réglages, la mise à jour ni « Quitter », ni les éléments de « Scripts ». Majuscules et minuscules
+comptent pareil, et ce qui suit « · » peut être omis (« Garder éveillé · encore 20 min »). Un chemin
+suit la langue de Pooka, un `id` n'en change pas. Un interrupteur déjà allumé s'éteint, comme au clic :
+regardez `checked`. Pendant le chargement des scripts, au lancement, les autres plugins n'ont pas forcément
+encore leur menu : appelez-le plutôt depuis un événement, une touche ou une minuterie. Pour voir la
+liste dans le Journal :
+
+```lua
+for _, m in ipairs(menu.list()) do log(m.path, m.id) end
+```
+
 Un script réagit à des événements ; il n'anime pas le personnage image par image (une minuterie
 répétée tient au moins 0,25 s).
+
+### Progression
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| `progress.set(id, titre, valeur?, texte?)` | une barre de progression près du personnage, de 0 à 1 ; sans `valeur`, elle va et vient. Le même `id` la met à jour |
+| `progress.done(id, texte?)` | finie : le personnage est content |
+| `progress.fail(id, texte?)` | ratée : il est triste |
 
 ### Système
 
@@ -176,6 +203,16 @@ on("meeting.start", function() avatar.mood("sleepy") end)
 on("meeting.end", function(e)
   avatar.mood("auto")
   avatar.say(("Réunion finie (%d min)."):format(e.data.seconds // 60), "happy")
+end)
+
+-- En réunion : ne pas déranger, et l'ordinateur ne se met pas en veille.
+on("meeting.start", function()
+  avatar.dnd(true)
+  menu.choose("Garder éveillé/Sans limite")
+end)
+on("meeting.end", function()
+  avatar.dnd(false)
+  menu.choose("Garder éveillé/Non")
 end)
 
 -- La fin de la journée, en semaine.

@@ -176,7 +176,7 @@ chemin complet de `pooka-mcp` :
 | `pooka-plugin-ha` | Home Assistant : cartes des lecteurs média, entités dans un menu *Maison*, messages des automatisations, capteurs de présence et d'appli active pour cet ordinateur, et son contrôle (média, volume, écran) en lecteur média, sous Windows |
 | `pooka-plugin-notifications` | les notifications de Windows en cartes à côté du personnage |
 | `pooka-plugin-context` | des sources de contexte : la fenêtre active (avec OCR facultatif) et la présence à l'ordinateur, sans les applis exclues ni les fenêtres privées |
-| `pooka-plugin-lua` | vos scripts Lua, à la Hammerspoon ou AutoHotkey : réagir aux événements, ajouter des éléments au menu et des touches globales, faire parler le personnage ([mode d'emploi](plugins/pooka-plugin-lua/README.md)) |
+| `pooka-plugin-lua` | vos scripts Lua, à la Hammerspoon ou AutoHotkey : réagir aux événements, ajouter des éléments au menu et des touches globales, faire parler le personnage, piloter son menu ([mode d'emploi](plugins/pooka-plugin-lua/README.md)) |
 | `claude-code` | le plugin Claude Code décrit plus haut |
 
 Les plugins sont des processus à part qui parlent JSON-RPC sur l'entrée et la sortie standard, au

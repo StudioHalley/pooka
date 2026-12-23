@@ -171,7 +171,7 @@ of `pooka-mcp`:
 | `pooka-plugin-ha` | Home Assistant: media player cards, entities in a *Home* menu, messages from automations, presence and active app sensors for this computer, and its control (media, volume, screen) as a media player, on Windows |
 | `pooka-plugin-notifications` | Windows notifications as cards next to the character |
 | `pooka-plugin-context` | sources of context: the active window (with optional OCR) and presence at the computer, with excluded apps and private windows left out |
-| `pooka-plugin-lua` | your own Lua scripts, like Hammerspoon or AutoHotkey: react to events, add menu items and global hotkeys, make the character speak ([guide](plugins/pooka-plugin-lua/README.md), in French) |
+| `pooka-plugin-lua` | your own Lua scripts, like Hammerspoon or AutoHotkey: react to events, add menu items and global hotkeys, make the character speak, drive its menu ([guide](plugins/pooka-plugin-lua/README.md), in French) |
 | `claude-code` | the Claude Code plugin described above |
 
 Plugins are separate processes that speak JSON-RPC over stdin and stdout, in the MCP format, plus a

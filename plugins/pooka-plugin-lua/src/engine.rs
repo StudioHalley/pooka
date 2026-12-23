@@ -38,6 +38,10 @@ const LATE: chrono::TimeDelta = chrono::TimeDelta::minutes(2);
 pub const SCRIPT_ITEM: &str = "script:";
 pub const HOTKEY_ITEM: &str = "hotkey:";
 
+/// Demande à Pooka et attend sa réponse : méthode, paramètres, et ce qui doit partir avant (la
+/// boîte d'envoi : un état demandé juste après une commande en tient compte).
+pub type Ask = Rc<dyn Fn(&str, Value, Vec<(String, Value)>) -> Result<Value, String>>;
+
 /// Une fonction Lua gardée, et le script qui l'a donnée (pour les erreurs).
 #[derive(Clone)]
 struct Callback {
@@ -122,6 +126,8 @@ struct Declared {
     next_timer: u64,
     /// Dernier événement reçu de chaque type (`events.last`).
     last: HashMap<String, Value>,
+    /// Barres de progression en cours : titre et dernière valeur, pour `progress.done` et `fail`.
+    bars: HashMap<String, (String, Option<f64>)>,
     outbox: Vec<(String, Value)>,
 }
 
@@ -163,6 +169,7 @@ pub fn short_error(error: &mlua::Error) -> String {
 pub struct Engine {
     lua: Lua,
     deadline: Rc<Cell<Instant>>,
+    ask: Ask,
     /// Fichiers chargés sans erreur.
     pub loaded: Vec<String>,
     /// Erreurs depuis le dernier `take_errors`, chacune avec son fichier.
@@ -174,17 +181,17 @@ pub struct Engine {
 impl Engine {
     /// Charge les `*.lua` de `dir`, par ordre alphabétique ; `require` trouve les modules dans
     /// `dir/lib/`. Un fichier en erreur n'empêche pas les autres.
-    pub fn load(dir: &Path) -> Engine {
+    pub fn load(dir: &Path, ask: Ask) -> Engine {
         let mut files: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "lua")).collect();
         files.sort();
         let sources = files.iter().map(|p| (p.file_name().unwrap_or_default().to_string_lossy().into_owned(), std::fs::read_to_string(p).map_err(|e| e.to_string()))).collect();
-        Engine::from_sources(sources, Some(dir))
+        Engine::from_sources(sources, Some(dir), ask)
     }
 
     /// Charge des scripts donnés par leur nom et leur texte (ou l'erreur de lecture).
-    pub fn from_sources(sources: Vec<(String, Result<String, String>)>, dir: Option<&Path>) -> Engine {
+    pub fn from_sources(sources: Vec<(String, Result<String, String>)>, dir: Option<&Path>, ask: Ask) -> Engine {
         let deadline = Rc::new(Cell::new(Instant::now() + LIMIT));
-        let mut engine = Engine { lua: Lua::new(), deadline, loaded: Vec::new(), errors: Vec::new(), subscribed_at: 0 };
+        let mut engine = Engine { lua: Lua::new(), deadline, ask, loaded: Vec::new(), errors: Vec::new(), subscribed_at: 0 };
         if let Err(e) = engine.install(dir) {
             engine.errors.push(t!("error-api", error = short_error(&e)));
             return engine;
@@ -449,11 +456,55 @@ impl Engine {
         )?;
         avatar.set(
             "move",
-            lua.create_function(|lua, to: String| {
-                declared(lua).command(json!({ "kind": "move", "to": to }));
+            lua.create_function(|lua, (to, options): (String, Option<Table>)| {
+                let mut command = json!({ "kind": "move", "to": to });
+                if let Some(screen) = options.map_or(Ok(None), |o| o.get::<Option<u32>>("screen"))? {
+                    command["screen"] = screen.into();
+                }
+                declared(lua).command(command);
                 Ok(())
             })?,
         )?;
+        for kind in ["show", "hide"] {
+            avatar.set(
+                kind,
+                lua.create_function(move |lua, ()| {
+                    declared(lua).command(json!({ "kind": kind }));
+                    Ok(())
+                })?,
+            )?;
+        }
+        avatar.set(
+            "resize",
+            lua.create_function(|lua, size: LuaValue| {
+                // Des pixels, ou un pourcentage de la taille actuelle (`"120%"`).
+                let text = size.to_string()?;
+                let (number, relative) = text.strip_suffix('%').map_or((text.as_str(), false), |n| (n, true));
+                let size = number.trim().parse::<f64>().ok().filter(|n| n.is_finite() && *n > 0.0);
+                let size = size.ok_or_else(|| mlua::Error::RuntimeError(t!("error-size", size = text.as_str())))?;
+                declared(lua).command(json!({ "kind": "resize", "size": size, "relative": relative }));
+                Ok(())
+            })?,
+        )?;
+        avatar.set(
+            "character",
+            lua.create_function(|lua, name: String| {
+                declared(lua).command(json!({ "kind": "profile", "name": name }));
+                Ok(())
+            })?,
+        )?;
+        // Demander à Pooka : l'attente ne compte pas dans LIMIT.
+        let query = {
+            let (ask, deadline) = (self.ask.clone(), self.deadline.clone());
+            move |lua: &Lua, method: &str, params: Value| -> mlua::Result<Value> {
+                let before = std::mem::take(&mut declared(lua).outbox);
+                let (result, waited) = timed(|| ask(method, params, before));
+                deadline.set(deadline.get() + waited);
+                result.map_err(mlua::Error::RuntimeError)
+            }
+        };
+        let ask = query.clone();
+        avatar.set("state", lua.create_function(move |lua, ()| to_lua(lua, &ask(lua, "pooka/state", json!({}))?))?)?;
         g.set("avatar", avatar)?;
 
         let menu = lua.create_table()?;
@@ -467,7 +518,42 @@ impl Engine {
                 Ok(())
             })?,
         )?;
+        let ask = query.clone();
+        menu.set("list", lua.create_function(move |lua, ()| to_lua(lua, &ask(lua, "pooka/menu_list", json!({}))?["items"]))?)?;
+        menu.set(
+            "choose",
+            lua.create_function(move |lua, item: String| {
+                if query(lua, "pooka/menu_choose", json!({ "item": item }))?["chosen"] != true {
+                    return Err(mlua::Error::RuntimeError(t!("error-menu", item = item.as_str())));
+                }
+                Ok(())
+            })?,
+        )?;
         g.set("menu", menu)?;
+
+        let progress = lua.create_table()?;
+        progress.set(
+            "set",
+            lua.create_function(|lua, (id, title, value, text): (String, String, Option<f64>, Option<String>)| {
+                let mut d = declared(lua);
+                d.command(json!({ "kind": "progress", "id": id, "title": title, "text": text, "value": value, "state": "running" }));
+                d.bars.insert(id, (title, value));
+                Ok(())
+            })?,
+        )?;
+        for (name, state) in [("done", "done"), ("fail", "error")] {
+            progress.set(
+                name,
+                lua.create_function(move |lua, (id, text): (String, Option<String>)| {
+                    let mut d = declared(lua);
+                    let (title, value) = d.bars.remove(&id).unwrap_or_else(|| (id.clone(), None));
+                    let value = if state == "done" { Some(1.0) } else { value };
+                    d.command(json!({ "kind": "progress", "id": id, "title": title, "text": text, "value": value, "state": state }));
+                    Ok(())
+                })?,
+            )?;
+        }
+        g.set("progress", progress)?;
 
         let hotkey = lua.create_table()?;
         hotkey.set(
