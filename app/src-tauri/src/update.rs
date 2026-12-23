@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use super::{events, load_config, run_command, saved, setup, Command};
+use super::{dnd, events, load_config, run_command, saved, setup, Command};
 
 /// Annonces des canaux (latest.json, beta.json) : une « release » fixe du dépôt sur GitHub.
 const UPDATES: &str = "https://github.com/StudioHalley/pooka/releases/download/channels";
@@ -140,6 +140,7 @@ fn announce<R: Runtime>(app: &AppHandle<R>) {
         while present(&app) == Some(false) {
             std::thread::sleep(POLL);
         }
-        run_command(&app, Command::Say { text: t!("update-done", from = from.as_str(), to = current.as_str()), emotion: Some("happy".into()) });
+        let origin = dnd::Origin { source: "Pooka".into(), ..Default::default() };
+        dnd::receive(&app, Command::Say { text: t!("update-done", from = from.as_str(), to = current.as_str()), emotion: Some("happy".into()) }, &origin);
     });
 }

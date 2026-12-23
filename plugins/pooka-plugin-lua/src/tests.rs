@@ -283,3 +283,12 @@ fn dossier_neuf_avec_l_exemple_qui_ne_fait_rien() {
     assert_eq!(menu[0]["items"][0]["items"][0]["id"], "script:outils");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ne_pas_deranger() {
+    let mut e = engine(r#"avatar.dnd(true) avatar.dnd("45m") avatar.say("feu", nil, { urgent = true })"#);
+    let commands = sent(&mut e, "notifications/pooka/command");
+    let dnd: Vec<&str> = commands.iter().filter(|c| c["kind"] == "dnd").map(|c| c["state"].as_str().unwrap()).collect();
+    assert_eq!(dnd, ["on", "45m"]);
+    assert!(commands.iter().any(|c| c["text"] == "feu" && c["urgent"] == true));
+}

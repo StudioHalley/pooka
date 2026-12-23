@@ -44,6 +44,9 @@ steps of a long task) and removes it at the end. When a live card has buttons (a
 waits for the click and tells which button the user clicked. \
 get_state tells the avatar's character, the emotions it can show, its screens and where it is; \
 set_character, show and hide change the character or put the avatar away. \
+When the user does not want to be disturbed (do_not_disturb in get_state), bubbles and cards are kept for a \
+summary and ask is refused: carry on, or ask in the conversation. urgent goes through anyway: only for what \
+cannot wait. \
 Write in the user's language.";
 
 fn main() {
@@ -94,6 +97,8 @@ fn in_path(name: &str) -> Option<PathBuf> {
 fn serve(app: &Path, before: &[String]) {
     let out = Arc::new(Mutex::new(std::io::stdout()));
     let mut calls = Vec::new();
+    // Qui parle (`clientInfo`), pour le résumé de « Ne pas déranger ».
+    let mut before = before.to_vec();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
@@ -110,6 +115,9 @@ fn serve(app: &Path, before: &[String]) {
         let Some(id) = msg.get("id").cloned() else { continue };
         let method = msg["method"].as_str().unwrap_or_default().to_string();
         let params = msg.get("params").cloned().unwrap_or(Value::Null);
+        if method == "initialize" {
+            before.extend(client_name(&params["clientInfo"]).map(|name| format!("--source={name}")));
+        }
         let (out, app, before) = (out.clone(), app.to_path_buf(), before.to_vec());
         // Une question peut attendre longtemps : chaque appel a son fil, le reste continue.
         calls.retain(|c: &std::thread::JoinHandle<()>| !c.is_finished());
@@ -141,6 +149,16 @@ fn send(out: &Mutex<std::io::Stdout>, msg: Value) {
     }
 }
 
+/// Nom lisible de l'agent : son titre, sinon son nom (`claude-code` : « Claude Code »).
+fn client_name(info: &Value) -> Option<String> {
+    if let Some(title) = info["title"].as_str().map(str::trim).filter(|t| !t.is_empty()) {
+        return Some(title.into());
+    }
+    let words = info["name"].as_str()?.split(['-', '_', ' ']).filter(|w| !w.is_empty());
+    let name = words.map(|w| w.chars().take(1).flat_map(char::to_uppercase).chain(w.chars().skip(1)).collect::<String>()).collect::<Vec<_>>().join(" ");
+    (!name.is_empty()).then_some(name)
+}
+
 fn initialize(params: &Value) -> Value {
     let version = params["protocolVersion"].as_str().unwrap_or(PROTOCOL);
     json!({
@@ -162,6 +180,7 @@ fn tools() -> Value {
         "description": "The avatar's expression; ignored if its character doesn't have it."
     });
     let choices = json!({ "type": "array", "items": { "type": "string" } });
+    let urgent = json!({ "type": "boolean", "description": "true: shown even when the user does not want to be disturbed. Only for what cannot wait (something is breaking); the user may have turned this off." });
     // Étapes d'une carte à cocher : un texte, ou { text, done }.
     let checklist = json!({
         "type": "array",
@@ -181,7 +200,7 @@ fn tools() -> Value {
     json!([
         {
             "name": "get_state",
-            "description": "Returns the avatar's state as JSON: the active character (id, label, parametric), the emotions it can show, the characters available (id, label), its size in pixels, its position (top-left corner of the avatar, screen pixels), whether it is visible, and the screens (index, name, primary, current, x, y, width, height, work_area, scale). Call it before using an emotion or a character you are not sure the avatar has.",
+            "description": "Returns the avatar's state as JSON: the active character (id, label, parametric), the emotions it can show, the characters available (id, label), its size in pixels, its position (top-left corner of the avatar, screen pixels), whether it is visible, whether the user does not want to be disturbed (do_not_disturb), and the screens (index, name, primary, current, x, y, width, height, work_area, scale). Call it before using an emotion or a character you are not sure the avatar has.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -189,7 +208,7 @@ fn tools() -> Value {
             "description": "Makes the avatar say a short sentence, in a bubble that disappears by itself. To announce something without interrupting the user.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "text": { "type": "string", "description": "A short sentence (one or two lines)." }, "emotion": emotion },
+                "properties": { "text": { "type": "string", "description": "A short sentence (one or two lines)." }, "emotion": emotion, "urgent": urgent },
                 "required": ["text"]
             }
         },
@@ -230,7 +249,8 @@ fn tools() -> Value {
                     "checklist": checklist,
                     "actions": choices,
                     "seconds": { "type": "number", "description": "How long it stays, in seconds (30 by default; 0: until the user closes it). Ignored with an id." },
-                    "emotion": emotion
+                    "emotion": emotion,
+                    "urgent": urgent
                 },
                 "required": ["title"]
             }
@@ -247,6 +267,7 @@ fn tools() -> Value {
                     "checklist": checklist,
                     "actions": choices,
                     "emotion": emotion,
+                    "urgent": urgent,
                     "remove": { "type": "boolean", "description": "true: closes the card." }
                 },
                 "required": ["id"]
@@ -271,6 +292,7 @@ fn tools() -> Value {
                 "type": "object",
                 "properties": {
                     "question": { "type": "string" },
+                    "urgent": urgent,
                     "details": { "type": "string" },
                     "choices": { "type": "array", "items": { "type": "string" }, "minItems": 2, "description": "Short button labels. Not needed with input." },
                     "input": {
@@ -542,6 +564,9 @@ fn result(text: impl Into<String>, error: bool) -> Value {
 fn call(params: &Value, app: &Path, before: &[String]) -> Value {
     let args = &params["arguments"];
     let s = |k: &str| args[k].as_str().unwrap_or_default().to_string();
+    // Devant la commande, comme `-p profil`.
+    let urgent: &[String] = if args["urgent"] == true { &["--urgent".into()] } else { &[] };
+    let before = &[before, urgent].concat();
     let list = |k: &str| -> Vec<String> {
         args[k].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
     };
@@ -629,10 +654,14 @@ fn call(params: &Value, app: &Path, before: &[String]) -> Value {
                 None => ask.extend(["--".to_string()].into_iter().chain(choices)),
             }
             let answer = ask_blocking(app, before, &ask, seconds);
-            return match if input.is_some() { answer.and_then(|a| input_value(&a)) } else { answer } {
+            let answer = if input.is_some() { answer.and_then(|a| input_value(&a)) } else { answer };
+            // Sans réponse : la question a-t-elle seulement été vue ?
+            let state = if answer.is_none() { state(app, before) } else { None }.unwrap_or_default();
+            return match answer {
                 Some(answer) => result(answer, false),
-                None if state(app, before).is_some_and(|s| s["visible"] == false) => {
-                    result("The avatar is hidden: the user did not see the question. Ask another way.", true)
+                None if state["visible"] == false => result("The avatar is hidden: the user did not see the question. Ask another way.", true),
+                None if state["do_not_disturb"] == true => {
+                    result("The user does not want to be disturbed: no answer. Ask in the conversation, or carry on without the answer.", true)
                 }
                 None => result("No answer: the user closed the card or didn't answer in time.", false),
             };
@@ -698,6 +727,14 @@ mod tests {
         assert!(move_args(&json!({ "to": "center", "screen": 0 })).is_err());
         assert!(move_args(&json!({ "to": "somewhere" })).is_err());
         assert!(move_args(&json!({ "x": 10 })).is_err());
+    }
+
+    #[test]
+    fn nom_de_l_agent() {
+        let name = |info| super::client_name(&info);
+        assert_eq!(name(json!({ "name": "claude-code", "version": "2" })).as_deref(), Some("Claude Code"));
+        assert_eq!(name(json!({ "name": "x", "title": "Hermès" })).as_deref(), Some("Hermès"));
+        assert_eq!([name(json!({})), name(json!({ "name": "-" }))], [None, None]);
     }
 
     #[test]

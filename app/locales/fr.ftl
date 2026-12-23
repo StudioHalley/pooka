@@ -15,6 +15,15 @@ error-in = { $what } : { $error }
 
 menu-shortcuts = Raccourcis
 menu-show = Montrer l'avatar
+menu-dnd = Ne pas déranger
+dnd-on = Jusqu'à ce que je l'arrête
+dnd-hour = Pendant 1 heure
+dnd-meeting = Pendant cette réunion
+dnd-source-cli = Ligne de commande
+dnd-summary = { $count ->
+    [one] { $count } message manqué
+   *[other] { $count } messages manqués
+}
 menu-say = Dire quelque chose
 menu-character = Personnage
 menu-expression = Expression
@@ -76,6 +85,8 @@ ffmpeg-missing = introuvable
 ffmpeg-not-found = Je ne trouve pas ffmpeg ici : { $path }
 setting-gravity = Mode gravité
 setting-walk = Mode marche
+setting-dnd-meetings = Ne pas déranger pendant les réunions
+setting-agent-urgent = Messages urgents des agents
 setting-teleport = Mode téléportation
 # Ce que fait un double-clic sur l'avatar : la réaction habituelle, ou un élément du menu.
 setting-double-click = Double-clic

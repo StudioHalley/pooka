@@ -15,6 +15,15 @@ error-in = { $what }: { $error }
 
 menu-shortcuts = Shortcuts
 menu-show = Show the avatar
+menu-dnd = Do not disturb
+dnd-on = Until I turn it off
+dnd-hour = For 1 hour
+dnd-meeting = During this meeting
+dnd-source-cli = Command line
+dnd-summary = { $count ->
+    [one] { $count } missed message
+   *[other] { $count } missed messages
+}
 menu-say = Say something
 menu-character = Character
 menu-expression = Expression
@@ -76,6 +85,8 @@ ffmpeg-missing = not found
 ffmpeg-not-found = I can't find ffmpeg here: { $path }
 setting-gravity = Gravity mode
 setting-walk = Walk mode
+setting-dnd-meetings = Do not disturb during meetings
+setting-agent-urgent = Urgent messages from agents
 setting-teleport = Teleport mode
 # What a double-click on the avatar does: the usual reaction, or a menu item.
 setting-double-click = Double-click

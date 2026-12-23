@@ -137,6 +137,8 @@ data:
   et un groupe `notify` qui contient téléphones et PC marche pour les deux.
 - **Carte** : avec un `title`, des `actions`, une barre ou un `tag`. Elle s'efface après 8 s, sauf
   avec des boutons ou `sticky: true` : elle reste jusqu'à ce qu'on la ferme.
+- **`urgent: true`** (ou `push: { interruption-level: critical }`, comme sur iOS) : elle passe même
+  en « Ne pas déranger ».
 - **Boutons** (`actions`), au format des applis compagnon. Un clic ferme la carte et déclenche
   `mobile_app_notification_action` (`action`, `message`, `title`, `tag`) ; le × déclenche
   `mobile_app_notification_cleared`. Les automatisations écrites pour un téléphone marchent

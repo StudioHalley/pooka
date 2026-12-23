@@ -60,6 +60,8 @@ export type LiveCard = {
   /** Mode d'affichage par défaut ; présent, l'engrenage propose d'en changer pour cette carte. */
   display?: Display;
   remove?: boolean;
+  /** Tout le texte, sans le couper à trois lignes (le résumé de « Ne pas déranger »). */
+  full?: boolean;
 };
 
 /** Ce que fait celui qui affiche la carte. */
@@ -179,6 +181,7 @@ export function renderView(v: View, card: LiveCard, hooks: Hooks) {
   v.title.textContent = card.title ?? "";
   v.subtitle.textContent = card.subtitle ?? "";
   v.body.textContent = card.body ?? "";
+  v.el.classList.toggle("full", !!card.full);
   renderChecklist(v.list, card.checklist);
   v.list.style.display = card.checklist?.length ? "" : "none";
   v.el.classList.toggle("has-checklist", !!card.checklist?.length);

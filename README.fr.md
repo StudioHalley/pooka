@@ -82,6 +82,8 @@ animations: true         # false : le personnage ne bouge pas
 gravity: false           # true : petit, il tombe et se pose sur les fenêtres et la barre
 walk: false              # en mode gravité, true : il se promène
 teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
+dnd_meetings: false      # true : « Ne pas déranger » tout seul pendant les réunions (plugin Contexte, `meeting`)
+agent_urgent: true       # false : un agent ne peut pas passer outre « Ne pas déranger »
 double_click: react      # ou un élément du menu, choisi dans Réglages › Double-clic
 ffmpeg: C:/ffmpeg/bin    # pour enregistrer l'écran ; absent : celui du PATH
 
@@ -120,6 +122,8 @@ pooka-app card --id plan --check "Lire"    # carte vivante, à étapes : --check
 pooka-app move top-right                   # déplace le personnage (un coin, center, cursor, ou x,y ; --screen n)
 pooka-app state                            # état de l'avatar en JSON (personnage, émotions, écrans, position)
 pooka-app character cat                    # change de personnage ; pooka-app show / hide : montre ou cache l'avatar
+pooka-app dnd 45m                          # « Ne pas déranger » : on, off, toggle, 45m, 2h
+pooka-app --urgent say "Ça brûle"          # passe même en « Ne pas déranger »
 pooka-app resize 200                       # le redimensionne : plus grand côté en pixels, ou 150% de la taille actuelle
 pooka-mcp                                  # serveur MCP sur stdio, pour les agents
 ```

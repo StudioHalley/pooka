@@ -261,6 +261,8 @@ pub struct Host {
     /// Plugins qui se servent de ffmpeg (`notifications/pooka/uses`), gardés quand ils s'arrêtent.
     ffmpeg_users: Mutex<HashSet<String>>,
     children: Mutex<HashMap<String, Child>>,
+    /// Dernière fois que l'utilisateur s'est servi de chaque plugin (voir `dnd`).
+    used: Mutex<HashMap<String, Instant>>,
     next_id: AtomicU64,
     stopping: AtomicBool,
 }
@@ -367,6 +369,7 @@ impl Host {
         self.drop_hotkeys(app, name);
         self.file_actions.lock().unwrap().remove(name);
         super::chat::gone(app, name);
+        super::dnd::gone(app, name);
         if self.menus.lock().unwrap().remove(name).is_some() {
             super::refresh_tray(app);
             self.send_menus();
@@ -487,8 +490,18 @@ impl Host {
         self.send(plugin, json!({ "jsonrpc": "2.0", "method": method, "params": params }));
     }
 
+    /// L'utilisateur se sert du plugin : ce qu'il répond n'est pas retenu par « Ne pas déranger ».
+    fn touch(&self, plugin: &str) {
+        self.used.lock().unwrap().insert(plugin.into(), Instant::now());
+    }
+
+    pub fn recent(&self, plugin: &str) -> bool {
+        self.used.lock().unwrap().get(plugin).is_some_and(|t| t.elapsed() < super::dnd::RECENT)
+    }
+
     /// Clic sur un bouton d'une carte du plugin.
     pub fn action(&self, plugin: &str, card: &str, action: &str, value: Option<Value>) {
+        self.touch(plugin);
         let mut arguments = json!({ "card": card, "action": action });
         if let Some(value) = value {
             arguments["value"] = value;
@@ -498,6 +511,7 @@ impl Host {
 
     /// Réponse à une carte de saisie du plugin (`null` : fermée sans réponse).
     pub fn input(&self, plugin: &str, id: &str, value: Value) {
+        self.touch(plugin);
         self.request(plugin, "tools/call", json!({ "name": "pooka_input", "arguments": { "id": id, "value": value } }));
     }
 
@@ -581,12 +595,14 @@ impl Host {
 
     /// Choix d'une action du plugin pour des fichiers déposés.
     pub fn files(&self, plugin: &str, action: &str, paths: &[String]) {
+        self.touch(plugin);
         self.request(plugin, "tools/call", json!({ "name": "pooka_files", "arguments": { "action": action, "paths": paths } }));
     }
 
     /// Confie `command` au plugin qui fournit `kind` ; `false` s'il n'y en a pas.
     pub fn delegate(&self, kind: &str, command: &str) -> bool {
         let Some(plugin) = self.providers.lock().unwrap().get(kind).cloned() else { return false };
+        self.touch(&plugin);
         self.request(&plugin, "tools/call", json!({ "name": "pooka_run", "arguments": { "kind": kind, "command": command } }));
         true
     }
@@ -799,7 +815,8 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
             let params = &msg["params"];
             let flag = |key: &str| params[key].as_bool().unwrap_or(false);
             super::cards::remember(app, plugin, &params["card"]);
-            let _ = app.emit("plugin_card", json!({ "plugin": plugin, "card": params["card"], "event": flag("event"), "open": flag("open") }));
+            let quiet = super::dnd::quiet_card(app, plugin, params);
+            let _ = app.emit("plugin_card", json!({ "plugin": plugin, "card": params["card"], "event": flag("event") && !quiet, "open": flag("open") && !quiet, "quiet": quiet }));
         }
         Some("notifications/pooka/input") => match serde_json::from_value::<InputCard>(msg["params"].clone()) {
             Ok(mut card) => {
@@ -812,6 +829,7 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
             let params = &msg["params"];
             if let Some(kind) = params["type"].as_str().filter(|k| !k.is_empty()) {
                 super::events::publish(app, plugin, kind, params["data"].clone());
+                super::dnd::context(app, plugin, kind);
             }
         }
         Some("notifications/pooka/terminal") => super::terminal::notified(app, &msg["params"]),
@@ -822,7 +840,10 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
                 if let super::Command::Mood { from, .. } = &mut cmd {
                     *from = Some(plugin.to_string());
                 }
-                super::run_command(app, cmd);
+                let host = app.state::<Arc<Host>>();
+                let source = super::settings::plugin_label(plugin, &host.settings());
+                let urgent = msg["params"]["urgent"] == true || host.recent(plugin);
+                super::dnd::receive(app, cmd, &super::dnd::Origin { source, urgent, agent: false });
             }
             Err(e) => log(plugin, &format!("commande illisible : {e}")),
         },

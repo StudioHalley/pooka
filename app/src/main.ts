@@ -6,7 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { buildField, Field, FieldValue } from "./field";
 import { refreshScreen, placePopup } from "./layout";
 import { renderChecklist, type Step } from "./cardview";
-import { cardCommand, Display, initLive, LiveCard, Placement, pluginGone, repositionLive, setCursor, sliding, updateLive } from "./live";
+import { cardCommand, Display, initLive, LiveCard, Placement, pluginGone, releaseHeld, repositionLive, setCursor, sliding, updateLive } from "./live";
 import { hasOwn, initI18n, t } from "./i18n";
 import { closeMenu, initMenu, menuOpen, openMenu } from "./menu";
 import { initResize, repositionResize, resizing, startResize, stopResize } from "./resize";
@@ -783,7 +783,7 @@ function cliCardChosen(id: string, choice: string | null) {
   else entry.card = { ...entry.card, actions: undefined };
 }
 
-function updateCliCard(cmd: Extract<Command, { kind: "card" }>) {
+function updateCliCard(cmd: Extract<Command, { kind: "card" }>, quiet: boolean) {
   // Une carte et une barre de progression du même nom ne se remplacent pas.
   const id = `card:${cmd.id}`;
   const prev = cliCards.get(id);
@@ -810,10 +810,11 @@ function updateCliCard(cmd: Extract<Command, { kind: "card" }>) {
   cliCards.set(id, { card, reply, closed });
   if (closed) return;
   if (cmd.emotion) emote(cmd.emotion, 3000);
-  updateLive("cli", card, true);
+  updateLive("cli", card, true, false, quiet);
 }
 
-function run(cmd: Command) {
+/** `quiet` : retenue par « Ne pas déranger » (seulement une carte vivante ou une barre). */
+function run(cmd: Command, quiet = false) {
   if (cmd.kind === "say") {
     const ms = say(cmd.text);
     if (cmd.emotion) emote(cmd.emotion, ms || 3000);
@@ -824,9 +825,9 @@ function run(cmd: Command) {
   } else if (cmd.kind === "progress") {
     // Barre de la ligne de commande : une carte vivante comme celles des plugins.
     const progress = { value: cmd.value, text: cmd.text ?? undefined, state: cmd.state };
-    updateLive("cli", { id: cmd.id, title: cmd.title, progress }, true);
+    updateLive("cli", { id: cmd.id, title: cmd.title, progress }, true, false, quiet);
   } else if (cmd.kind === "card") {
-    if (cmd.id) updateCliCard(cmd);
+    if (cmd.id) updateCliCard(cmd, quiet);
     else {
       // Carte d'information : ses boutons la ferment, sans réponse à renvoyer — sauf avec `--reply`.
       if (cmd.emotion) emote(cmd.emotion, cmd.seconds > 0 ? cmd.seconds * 1000 : 3000);
@@ -1104,6 +1105,13 @@ async function main() {
     updateClickThrough();
   });
   await listen<Command>("command", (e) => run(e.payload));
+  await listen<Command>("quiet_command", (e) => run(e.payload, true));
+  const showDnd = (on: boolean) => avatarEl.classList.toggle("dnd", on);
+  await listen<boolean>("dnd", (e) => {
+    showDnd(e.payload);
+    if (!e.payload) releaseHeld();
+  });
+  showDnd(await invoke<boolean>("dnd"));
   await listen<Avatar>("avatar", (e) => remount(e.payload));
   // Fin d'une barre de progression : content, ou triste si elle a échoué.
   initLive(
@@ -1141,8 +1149,8 @@ async function main() {
     const r = avatarEl.getBoundingClientRect();
     openMenu(r.top + r.height * 0.15);
   });
-  await listen<{ plugin: string; card: LiveCard; event: boolean; open: boolean }>("plugin_card", (e) =>
-    updateLive(e.payload.plugin, e.payload.card, e.payload.event, e.payload.open),
+  await listen<{ plugin: string; card: LiveCard; event: boolean; open: boolean; quiet: boolean }>("plugin_card", (e) =>
+    updateLive(e.payload.plugin, e.payload.card, e.payload.event, e.payload.open, e.payload.quiet),
   );
   await listen<{ plugin: string; card: InputCard }>("plugin_input", (e) => {
     const { plugin, card: c } = e.payload;

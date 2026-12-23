@@ -30,6 +30,8 @@
 # gravity: false           # true: small, it falls and lands on windows and the taskbar
 # walk: false              # in gravity mode, true: it walks around
 # teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
+# dnd_meetings: false      # true: “Do not disturb” by itself during meetings (Context plugin, `meeting`)
+# agent_urgent: true       # false: an agent cannot override “Do not disturb”
 # double_click: react      # double-click on the avatar: react (a reaction), or a menu item,
                            # to pick in Settings › Double-click
 # ffmpeg: C:/ffmpeg/bin    # to record the screen; absent: the one in the PATH

@@ -49,6 +49,8 @@ pub fn run(app: &Path, before: &[String]) {
     let text = text.trim_start_matches('\u{feff}');
     let Ok(event) = serde_json::from_str::<Value>(if text.trim().is_empty() { "{}" } else { text }) else { return };
     init_language();
+    // Qui parle, pour le résumé de « Ne pas déranger ».
+    let before = &[before, &["--source=Claude Code".to_string()]].concat();
     if event["hook_event_name"] == "PermissionRequest" {
         ask_permission(app, before, &event);
     } else if let Some(command) = reaction(&event) {

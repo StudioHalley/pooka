@@ -50,6 +50,8 @@ type Shown = {
   opened: boolean;
   /** Visible, dans la pile ou dans sa fenêtre. */
   visible: boolean;
+  /** Retenue par « Ne pas déranger » : elle attend la fin du mode pour se montrer. */
+  held: boolean;
   /** Montrée dans sa propre fenêtre : dans quel mode, et sous quel titre. */
   windowed: { mode: Placement; title: string; web: boolean } | null;
 };
@@ -133,8 +135,10 @@ function fades(key: string, s: Shown) {
   return !s.opened && placement(key, s) === "mini" && display(key, s) === "events";
 }
 
-/** `open` : la carte est ouverte depuis le menu du plugin (elle se montre quel que soit son mode). */
-export function updateLive(plugin: string, card: LiveCard, event: boolean, open = false) {
+/** `open` : la carte est ouverte depuis le menu du plugin (elle se montre quel que soit son mode).
+ *  `quiet` (« Ne pas déranger ») : à jour, mais elle ne se montre pas si elle ne l'est pas déjà ;
+ *  voir `releaseHeld`. */
+export function updateLive(plugin: string, card: LiveCard, event: boolean, open = false, quiet = false) {
   const key = `${plugin}/${card.id}`;
   let s = shown.get(key);
   if (card.remove) {
@@ -182,7 +186,7 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
     };
     const view = createView(hooks);
     zone.appendChild(view.el);
-    s = { plugin, card, view, hooks, timer: 0, state: "", dismissed: false, opened: false, visible: false, windowed: null };
+    s = { plugin, card, view, hooks, timer: 0, state: "", dismissed: false, opened: false, visible: false, held: false, windowed: null };
     shown.set(key, s);
   }
   s.card = card;
@@ -196,6 +200,11 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
   if (s.dismissed && (state ? state !== s.state : event || open)) s.dismissed = false;
   s.state = state ?? "";
   if (s.dismissed) return;
+  if (quiet && !s.visible) {
+    s.held = true;
+    if (state === "done") hide(key, s, true);
+    return;
+  }
   if (state) {
     show(key, s);
     clearTimeout(s.timer);
@@ -307,6 +316,7 @@ function dismiss(key: string, s: Shown) {
 /** Montre la carte à sa place : dans la pile, ou dans sa fenêtre (cards.rs la crée au besoin). */
 function show(key: string, s: Shown) {
   s.visible = true;
+  s.held = false;
   const mode = placement(key, s);
   if (mode === "mini") {
     if (s.windowed) {
@@ -375,6 +385,17 @@ function hide(key: string, s: Shown, remove: boolean) {
   }
   cap();
   changed();
+}
+
+/** Fin de « Ne pas déranger » : les cartes des agents, les barres en cours et les cartes toujours
+ *  affichées, retenues, se montrent. Les autres n'étaient qu'une annonce : elles sont au résumé. */
+export function releaseHeld() {
+  shown.forEach((s, key) => {
+    if (!s.held) return;
+    s.held = false;
+    if (!s.dismissed && (s.plugin === "cli" || s.card.progress || display(key, s) === "always")) show(key, s);
+  });
+  cap();
 }
 
 /** Le plugin s'est arrêté : ses cartes disparaissent. */

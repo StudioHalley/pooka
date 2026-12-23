@@ -454,7 +454,8 @@ impl Clock {
                 continue;
             }
             let flag = flag.unwrap_or_default();
-            self.out.push(("notifications/pooka/card", json!({ "card": card, "event": flag.event, "open": flag.open })));
+            // Ce qui sonne passe même en « Ne pas déranger ».
+            self.out.push(("notifications/pooka/card", json!({ "card": card, "event": flag.event, "open": flag.open, "urgent": flag.event && flag.open })));
             self.sent.insert(id, card);
         }
         let menu = self.menu();

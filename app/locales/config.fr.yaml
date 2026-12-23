@@ -30,6 +30,8 @@
 # gravity: false           # true : petit, il tombe et se pose sur les fenêtres et la barre
 # walk: false              # en mode gravité, true : il se promène
 # teleport: false          # en mode gravité, true : il saute sur la fenêtre mise au premier plan
+# dnd_meetings: false      # true : « Ne pas déranger » tout seul pendant les réunions (plugin Contexte, `meeting`)
+# agent_urgent: true       # false : un agent ne peut pas passer outre « Ne pas déranger »
 # double_click: react      # double-clic sur l'avatar : react (une réaction), ou un élément du menu,
                            # à choisir dans Réglages › Double-clic
 # ffmpeg: C:/ffmpeg/bin    # pour enregistrer l'écran ; absent : celui du PATH

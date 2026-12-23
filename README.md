@@ -77,6 +77,8 @@ animations: true         # false: the character stays still
 gravity: false           # true: small, it falls and lands on windows and the taskbar
 walk: false              # in gravity mode, true: it walks around
 teleport: false          # in gravity mode, true: it jumps onto the window brought to the front
+dnd_meetings: false      # true: “Do not disturb” by itself during meetings (Context plugin, `meeting`)
+agent_urgent: true       # false: an agent cannot override “Do not disturb”
 double_click: react      # or a menu item, picked in Settings › Double-click
 ffmpeg: C:/ffmpeg/bin    # to record the screen; absent: the one in the PATH
 
@@ -115,6 +117,8 @@ pooka-app card --id plan --check "Read"    # live card with steps: --check-done,
 pooka-app move top-right                   # move the character (a corner, center, cursor, or x,y; --screen n)
 pooka-app state                            # the avatar's state as JSON (character, emotions, screens, position)
 pooka-app character cat                    # change the character; pooka-app show / hide: show or hide the avatar
+pooka-app dnd 45m                          # “Do not disturb”: on, off, toggle, 45m, 2h
+pooka-app --urgent say "Fire"              # goes through “Do not disturb”
 pooka-app resize 200                       # resize it: largest side in pixels, or 150% of the current size
 pooka-mcp                                  # MCP server over stdio, for agents
 ```

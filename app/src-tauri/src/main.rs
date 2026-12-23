@@ -14,13 +14,14 @@ use std::time::Duration;
 use pooka_i18n::t;
 use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, Submenu};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 
 #[macro_use]
 mod relay;
 mod cards;
 mod chat;
+mod dnd;
 mod dragdrop;
 mod events;
 mod ffmpeg;
@@ -114,6 +115,10 @@ struct Config {
     double_click: Option<String>,
     /// ffmpeg (l'exécutable ou son dossier), pour les plugins ; absent : celui du PATH (voir `ffmpeg`).
     ffmpeg: Option<String>,
+    /// « Ne pas déranger » tout seul pendant les réunions (voir `dnd`) ; absente : non.
+    dnd_meetings: Option<bool>,
+    /// Un agent peut passer outre avec un message urgent ; absente : oui.
+    agent_urgent: Option<bool>,
 }
 
 #[derive(Deserialize, Default, Clone, PartialEq)]
@@ -169,6 +174,9 @@ struct Avatar {
 ///   Rust, pas la webview ;
 /// - `pooka-app character nom` : change de personnage, comme le menu « Personnage ». Exécutée par
 ///   Rust, pas la webview ;
+/// - `pooka-app dnd on|off|toggle|60m|2h` : « Ne pas déranger » (voir `dnd`). Exécutée par Rust ;
+/// - avant n'importe quelle commande, `--urgent` la montre même en « Ne pas déranger », et
+///   `--source=Nom` dit qui parle, pour le résumé : `pooka-app --source=Sauvegarde --urgent say …` ;
 /// - `pooka-app resize taille` : redimensionne l'avatar, `200` (plus grand côté, en pixels CSS) ou
 ///   `150%` (de la taille actuelle), dans les bornes de « Redimensionner », et retient la taille
 ///   pour ce personnage comme lui. Exécutée par Rust, pas la webview ;
@@ -239,6 +247,8 @@ enum Command {
     /// Cache la fenêtre de l'avatar ; `Show` la remontre.
     Hide,
     Show,
+    /// « Ne pas déranger » : `on`, `off`, `toggle`, ou une durée (`60m`, `2h`), voir `dnd`.
+    Dnd { state: String },
     Resize { size: f32, relative: bool },
     /// Change de personnage (profil de config.yaml), comme le menu « Personnage ». Un nom
     /// inconnu laisse l'avatar tel quel (il dit l'erreur).
@@ -342,7 +352,7 @@ impl Field {
 const ASK_SECONDS: f64 = 30.0;
 /// Délai par défaut d'une carte de saisie : le temps de taper.
 const INPUT_SECONDS: f64 = 120.0;
-const COMMANDS: [&str; 12] = ["say", "emote", "ask", "card", "move", "resize", "progress", "mood", "state", "show", "hide", "character"];
+const COMMANDS: [&str; 13] = ["dnd", "say", "emote", "ask", "card", "move", "resize", "progress", "mood", "state", "show", "hide", "character"];
 
 /// Taille de `resize` : en pixels (`200`) ou en pourcentage de la taille actuelle (`150%`, renvoie
 /// `true`). `None` si illisible ou pas plus grande que zéro.
@@ -410,6 +420,7 @@ fn parse_command(args: &[String]) -> Option<Command> {
         }
         "show" => rest.is_empty().then_some(Command::Show),
         "hide" => rest.is_empty().then_some(Command::Hide),
+        "dnd" => Some(Command::Dnd { state: rest.first().filter(|s| rest.len() == 1 && dnd::parse(s).is_some())?.clone() }),
         "character" => Some(Command::Profile { name: rest.first()?.clone() }),
         "resize" => parse_size(rest.first()?).map(|(size, relative)| Command::Resize { size, relative }),
         "progress" => {
@@ -854,6 +865,11 @@ fn run_command<R: Runtime>(app: &AppHandle<R>, cmd: Command) {
         }
         Command::Show => set_visible(app, true),
         Command::Hide => set_visible(app, false),
+        Command::Dnd { state } => {
+            if let Some(wanted) = dnd::parse(&state) {
+                dnd::set(app, wanted);
+            }
+        }
         Command::Profile { name } => switch_profile(app, &name),
         // Avatar caché : personne ne verrait la question. Réponse vide tout de suite, comme une
         // carte fermée, plutôt que de faire attendre l'appelant jusqu'au bout du délai.
@@ -1233,7 +1249,7 @@ const DOUBLE_CLICK_REACT: &str = "react";
 /// Un élément du menu peut-il servir au double-clic ? Ce qu'on lance (raccourcis, éléments des
 /// plugins, « Fais-moi parler », une expression, le Journal), pas ce qui règle Pooka ou le ferme.
 fn double_clickable(id: &str) -> bool {
-    ["user:", "plugin:", "face:"].iter().any(|p| id.starts_with(p)) || matches!(id, "say" | "debug")
+    ["user:", "plugin:", "face:", "dnd:"].iter().any(|p| id.starts_with(p)) || matches!(id, "say" | "debug")
 }
 
 /// Ids des actions du menu qui peuvent servir au double-clic.
@@ -1387,6 +1403,7 @@ fn state_json<R: Runtime>(app: &AppHandle<R>) -> serde_json::Value {
     }
     out.insert("characters".into(), serde_json::json!(characters().into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect::<Vec<_>>()));
     out.insert("visible".into(), serde_json::json!(visible));
+    out.insert("do_not_disturb".into(), app.state::<dnd::Dnd>().on().into());
     if let Some(window) = app.get_webview_window("avatar") {
         // Position de l'avatar (son coin haut gauche, pixels de l'écran) : il est centré dans la
         // fenêtre, qui déborde autour de lui.
@@ -2121,7 +2138,14 @@ fn menu_model<R: Runtime>(app: &AppHandle<R>) -> Vec<MenuEntry> {
     }
     let host = app.state::<Arc<plugins::Host>>();
     menu.extend(host.menu_items().into_iter().flat_map(|(plugin, items)| plugin_entries(&plugin, items)));
+    let (always, hour) = app.state::<dnd::Dnd>().checks();
+    let mut quiet = vec![MenuEntry::check("dnd:on", t!("dnd-on"), always), MenuEntry::check("dnd:hour", t!("dnd-hour"), hour)];
+    // Mis par une réunion : rien n'est coché, il faut pouvoir l'arrêter.
+    if app.state::<dnd::Dnd>().on() && !always && !hour {
+        quiet.push(MenuEntry::check("dnd:off", t!("dnd-meeting"), true));
+    }
     menu.extend([
+        MenuEntry::submenu(t!("menu-dnd"), quiet),
         MenuEntry::action("say", t!("menu-say")),
         MenuEntry::submenu(t!("menu-character"), characters().into_iter().map(|(id, label)| MenuEntry::check(format!("profile:{id}"), label, id == current)).collect()),
     ]);
@@ -2170,8 +2194,8 @@ fn native_items<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri:
 }
 
 /// Menu natif du systray, tiré de `menu_model`.
-fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let items = native_items(app, &menu_model(app))?;
+fn build_menu<R: Runtime>(app: &AppHandle<R>, model: &[MenuEntry]) -> tauri::Result<Menu<R>> {
+    let items = native_items(app, model)?;
     let refs: Vec<&dyn IsMenuItem<R>> = items.iter().map(|i| i.as_ref()).collect();
     Menu::with_items(app, &refs)
 }
@@ -2195,6 +2219,7 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         }
         "update" => update::check_now(app),
         "debug" => events::show(app),
+        id if id.starts_with("dnd:") => dnd::choose(app, &id["dnd:".len()..]),
         id if id.starts_with("profile:") => switch_profile(app, &id["profile:".len()..]),
         id if id.starts_with("dblclick:") => set_double_click(app, &id["dblclick:".len()..]),
         id if id.starts_with("user:") => usermenu::run(app, &id["user:".len()..]),
@@ -2314,10 +2339,43 @@ fn ask_autostart<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
-/// Le menu du systray garde ses cases à jour.
+/// Le menu du systray a changé. Le refaire coûte cher (plus d'une demi-seconde sur le fil principal
+/// avec 500 éléments, l'avatar figé pendant ce temps) et ne sert que si on y va : il est refait au
+/// survol de son icône (`renew_tray`). Une fois aussi après le lancement, quand les plugins ont donné
+/// leurs éléments, pour qui l'ouvre au clavier. Linux ne signale pas le survol : tout de suite.
 fn refresh_tray<R: Runtime>(app: &AppHandle<R>) {
-    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), build_menu(app)) {
-        let _ = tray.set_menu(Some(menu));
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    if ASKED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(TRAY_SETTLE);
+        if cfg!(target_os = "linux") {
+            ASKED.store(false, Ordering::Relaxed);
+        }
+        // Sur le fil principal : d'un autre, chaque élément du menu y ferait un aller-retour.
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || renew_tray(&handle));
+    });
+}
+
+/// Le temps que les plugins donnent leurs menus, au lancement ; ailleurs que sous Linux, seul le
+/// premier appel de `refresh_tray` compte.
+const TRAY_SETTLE: Duration = if cfg!(target_os = "linux") { Duration::from_millis(200) } else { Duration::from_secs(8) };
+
+/// Refait le menu du systray s'il a changé depuis la dernière fois. Sur le fil principal.
+fn renew_tray<R: Runtime>(app: &AppHandle<R>) {
+    static SHOWN: Mutex<String> = Mutex::new(String::new());
+    let model = menu_model(app);
+    let text = serde_json::to_string(&model).unwrap_or_default();
+    if *SHOWN.lock().unwrap() == text {
+        return;
+    }
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), build_menu(app, &model)) {
+        if tray.set_menu(Some(menu)).is_ok() {
+            *SHOWN.lock().unwrap() = text;
+        }
     }
 }
 
@@ -2365,10 +2423,15 @@ fn main() {
     let (profile, loaded) = initial_avatar();
     // Une commande de lancement exécutée par Rust (`move`, `resize`, `state`, `show`/`hide`,
     // `character`) attend la fenêtre ; les autres, la webview.
+    let config = load_config().unwrap_or_default();
+    let quiet = dnd::restore(config.dnd_meetings.unwrap_or(false), config.agent_urgent.unwrap_or(true));
+    let origin = dnd::Origin::of_args(&args);
     let (native, pending) = match parse_command(&args) {
-        Some(cmd @ (Command::Move { .. } | Command::Resize { .. } | Command::State { .. } | Command::Show | Command::Hide | Command::Profile { .. })) => {
+        Some(cmd @ (Command::Move { .. } | Command::Resize { .. } | Command::State { .. } | Command::Show | Command::Hide | Command::Dnd { .. } | Command::Profile { .. })) => {
             (Some(cmd), None)
         }
+        // Retenue par « Ne pas déranger », gardé de la dernière fois : `receive` s'en charge.
+        Some(cmd) if quiet.holds(&cmd, &origin) => (Some(cmd), None),
         cmd => (None, cmd),
     };
     let follow = loaded.as_ref().map_or(true, |a| a.follow);
@@ -2384,7 +2447,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(cmd) = parse_command(&args) {
-                run_command(app, cmd);
+                dnd::receive(app, cmd, &dnd::Origin::of_args(&args));
             } else if args.len() <= 1 {
                 // Relancé à la main : on cherche l'avatar.
                 set_visible(app, true);
@@ -2394,6 +2457,7 @@ fn main() {
         .manage(Current(Mutex::new(profile.clone())))
         .manage(Follow(AtomicBool::new(follow)))
         .manage(Visible(AtomicBool::new(true)))
+        .manage(quiet)
         .manage(Pending(std::sync::Mutex::new(pending)))
         .manage(MenuFocus(Mutex::new(0)))
         .manage(terminal::Output::default())
@@ -2416,6 +2480,7 @@ fn main() {
             preview_profile,
             locale,
             animations,
+            dnd::dnd,
             gravity::gravity,
             gravity::gravity_hold,
             dragdrop::avatar_drop,
@@ -2489,8 +2554,13 @@ fn main() {
                 ask_autostart(app.handle().clone());
             }
             update::start(app.handle());
-            let menu = build_menu(app.handle())?;
-            let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip(format!("pooka – {}", character_label(&profile))).menu(&menu);
+            let menu = build_menu(app.handle(), &menu_model(app.handle()))?;
+            let mut tray = TrayIconBuilder::with_id(TRAY_ID).tooltip(format!("pooka – {}", character_label(&profile))).menu(&menu).on_tray_icon_event(|tray, event| {
+                // L'icône est survolée : son menu va peut-être s'ouvrir.
+                if matches!(event, TrayIconEvent::Enter { .. }) {
+                    renew_tray(tray.app_handle());
+                }
+            });
             // macOS : une image modèle (silhouette de Pooka, `icons/tray-template.png`), que la barre
             // des menus peint en noir ou en blanc selon le thème, comme ses autres icônes.
             #[cfg(target_os = "macos")]
@@ -2510,6 +2580,7 @@ fn main() {
                 watch_cursor(window);
             }
             gravity::start(app.handle());
+            dnd::watch(app.handle());
             let wanted = load_config().ok().and_then(|c| c.hotkey).unwrap_or_else(|| DEFAULT_HOTKEY.into());
             if let Err(e) = register_hotkey(app.handle(), &wanted) {
                 // La webview n'écoute pas encore : le message attend avec la commande de lancement.
@@ -2520,7 +2591,7 @@ fn main() {
                 }
             }
             if let Some(cmd) = native {
-                run_command(app.handle(), cmd);
+                dnd::receive(app.handle(), cmd, &origin);
             }
             // Une config illisible a déjà été signalée par l'avatar : on lance alors sans plugin
             // (ils démarrent quand elle est corrigée, voir `settings::watch`).

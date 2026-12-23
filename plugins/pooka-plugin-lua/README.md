@@ -80,6 +80,7 @@ Les événements qu'on peut écouter :
 | `avatar.landed` | Pooka | `{ on, fall }` : mode gravité, posé sur la barre des tâches (`on = "taskbar"`) ou une fenêtre (`"window"`) après une chute de `fall` pixels |
 | `avatar.mood` | Pooka | `{ mood, previous }` : son expression a changé (pas les clignements) |
 | `avatar.say` | Pooka | `{ text, emotion }` : une bulle |
+| `avatar.dnd` | Pooka | `{ on }` : « Ne pas déranger » commence ou finit |
 | `avatar.drop` | Pooka | des fichiers déposés sur le personnage |
 | `window.focus` | plugin Contexte | `{ app, path, title?, window, … }` : la fenêtre passée au premier plan |
 | `window.title` | plugin Contexte | `{ app, window, title }` : son titre a changé (réglage `titles`) |
@@ -104,7 +105,8 @@ savoir quoi écouter.
 
 | Fonction | Ce qu'elle fait |
 |---|---|
-| `avatar.say(texte, émotion?)` | une bulle, avec une expression facultative |
+| `avatar.say(texte, émotion?, options?)` | une bulle, avec une expression facultative ; `{ urgent = true }` : même en « Ne pas déranger » |
+| `avatar.dnd(état)` | « Ne pas déranger » : `true`, `false`, `"toggle"`, ou une durée (`"45m"`, `"2h"`) |
 | `avatar.emote(émotion, secondes?)` | une expression passagère (2 s par défaut) |
 | `avatar.mood(nom_ou_valeurs, options?)` | humeur de fond : `avatar.mood("happy")`, `avatar.mood({ smile = 0.8, ear = -10 })` ; options `{ talking = true, seconds = 5 }` |
 | `avatar.move(où)` | `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`, `"center"`, ou `"x,y"` |

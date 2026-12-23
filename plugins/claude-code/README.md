@@ -39,6 +39,7 @@ lui-même.
 | `show_card` | carte d'information (titre, texte, étapes à cocher, boutons qui la ferment). Avec un `id`, c'est une carte vivante, qui reste jusqu'à ce qu'`update_card` la retire ou qu'on la ferme ; ses boutons peuvent être rapportés par `card_result` |
 | `update_card` | met à jour sur place la carte vivante du même `id` : seuls les champs donnés changent (titre, texte, étapes à cocher, boutons ; de nouveaux boutons repartent à zéro, une liste vide retire les étapes ou les boutons) ; une carte que l'utilisateur a fermée le reste, sauf avec de nouveaux boutons ; `remove: true` la ferme |
 | `card_result` | attend qu'on clique un bouton d'une carte vivante (`id`) et renvoie son libellé ; une seule réponse : le clic, ou la fermeture de la carte sans choix (« pas de réponse »), ou le délai écoulé (`timeout_seconds`, 60 s par défaut) |
+| `urgent` (`say`, `show_card`, `update_card`, `ask`) | passe même en « Ne pas déranger », si le réglage `agent_urgent` le permet ; sans lui, bulles et cartes vont au résumé, et `ask` répond aussitôt que l'utilisateur ne veut pas être dérangé |
 | `ask` | question à choix sur une carte ; renvoie le choix de l'utilisateur |
 | `move` | déplace l'avatar : coin, centre, `cursor` (juste au-dessus de la souris), ou position en pixels ; `screen` : numéro d'écran (celui de `get_state`), sinon celui où il est |
 | `resize` | redimensionne l'avatar : taille en pixels (`size`), ou pourcentage de l'actuelle (`percent`) ; retenue pour ce personnage, comme par « Redimensionner » |

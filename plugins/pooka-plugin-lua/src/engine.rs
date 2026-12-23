@@ -397,8 +397,24 @@ impl Engine {
         let avatar = lua.create_table()?;
         avatar.set(
             "say",
-            lua.create_function(|lua, (text, emotion): (String, Option<String>)| {
-                declared(lua).command(json!({ "kind": "say", "text": text, "emotion": emotion }));
+            lua.create_function(|lua, (text, emotion, options): (String, Option<String>, Option<mlua::Table>)| {
+                let mut command = json!({ "kind": "say", "text": text, "emotion": emotion });
+                // Passe même en « Ne pas déranger ».
+                if options.map_or(Ok(None), |o| o.get::<Option<bool>>("urgent"))?.unwrap_or(false) {
+                    command["urgent"] = true.into();
+                }
+                declared(lua).command(command);
+                Ok(())
+            })?,
+        )?;
+        avatar.set(
+            "dnd",
+            lua.create_function(|lua, state: mlua::Value| {
+                let state = match state {
+                    mlua::Value::Boolean(on) => if on { "on" } else { "off" }.to_string(),
+                    other => other.to_string()?,
+                };
+                declared(lua).command(json!({ "kind": "dnd", "state": state }));
                 Ok(())
             })?,
         )?;

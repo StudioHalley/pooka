@@ -169,6 +169,8 @@ fn core() -> Schema {
                 default: Some(super::ffmpeg::in_path().map_or_else(|| t!("ffmpeg-missing"), |p| p.display().to_string()).into()),
                 ..Default::default()
             },
+            Setting { key: "dnd_meetings".into(), label: t!("setting-dnd-meetings"), kind: "bool".into(), default: Some(false.into()), ..Default::default() },
+            Setting { key: "agent_urgent".into(), label: t!("setting-agent-urgent"), kind: "bool".into(), default: Some(true.into()), ..Default::default() },
             Setting { key: "gravity".into(), label: t!("setting-gravity"), kind: "bool".into(), default: Some(false.into()), ..Default::default() },
         ]
         .into_iter()
@@ -190,7 +192,7 @@ fn values(config: Option<&Config>, owner: &str) -> Map<String, Value> {
                 values.insert(key.into(), value.clone().into());
             }
         }
-        for (key, value) in [("animations", config.animations), ("gravity", config.gravity), ("walk", config.walk), ("teleport", config.teleport)] {
+        for (key, value) in [("animations", config.animations), ("gravity", config.gravity), ("walk", config.walk), ("teleport", config.teleport), ("dnd_meetings", config.dnd_meetings), ("agent_urgent", config.agent_urgent)] {
             if let Some(on) = value {
                 values.insert(key.into(), on.into());
             }
@@ -346,7 +348,7 @@ fn plugins_menu(config: Option<&Config>, schemas: &[(String, Schema)]) -> MenuEn
 /// Nom d'un plugin à l'écran : `plugin-label-<nom>` pour ceux du dépôt de Pooka, sinon le `label`
 /// qu'il a déclaré avec ses réglages (un plugin d'un autre dépôt, s'il a tourné depuis le
 /// lancement), sinon son nom.
-fn plugin_label(name: &str, schemas: &[(String, Schema)]) -> String {
+pub fn plugin_label(name: &str, schemas: &[(String, Schema)]) -> String {
     let key = format!("plugin-label-{name}");
     let label = t!(&key);
     if label != key {
@@ -709,7 +711,8 @@ struct Applied {
 
 impl Applied {
     fn apply<R: Runtime>(&mut self, app: &AppHandle<R>, config: Config) {
-        let Config { plugins, hotkey, profiles, language, animations, gravity, walk, teleport, ffmpeg, .. } = config;
+        let Config { plugins, hotkey, profiles, language, animations, gravity, walk, teleport, ffmpeg, dnd_meetings, agent_urgent, .. } = config;
+        super::dnd::configure(app, dnd_meetings.unwrap_or(false), agent_urgent.unwrap_or(true));
         let animations = animations.unwrap_or(true);
         if animations != self.animations {
             let _ = app.emit("animations", animations);

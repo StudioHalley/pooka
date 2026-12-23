@@ -861,6 +861,9 @@ fn push_messages(n: &Value, card: &str) -> Vec<(&'static str, Value)> {
         })
         .collect();
     let progress = progress_of(data);
+    // Notification critique, comme pour les applis compagnon (iOS : `interruption-level` ; `urgent`
+    // directement) : elle passe même en « Ne pas déranger ».
+    let urgent = data["urgent"] == true || data["push"]["interruption-level"] == "critical";
     let silent = message.is_empty() || message.starts_with("command_");
     let mut said = false;
     if !silent {
@@ -871,9 +874,9 @@ fn push_messages(n: &Value, card: &str) -> Vec<(&'static str, Value)> {
             if let Some(p) = progress {
                 c["progress"] = p;
             }
-            out.push(("notifications/pooka/card", json!({ "card": c, "event": true, "open": sticky })));
+            out.push(("notifications/pooka/card", json!({ "card": c, "event": true, "open": sticky, "urgent": urgent })));
         } else {
-            out.push(command(json!({ "kind": "say", "text": message, "emotion": emotion })));
+            out.push(command(json!({ "kind": "say", "text": message, "emotion": emotion, "urgent": urgent })));
             said = true;
         }
     }
@@ -1479,7 +1482,11 @@ mod tests {
         let kinds = |n: Value| push_messages(&n, "notify:1").into_iter().map(|(m, p)| if m.ends_with("card") { json!("card") } else { p["kind"].clone() }).collect::<Vec<_>>();
         // Une bulle, avec son expression.
         let say = push_messages(&json!({ "message": "La laveuse a fini.", "data": { "emotion": "happy" } }), "notify:1");
-        assert_eq!(say, [("notifications/pooka/command", json!({ "kind": "say", "text": "La laveuse a fini.", "emotion": "happy" }))]);
+        assert_eq!(say, [("notifications/pooka/command", json!({ "kind": "say", "text": "La laveuse a fini.", "emotion": "happy", "urgent": false }))]);
+        // Critique, ou `urgent` : passe en « Ne pas déranger ».
+        for data in [json!({ "urgent": true }), json!({ "push": { "interruption-level": "critical" } })] {
+            assert_eq!(push_messages(&json!({ "message": "Fuite d'eau", "data": data }), "n")[0].1["urgent"], true);
+        }
         // Taille, puis place, puis la bulle.
         assert_eq!(kinds(json!({ "message": "Coucou", "data": { "move": "bottom-right", "resize": "150%" } })), ["resize", "move", "say"]);
         // Sans message (ou une commande Android) : seulement data.
