@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "pooka-app"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "arboard",
  "base64 0.22.1",
