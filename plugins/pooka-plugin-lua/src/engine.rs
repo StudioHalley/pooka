@@ -113,6 +113,20 @@ impl Schedule {
     }
 }
 
+/// Une carte montrée par un script (`card.show`) : sa dernière version, et ce que ses boutons et
+/// curseurs appellent, par id d'action.
+struct Card {
+    json: Value,
+    actions: HashMap<String, Action>,
+}
+
+#[derive(Clone)]
+struct Action {
+    callback: Option<Callback>,
+    /// La carte se ferme avec ce bouton.
+    close: bool,
+}
+
 /// Ce que les scripts ont déclaré, rangé dans l'état Lua (`app_data`).
 #[derive(Default)]
 struct Declared {
@@ -128,6 +142,14 @@ struct Declared {
     last: HashMap<String, Value>,
     /// Barres de progression en cours : titre et dernière valeur, pour `progress.done` et `fail`.
     bars: HashMap<String, (String, Option<f64>)>,
+    cards: HashMap<String, Card>,
+    /// Questions posées (`avatar.ask`), en attente de réponse.
+    questions: HashMap<String, Callback>,
+    /// Numéro des cartes sans id et des questions.
+    next_card: u64,
+    /// L'utilisateur vient de choisir un élément ou d'appuyer sur une touche : une question posée
+    /// maintenant peut prendre le clavier.
+    chosen: bool,
     outbox: Vec<(String, Value)>,
 }
 
@@ -138,6 +160,18 @@ impl Declared {
 
     fn notify(&mut self, method: &str, params: Value) {
         self.outbox.push((method.to_string(), params));
+    }
+
+    /// Un id neuf, même après un rechargement (la réponse à une question d'avant se perd).
+    fn new_id(&mut self, prefix: &str) -> String {
+        self.next_card += 1;
+        format!("{prefix}-{}-{}", now_ms(), self.next_card)
+    }
+
+    fn remove_card(&mut self, id: &str) {
+        if self.cards.remove(id).is_some() {
+            self.notify("notifications/pooka/card", json!({ "card": { "id": id, "remove": true } }));
+        }
     }
 
     fn command(&mut self, command: Value) {
@@ -250,6 +284,8 @@ impl Engine {
     /// Appelle une fonction gardée, avec la limite de calcul ; une erreur est rangée dans `errors`.
     fn call<A: mlua::IntoLuaMulti>(&mut self, script: &str, func: Function, args: A) {
         self.deadline.set(Instant::now() + LIMIT);
+        // Une fonction donnée pendant cet appel (minuterie, bouton) est de ce script-là.
+        self.with(|d| d.loading = script.to_string());
         if let Err(e) = func.call::<()>(args) {
             let message = short_error(&e);
             // L'erreur dit déjà le fichier quand elle vient du script lui-même.
@@ -288,8 +324,44 @@ impl Engine {
             }
         });
         let Some(c) = found else { return false };
+        self.with(|d| d.chosen = true);
         self.call(&c.script, c.func, ());
+        self.with(|d| d.chosen = false);
         true
+    }
+
+    /// Bouton cliqué ou curseur relâché (`value`) d'une carte d'un script.
+    pub fn action(&mut self, card: &str, action: &str, value: Value) {
+        let Some(found) = self.with(|d| d.cards.get(card).and_then(|c| c.actions.get(action)).cloned()) else { return };
+        // Fermée d'abord : la fonction peut la montrer de nouveau.
+        if found.close {
+            self.with(|d| d.remove_card(card));
+        }
+        let Some(c) = found.callback else { return };
+        let Ok(value) = to_lua(&self.lua, &value) else { return };
+        self.with(|d| d.chosen = true);
+        self.call(&c.script, c.func, value);
+        self.with(|d| d.chosen = false);
+    }
+
+    /// Réponse à une question (`null` : fermée, délai écoulé, ou personne pour répondre).
+    pub fn answer(&mut self, id: &str, value: Value) {
+        let Some(c) = self.with(|d| d.questions.remove(id)) else { return };
+        let answered = !value.is_null();
+        let Ok(value) = to_lua(&self.lua, &value) else { return };
+        self.with(|d| d.chosen = answered);
+        self.call(&c.script, c.func, value);
+        self.with(|d| d.chosen = false);
+    }
+
+    /// Avant un rechargement : les cartes des scripts s'en vont, plus personne ne répondrait à
+    /// leurs boutons.
+    pub fn close(&mut self) {
+        self.with(|d| {
+            for id in d.cards.keys().cloned().collect::<Vec<_>>() {
+                d.remove_card(&id);
+            }
+        });
     }
 
     /// Lance les minuteries échues ; renvoie le délai jusqu'à la prochaine.
@@ -505,7 +577,20 @@ impl Engine {
         };
         let ask = query.clone();
         avatar.set("state", lua.create_function(move |lua, ()| to_lua(lua, &ask(lua, "pooka/state", json!({}))?))?)?;
+        avatar.set("ask", lua.create_function(ask_user)?)?;
         g.set("avatar", avatar)?;
+
+        let card = lua.create_table()?;
+        card.set("show", lua.create_function(card_show)?)?;
+        card.set("update", lua.create_function(card_update)?)?;
+        card.set(
+            "remove",
+            lua.create_function(|lua, id: String| {
+                declared(lua).remove_card(&id);
+                Ok(())
+            })?,
+        )?;
+        g.set("card", card)?;
 
         let menu = lua.create_table()?;
         menu.set(
@@ -678,6 +763,171 @@ impl Engine {
         g.set("json", json_table)?;
         Ok(())
     }
+}
+
+/// Champs d'une carte pris tels quels (voir `notifications/pooka/card` dans PLUGINS.md).
+const CARD_FIELDS: [&str; 8] = ["title", "subtitle", "body", "checklist", "stats", "image", "progress", "web"];
+/// Champs qui portent des fonctions, et ceux qui disent comment la montrer.
+const CARD_PARTS: [&str; 4] = ["buttons", "sliders", "menu", "on_close"];
+const CARD_OPTIONS: [&str; 3] = ["id", "keep", "urgent"];
+/// Champs d'une question, à part `title`, `body`, `buttons` et ses options.
+const FIELD_KEYS: [&str; 9] = ["type", "value", "options", "min", "max", "step", "placeholder", "optional", "format"];
+const ASK_OPTIONS: [&str; 7] = ["title", "body", "buttons", "submit", "seconds", "focus", "urgent"];
+/// Une question sans réponse se ferme après ce délai (`seconds`).
+const ASK_SECONDS: f64 = 120.0;
+
+/// Une clé inconnue est une faute de frappe : on la dit plutôt que de l'ignorer.
+fn check_keys(function: &str, table: &Table, known: &[&[&str]]) -> mlua::Result<()> {
+    for pair in table.pairs::<LuaValue, LuaValue>() {
+        let key = pair?.0.to_string()?;
+        if !known.iter().any(|keys| keys.contains(&key.as_str())) {
+            return Err(mlua::Error::RuntimeError(t!("error-key", function = function, key = key.as_str())));
+        }
+    }
+    Ok(())
+}
+
+/// Remplit `card` et `actions` avec les champs présents dans `table`.
+fn fill_card(lua: &Lua, table: &Table, card: &mut Card) -> mlua::Result<()> {
+    for key in CARD_FIELDS {
+        match table.get::<LuaValue>(key)? {
+            LuaValue::Nil => {}
+            // `{}` est une liste vide, pas un objet.
+            LuaValue::Table(t) if t.is_empty() => card.json[key] = if matches!(key, "progress" | "web") { json!({}) } else { json!([]) },
+            value => card.json[key] = lua.from_value(value)?,
+        }
+    }
+    // (champ Lua, champ de la carte, préfixe des ids)
+    for (key, target, prefix) in [("buttons", "actions", "button"), ("sliders", "sliders", "slider"), ("menu", "menu", "menu")] {
+        let Some(items) = table.get::<Option<Table>>(key)? else { continue };
+        // `on_close` met `close` dans le menu : il reste quand le menu change.
+        let mut list: Vec<Value> = card.json[target].as_array().into_iter().flatten().filter(|i| i["id"] == "close").cloned().collect();
+        card.actions.retain(|id, _| !id.starts_with(&format!("{prefix}:")));
+        for (i, item) in items.sequence_values::<LuaValue>().enumerate() {
+            let id = format!("{prefix}:{}", i + 1);
+            let (mut json, func, close) = match item? {
+                LuaValue::Table(item) => {
+                    // `{ "Libellé", fonction }`, ou les mêmes par leur nom.
+                    let mut json = serde_json::Map::new();
+                    for pair in item.pairs::<LuaValue, LuaValue>() {
+                        let (k, v) = pair?;
+                        if let LuaValue::String(k) = k {
+                            let k = k.to_str()?.to_string();
+                            if !matches!(k.as_str(), "fn" | "close" | "id") {
+                                json.insert(k, lua.from_value(v)?);
+                            }
+                        }
+                    }
+                    if let Some(label) = item.get::<Option<String>>(1)? {
+                        json.insert("label".into(), label.into());
+                    }
+                    let func = item.get::<Option<Function>>("fn")?.map_or_else(|| item.get::<Option<Function>>(2), |f| Ok(Some(f)))?;
+                    (Value::Object(json), func, item.get::<Option<bool>>("close")?)
+                }
+                LuaValue::String(label) => (json!({ "label": label.to_str()?.to_string() }), None, None),
+                _ => return Err(mlua::Error::RuntimeError(t!("error-card-item", field = key))),
+            };
+            if key != "sliders" && !json["label"].is_string() {
+                return Err(mlua::Error::RuntimeError(t!("error-card-item", field = key)));
+            }
+            json["id"] = id.clone().into();
+            if key == "sliders" && json["value"].is_null() {
+                json["value"] = json["min"].as_f64().unwrap_or(0.0).into();
+            }
+            // Un bouton sans fonction sert à fermer la carte.
+            let close = close.unwrap_or(func.is_none() && key != "sliders");
+            let callback = func.map(|f| declared(lua).callback(f)).transpose()?;
+            card.actions.insert(id, Action { callback, close });
+            list.push(json);
+        }
+        card.json[target] = list.into();
+    }
+    if let Some(func) = table.get::<Option<Function>>("on_close")? {
+        let callback = Some(declared(lua).callback(func)?);
+        if card.actions.insert("close".into(), Action { callback, close: true }).is_none() {
+            let mut menu = card.json["menu"].as_array().cloned().unwrap_or_default();
+            menu.push(json!({ "id": "close", "label": t!("card-close") }));
+            card.json["menu"] = menu.into();
+        }
+    }
+    Ok(())
+}
+
+/// `card.show(carte)` : la montre (ou remplace celle du même `id`), et renvoie son id.
+fn card_show(lua: &Lua, table: Table) -> mlua::Result<String> {
+    check_keys("card.show", &table, &[&CARD_FIELDS, &CARD_PARTS, &CARD_OPTIONS])?;
+    let id = match table.get::<Option<String>>("id")? {
+        Some(id) => id,
+        None => declared(lua).new_id("card"),
+    };
+    let mut card = Card { json: json!({ "id": id }), actions: HashMap::new() };
+    fill_card(lua, &table, &mut card)?;
+    // Quelque chose à cliquer : elle attend qu'on la ferme ; sinon elle s'efface après un moment.
+    let keep = table.get::<Option<bool>>("keep")?.unwrap_or(!card.actions.is_empty());
+    let urgent = table.get::<Option<bool>>("urgent")?.unwrap_or(false);
+    let mut d = declared(lua);
+    d.notify("notifications/pooka/card", json!({ "card": card.json, "event": true, "open": keep, "urgent": urgent }));
+    d.cards.insert(id.clone(), card);
+    Ok(id)
+}
+
+/// `card.update(id, champs)` : change ces champs-là, sans rouvrir une carte fermée. Renvoie `false`
+/// si la carte n'est plus là.
+fn card_update(lua: &Lua, (id, table): (String, Table)) -> mlua::Result<bool> {
+    check_keys("card.update", &table, &[&CARD_FIELDS, &CARD_PARTS])?;
+    // Hors de l'état le temps de lire la table (`fill_card` en a besoin).
+    let Some(mut card) = declared(lua).cards.remove(&id) else { return Ok(false) };
+    let result = fill_card(lua, &table, &mut card);
+    let mut d = declared(lua);
+    if result.is_ok() {
+        d.notify("notifications/pooka/card", json!({ "card": card.json }));
+    }
+    d.cards.insert(id, card);
+    result.map(|()| true)
+}
+
+/// `avatar.ask(question, fn)` : `fn(réponse)`, `nil` sans réponse.
+fn ask_user(lua: &Lua, (question, func): (LuaValue, Function)) -> mlua::Result<()> {
+    let table = match question {
+        LuaValue::Table(table) => table,
+        LuaValue::String(title) => {
+            let table = lua.create_table()?;
+            table.set("title", title)?;
+            table
+        }
+        _ => return Err(mlua::Error::RuntimeError(t!("error-ask-arg"))),
+    };
+    check_keys("avatar.ask", &table, &[&FIELD_KEYS, &ASK_OPTIONS])?;
+    let mut d = declared(lua);
+    let mut card = json!({ "id": d.new_id("ask"), "seconds": ASK_SECONDS, "focus": d.chosen });
+    drop(d);
+    for key in ["title", "body", "submit", "seconds", "focus", "urgent"] {
+        match table.get::<LuaValue>(key)? {
+            LuaValue::Nil => {}
+            value => card[key] = lua.from_value(value)?,
+        }
+    }
+    if let Some(buttons) = table.get::<Option<Vec<String>>>("buttons")? {
+        card["choices"] = buttons.into();
+    } else {
+        let mut field = json!({ "type": if table.contains_key("options")? { "choice" } else { "text" } });
+        for key in FIELD_KEYS {
+            match table.get::<LuaValue>(key)? {
+                LuaValue::Nil => {}
+                value => field[key] = lua.from_value(value)?,
+            }
+        }
+        let kind = field["type"].as_str().unwrap_or_default();
+        if !["text", "number", "secret", "choice", "bool", "range"].contains(&kind) {
+            return Err(mlua::Error::RuntimeError(t!("error-ask-type", kind = kind)));
+        }
+        card["field"] = field;
+    }
+    let mut d = declared(lua);
+    let callback = d.callback(func)?;
+    d.questions.insert(card["id"].as_str().unwrap_or_default().to_string(), callback);
+    d.notify("notifications/pooka/input", card);
+    Ok(())
 }
 
 /// L'état des déclarations, depuis une fonction de l'API.

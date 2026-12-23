@@ -119,6 +119,55 @@ savoir quoi écouter.
 `love`, `dizzy`… (celles de la commande `pooka emote`). Valeurs de `mood` : celles de la commande
 `pooka mood` (voir « L'humeur de fond » dans [PLUGINS.md](../../PLUGINS.md)).
 
+### Questions
+
+`avatar.ask(question, fn)` montre une question, et appelle `fn(réponse)` ; `nil` si on la ferme, si le
+délai passe, en « Ne pas déranger » ou si le personnage est caché. Le script continue sans attendre :
+ce qui dépend de la réponse va dans `fn`. `question` : un texte (réponse libre), ou une table :
+
+| Champ | Ce qu'il fait |
+|---|---|
+| `title`, `body` | la question, et un texte dessous |
+| `buttons` | des boutons, `{ "Oui", "Non" }` : la réponse est le libellé cliqué |
+| `type` | sans `buttons`, ce qu'on saisit : `"text"` (par défaut), `"number"`, `"secret"`, `"bool"`, `"choice"`, `"range"` (deux curseurs : `{ début, fin }`) |
+| `options` | la liste de `choice` : `{ "Bureau", { value = "s", label = "Salon" } }` |
+| `value`, `min`, `max`, `step`, `placeholder`, `optional`, `format` | valeur de départ, bornes, pas, exemple grisé, vide permis, `"time"` pour des durées en secondes |
+| `submit` | le libellé du bouton qui valide |
+| `seconds` | délai avant de se fermer (120 ; 0 : jamais) |
+| `focus` | prend le clavier tout de suite ; par défaut, seulement après un choix au menu, une touche ou un bouton |
+| `urgent` | même en « Ne pas déranger » |
+
+Une seule question à la fois : une nouvelle ferme la précédente.
+
+### Cartes
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| `card.show(carte)` | montre une carte près du personnage, ou remplace celle du même `id` ; renvoie son `id` |
+| `card.update(id, champs)` | change seulement ces champs, sans rouvrir une carte fermée ; `false` si elle n'existe plus |
+| `card.remove(id)` | la retire |
+
+| Champ | Ce qu'il montre |
+|---|---|
+| `id` | son nom, pour la mettre à jour (sinon, celui que renvoie `card.show`) |
+| `title`, `subtitle`, `body` | ses textes |
+| `buttons` | `{ "Libellé", fonction }` chacun, ou `{ label = …, icon = "copy", close = true, fn = … }`. `close` ferme la carte ; un simple `"Libellé"` ne fait que ça |
+| `sliders` | des curseurs : `{ label = "☀", value = 40, min = 0, max = 100, step = 1, unit = "%", fn = function(v) … end }` |
+| `checklist` | des étapes : `{ { text = "Lire", done = true }, { text = "Écrire" } }` |
+| `stats` | des valeurs en gros : `{ { value = "21°", label = "Salon" } }` |
+| `progress` | une barre : `{ value = 0.4, text = "4 / 10" }` |
+| `image`, `web` | une image (adresse `https:` ou `data:`), une page web (`{ url = …, height = 200 }`) |
+| `menu` | des éléments dans son engrenage, écrits comme `buttons` |
+| `on_close` | une fonction appelée quand on la ferme par son × |
+| `keep` | elle reste jusqu'à ce qu'on la ferme ; par défaut, seulement si elle a quelque chose à cliquer. Sinon, elle s'efface après 8 s |
+| `urgent` | même en « Ne pas déranger » |
+
+En « Ne pas déranger », une carte à garder (`keep`) attend et se montre à la fin ; une autre est
+seulement citée dans le résumé.
+
+Un champ inconnu est une erreur (une faute de frappe se voit). Recharger les scripts retire leurs
+cartes.
+
 ### Menu, touches, minuteries
 
 | Fonction | Ce qu'elle fait |
@@ -213,6 +262,24 @@ end)
 on("meeting.end", function()
   avatar.dnd(false)
   menu.choose("Garder éveillé/Non")
+end)
+
+-- Un minuteur dont on choisit la durée.
+menu.add("Rappelle-moi…", function()
+  avatar.ask({ title = "Te rappeler quoi ?", placeholder = "Sortir le pain" }, function(what)
+    if not what then return end
+    avatar.ask({ title = "Dans combien de minutes ?", type = "number", value = 10, min = 1 }, function(minutes)
+      if not minutes then return end
+      timer.after(minutes * 60, function()
+        card.show({ title = what, urgent = true, buttons = {
+          "C'est fait",
+          { label = "Dans 5 min", close = true, fn = function()
+            timer.after(300, function() avatar.say(what, "surprised", { urgent = true }) end)
+          end },
+        } })
+      end)
+    end)
+  end)
 end)
 
 -- La fin de la journée, en semaine.

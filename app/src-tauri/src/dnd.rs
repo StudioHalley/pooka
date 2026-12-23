@@ -388,6 +388,22 @@ pub fn quiet_card<R: Runtime>(app: &AppHandle<R>, plugin: &str, params: &Value) 
     true
 }
 
+/// Question d'un plugin (`notifications/pooka/input`) : vrai si elle ne doit pas se montrer, parce
+/// que l'avatar est caché ou en « Ne pas déranger » (elle va alors au résumé).
+pub fn quiet_input<R: Runtime>(app: &AppHandle<R>, plugin: &str, title: &str, body: &str, urgent: bool) -> bool {
+    if !app.state::<super::Visible>().0.load(std::sync::atomic::Ordering::Relaxed) {
+        return true;
+    }
+    let state = app.state::<Dnd>();
+    let host = app.state::<std::sync::Arc<plugins::Host>>();
+    if urgent || !state.on() || host.recent(plugin) {
+        return false;
+    }
+    let source = super::settings::plugin_label(plugin, &host.settings());
+    state.0.lock().unwrap().miss(&source, None, &title_and_body(title, body));
+    true
+}
+
 /// Pour la page, à son chargement.
 #[tauri::command]
 pub fn dnd(state: tauri::State<Dnd>) -> bool {

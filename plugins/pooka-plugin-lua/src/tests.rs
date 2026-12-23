@@ -361,3 +361,85 @@ fn questions_a_pooka() {
     let mut e = engine("avatar.state()");
     assert!(e.take_errors()[0].contains("personne"));
 }
+
+#[test]
+fn carte_avec_boutons_et_curseur() {
+    let mut e = engine(
+        r#"
+        card.show({
+          id = "lampe", title = "Lampe", checklist = { { text = "a", done = true } }, stats = {},
+          buttons = { { "Allumer", function() avatar.say("allumée") end }, { label = "Copier", icon = "copy", close = true, fn = function() avatar.say("copiée") end }, "Plus tard" },
+          sliders = { { label = "☀", max = 50, fn = function(v) card.update("lampe", { body = "à " .. v }) end } },
+          on_close = function() avatar.say("fermée") end,
+        })
+        "#,
+    );
+    assert_eq!(e.take_errors(), Vec::<String>::new());
+    let shown = sent(&mut e, "notifications/pooka/card");
+    assert_eq!(
+        shown,
+        [json!({ "event": true, "open": true, "urgent": false, "card": {
+            "id": "lampe", "title": "Lampe", "checklist": [{ "text": "a", "done": true }], "stats": [],
+            "actions": [{ "id": "button:1", "label": "Allumer" }, { "id": "button:2", "label": "Copier", "icon": "copy" }, { "id": "button:3", "label": "Plus tard" }],
+            "sliders": [{ "id": "slider:1", "label": "☀", "max": 50, "value": 0.0 }],
+            "menu": [{ "id": "close", "label": "Fermer" }],
+        } })]
+    );
+    e.action("lampe", "button:1", Value::Null);
+    assert_eq!(says(&mut e), ["allumée"]);
+    e.action("lampe", "slider:1", json!(30));
+    let updated = sent(&mut e, "notifications/pooka/card");
+    assert_eq!(updated[0]["card"]["body"], "à 30");
+    assert_eq!(updated[0]["card"]["actions"].as_array().unwrap().len(), 3, "le reste est gardé");
+    assert!(updated[0].get("event").is_none(), "une mise à jour ne rouvre pas la carte");
+    e.action("lampe", "close", Value::Null);
+    let out = e.take_outbox();
+    assert_eq!(out[0].1, json!({ "card": { "id": "lampe", "remove": true } }));
+    assert_eq!(out[1].1["text"], "fermée");
+    e.action("lampe", "button:1", Value::Null);
+    assert!(e.take_outbox().is_empty(), "carte partie");
+    assert!(e.take_errors().is_empty());
+}
+
+#[test]
+fn carte_simple_et_rechargement() {
+    let mut e = engine("local id = card.show({ title = 'Bonjour' }) log(id) log(tostring(card.update('absente', {})))");
+    let out = e.take_outbox();
+    let card = &out.iter().find(|(m, _)| m == "notifications/pooka/card").unwrap().1;
+    assert_eq!(card["open"], false, "rien à cliquer : elle s'efface seule");
+    e.close();
+    assert_eq!(sent(&mut e, "notifications/pooka/card"), [json!({ "card": { "id": card["card"]["id"], "remove": true } })]);
+    let mut e = engine("card.show({ titre = 'Bonjour' })");
+    assert_eq!(e.take_errors(), ["card.show : champ inconnu « titre »"]);
+    let mut e = engine("card.show({ buttons = { 3 } })");
+    assert!(e.take_errors()[0].starts_with("buttons :"));
+}
+
+#[test]
+fn questions_a_l_utilisateur() {
+    let mut e = engine(
+        r#"
+        local function tell(v) avatar.say(tostring(v)) end
+        avatar.ask("Ton nom ?", tell)
+        avatar.ask({ title = "On y va ?", buttons = { "Oui", "Non" }, seconds = 10, urgent = true }, tell)
+        avatar.ask({ title = "Lampe", options = { "Bureau", { value = "s", label = "Salon" } } }, tell)
+        menu.add("Demander", function() avatar.ask({ title = "Combien ?", type = "number", min = 1 }, tell) end)
+        "#,
+    );
+    assert!(e.take_errors().is_empty());
+    let asked = sent(&mut e, "notifications/pooka/input");
+    let id = |i: usize| asked[i]["id"].as_str().unwrap().to_string();
+    assert_eq!(asked[0]["field"], json!({ "type": "text" }));
+    assert_eq!((&asked[0]["seconds"], &asked[0]["focus"]), (&json!(120.0), &json!(false)));
+    assert_eq!((&asked[1]["choices"], &asked[1]["urgent"], &asked[1]["seconds"]), (&json!(["Oui", "Non"]), &json!(true), &json!(10)));
+    assert!(asked[1].get("field").is_none());
+    assert_eq!(asked[2]["field"]["type"], "choice");
+    e.answer(&id(0), json!("Pat"));
+    e.answer(&id(1), Value::Null);
+    e.answer(&id(0), json!("encore"));
+    assert_eq!(says(&mut e), ["Pat", "nil"], "une seule réponse par question");
+    e.choose("script:Demander");
+    assert_eq!(sent(&mut e, "notifications/pooka/input")[0]["focus"], true, "choisi au menu : le clavier vient");
+    let mut e = engine("avatar.ask({ title = 'x', type = 'date' }, print)");
+    assert!(e.take_errors()[0].contains("« date »"));
+}

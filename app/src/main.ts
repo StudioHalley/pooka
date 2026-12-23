@@ -67,7 +67,9 @@ type InputCard = {
   id: string;
   title: string;
   body: string;
-  field: Field;
+  /** Absent : des boutons (`choices`), dont le libellé est la réponse. */
+  field: Field | null;
+  choices: string[];
   submit: string | null;
   focus: boolean;
   seconds: number;
@@ -1155,17 +1157,22 @@ async function main() {
   await listen<{ plugin: string; card: InputCard }>("plugin_input", (e) => {
     const { plugin, card: c } = e.payload;
     if (c.emotion) emote(c.emotion, c.seconds * 1000);
-    const shown = { title: c.title, body: c.body, actions: [], field: c.field, submit: c.submit };
+    const shown = { title: c.title, body: c.body, actions: c.field ? [] : c.choices, field: c.field ?? undefined, submit: c.submit };
     showCard(
       shown,
       c.seconds,
       true,
-      (_, value) => {
-        invoke("plugin_input", { plugin, id: c.id, value: value ?? null });
+      (choice, value) => {
+        invoke("plugin_input", { plugin, id: c.id, value: (c.field ? value : choice) ?? null });
         if (c.emotion) release();
       },
       c.focus,
     );
+    // Délai écoulé : le plugin l'apprend, comme si on l'avait fermée.
+    if (c.seconds > 0) {
+      clearTimeout(cardTimer);
+      cardTimer = window.setTimeout(() => answerCard(null), c.seconds * 1000);
+    }
     cardPlugin = plugin;
   });
   await listen<string>("plugin_gone", (e) => {

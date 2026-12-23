@@ -202,6 +202,8 @@ export function updateLive(plugin: string, card: LiveCard, event: boolean, open 
   if (s.dismissed) return;
   if (quiet && !s.visible) {
     s.held = true;
+    // Elle devait rester jusqu'à ce qu'on la ferme : elle se montrera à la fin du mode.
+    if (open) s.opened = true;
     if (state === "done") hide(key, s, true);
     return;
   }
@@ -388,12 +390,12 @@ function hide(key: string, s: Shown, remove: boolean) {
 }
 
 /** Fin de « Ne pas déranger » : les cartes des agents, les barres en cours et les cartes toujours
- *  affichées, retenues, se montrent. Les autres n'étaient qu'une annonce : elles sont au résumé. */
+ *  affichées ou à garder (`open`), retenues, se montrent. Les autres n'étaient qu'une annonce : elles sont au résumé. */
 export function releaseHeld() {
   shown.forEach((s, key) => {
     if (!s.held) return;
     s.held = false;
-    if (!s.dismissed && (s.plugin === "cli" || s.card.progress || display(key, s) === "always")) show(key, s);
+    if (!s.dismissed && (s.plugin === "cli" || s.card.progress || s.opened || display(key, s) === "always")) show(key, s);
   });
   cap();
 }

@@ -6,6 +6,11 @@ menu-title = Scripts
 menu-reload = Reload scripts
 menu-open = Open the scripts folder
 
+## Cards
+
+# The × of a card whose script wants to know it is being closed.
+card-close = Close
+
 ## Settings
 
 settings-label = Lua scripts
@@ -38,4 +43,8 @@ error-hotkey-taken = hotkey.bind: "{ $keys }" is already taken by a script
 error-size = avatar.resize: unreadable size “{ $size }” (examples: 150, "120%")
 error-menu = menu.choose: “{ $item }” is not in the menu (see menu.list)
 error-no-answer = Pooka did not answer
+error-key = { $function }: unknown field “{ $key }”
+error-card-item = { $field }: each item is a label, or a table with its label and function
+error-ask-arg = avatar.ask: a question (text or table), then a function
+error-ask-type = avatar.ask: unknown type “{ $kind }” (text, number, secret, choice, bool, range)
 error-json = json.decode: { $error }

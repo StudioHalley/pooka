@@ -215,7 +215,11 @@ struct InputCard {
     title: String,
     #[serde(default)]
     body: String,
-    field: super::Field,
+    #[serde(default)]
+    field: Option<super::Field>,
+    /// Sans `field` : des boutons, dont le libellé cliqué est la réponse.
+    #[serde(default)]
+    choices: Vec<String>,
     #[serde(default)]
     submit: Option<String>,
     #[serde(default)]
@@ -224,6 +228,16 @@ struct InputCard {
     seconds: f64,
     #[serde(default)]
     emotion: Option<String>,
+}
+
+impl InputCard {
+    fn read(params: &Value) -> Result<InputCard, String> {
+        let card: InputCard = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
+        if card.field.is_none() && card.choices.is_empty() {
+            return Err("ni champ (`field`), ni boutons (`choices`)".into());
+        }
+        Ok(card)
+    }
 }
 
 /// Plugin lancé : son entrée de config.yaml, et de quoi l'arrêter seul.
@@ -845,11 +859,17 @@ fn handle<R: Runtime>(app: &AppHandle<R>, plugin: &str, msg: &Value) {
             let flag = |key: &str| params[key].as_bool().unwrap_or(false);
             super::cards::remember(app, plugin, &params["card"]);
             let quiet = super::dnd::quiet_card(app, plugin, params);
-            let _ = app.emit("plugin_card", json!({ "plugin": plugin, "card": params["card"], "event": flag("event") && !quiet, "open": flag("open") && !quiet, "quiet": quiet }));
+            let _ = app.emit("plugin_card", json!({ "plugin": plugin, "card": params["card"], "event": flag("event") && !quiet, "open": flag("open"), "quiet": quiet }));
         }
-        Some("notifications/pooka/input") => match serde_json::from_value::<InputCard>(msg["params"].clone()) {
+        Some("notifications/pooka/input") => match InputCard::read(&msg["params"]) {
             Ok(mut card) => {
-                card.field = card.field.masked();
+                // Personne pour répondre (« Ne pas déranger », avatar caché) : comme une carte
+                // fermée, tout de suite.
+                if super::dnd::quiet_input(app, plugin, &card.title, &card.body, msg["params"]["urgent"] == true) {
+                    app.state::<Arc<Host>>().call(plugin, "pooka_input", json!({ "id": card.id, "value": null }));
+                    return;
+                }
+                card.field = card.field.map(super::Field::masked);
                 let _ = app.emit("plugin_input", json!({ "plugin": plugin, "card": card }));
             }
             Err(e) => log(plugin, &format!("carte de saisie illisible : {e}")),
@@ -1012,12 +1032,13 @@ mod tests {
     fn carte_de_saisie_d_un_plugin() {
         let params = serde_json::json!({ "id": "token", "title": "Jeton", "field": { "type": "secret", "value": "abc123" }, "focus": true });
         let mut card: InputCard = serde_json::from_value(params).unwrap();
-        card.field = card.field.masked();
+        card.field = card.field.map(crate::Field::masked);
         let sent = serde_json::to_string(&card).unwrap();
         assert!(!sent.contains("abc123") && sent.contains(r#""set":true"#));
         assert!(card.focus && card.seconds == 0.0);
-        // Sans champ : refusée.
-        assert!(serde_json::from_value::<InputCard>(serde_json::json!({ "id": "x" })).is_err());
+        // Ni champ ni boutons : refusée.
+        assert!(InputCard::read(&serde_json::json!({ "id": "x" })).is_err());
+        assert!(InputCard::read(&serde_json::json!({ "id": "x", "choices": ["Oui"] })).is_ok());
     }
 
     #[test]

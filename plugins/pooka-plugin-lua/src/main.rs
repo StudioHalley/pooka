@@ -133,6 +133,10 @@ fn asker(replies: Receiver<Value>) -> Ask {
 enum Msg {
     /// Élément choisi au menu, touche ou geste (`pooka_menu`).
     Choose(String),
+    /// Bouton ou curseur d'une carte d'un script (`pooka_action`) : `{ card, action, value? }`.
+    Action(Value),
+    /// Réponse à une question (`pooka_input`) : `{ id, value }`.
+    Answer(Value),
     /// Événement reçu de Pooka.
     Event(Value),
     Quit,
@@ -162,6 +166,8 @@ impl Runner {
     /// une erreur (déjà dite : la bulle « scripts chargés » la cacherait).
     fn reload(&mut self) -> Option<usize> {
         self.seen = self.dir.as_deref().map(fingerprint).unwrap_or_default();
+        self.engine.close();
+        self.flush();
         self.engine = match &self.dir {
             Some(dir) => Engine::load(dir, self.ask.clone()),
             None => Engine::from_sources(Vec::new(), None, self.ask.clone()),
@@ -231,6 +237,14 @@ impl Runner {
             let wait = timers.unwrap_or(WATCH).min(next_watch.saturating_duration_since(Instant::now()));
             match messages.recv_timeout(wait) {
                 Ok(Msg::Choose(item)) => self.choose(&item),
+                Ok(Msg::Action(a)) => {
+                    self.engine.action(a["card"].as_str().unwrap_or_default(), a["action"].as_str().unwrap_or_default(), a["value"].clone());
+                    self.flush();
+                }
+                Ok(Msg::Answer(a)) => {
+                    self.engine.answer(a["id"].as_str().unwrap_or_default(), a["value"].clone());
+                    self.flush();
+                }
                 Ok(Msg::Event(event)) => {
                     self.engine.event(event);
                     self.flush();
@@ -280,12 +294,23 @@ fn main() {
                 "name": "pooka_menu",
                 "description": "Choix dans le sous-menu « Scripts » (reload, open, script:<libellé>), ou touche d'un script (hotkey:<touches>).",
                 "inputSchema": { "type": "object", "properties": { "item": { "type": "string" } } },
+            }, {
+                "name": "pooka_action",
+                "description": "Bouton ou curseur d'une carte d'un script.",
+                "inputSchema": { "type": "object", "properties": { "card": { "type": "string" }, "action": { "type": "string" }, "value": { "type": "number" } } },
+            }, {
+                "name": "pooka_input",
+                "description": "Réponse à une question d'un script (null : aucune).",
+                "inputSchema": { "type": "object", "properties": { "id": { "type": "string" }, "value": {} } },
             }] }),
             "tools/call" => {
-                let item = params["arguments"]["item"].as_str().unwrap_or_default().to_string();
-                let text = format!("{item} transmis aux scripts.");
-                let _ = to_lua.send(Msg::Choose(item));
-                json!({ "content": [{ "type": "text", "text": text }], "isError": false })
+                let arguments = params["arguments"].clone();
+                let _ = to_lua.send(match params["name"].as_str() {
+                    Some("pooka_action") => Msg::Action(arguments),
+                    Some("pooka_input") => Msg::Answer(arguments),
+                    _ => Msg::Choose(arguments["item"].as_str().unwrap_or_default().to_string()),
+                });
+                json!({ "content": [{ "type": "text", "text": "Transmis aux scripts." }], "isError": false })
             }
             "ping" => json!({}),
             other => {

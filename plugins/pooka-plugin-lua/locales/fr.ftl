@@ -6,6 +6,11 @@ menu-title = Scripts
 menu-reload = Recharger les scripts
 menu-open = Ouvrir le dossier des scripts
 
+## Cartes
+
+# Le × d'une carte dont le script veut savoir qu'on la ferme.
+card-close = Fermer
+
 ## Réglages
 
 settings-label = Scripts Lua
@@ -38,4 +43,8 @@ error-hotkey-taken = hotkey.bind : « { $keys } » est déjà prise par un scrip
 error-size = avatar.resize : taille illisible « { $size } » (exemples : 150, "120%")
 error-menu = menu.choose : « { $item } » n'est pas dans le menu (voir menu.list)
 error-no-answer = Pooka n'a pas répondu
+error-key = { $function } : champ inconnu « { $key } »
+error-card-item = { $field } : chaque élément est un libellé, ou une table avec son libellé et sa fonction
+error-ask-arg = avatar.ask : une question (texte ou table), puis une fonction
+error-ask-type = avatar.ask : type inconnu « { $kind } » (text, number, secret, choice, bool, range)
 error-json = json.decode : { $error }
