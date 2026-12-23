@@ -47,4 +47,5 @@ error-key = { $function }: unknown field “{ $key }”
 error-card-item = { $field }: each item is a label, or a table with its label and function
 error-ask-arg = avatar.ask: a question (text or table), then a function
 error-ask-type = avatar.ask: unknown type “{ $kind }” (text, number, secret, choice, bool, range)
+error-ha-off = ha: the Home Assistant plugin is not running or not set up (Settings › Home Assistant)
 error-json = json.decode: { $error }

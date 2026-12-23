@@ -60,6 +60,10 @@
 //! `events` change d'état (pas un simple attribut). Données : `entity`, `name`, `from`, `to`,
 //! `attributes` (ceux du nouvel état).
 //!
+//! Service `ha` (`pooka/service`, voir PLUGINS.md), pour les scripts Lua et les autres plugins, qui
+//! n'ont pas besoin du jeton : `{ call, target?, data?, response? }` appelle une action de Home
+//! Assistant (`light.toggle`) ; `{ state: entité }` rend l'état d'une entité, suivie ou non.
+//!
 //! La connexion part du PC vers Home Assistant : aucun port n'est ouvert. Elle est rétablie
 //! toute seule si Home Assistant redémarre.
 
@@ -108,6 +112,11 @@ const READ_TIMEOUT: Duration = Duration::from_millis(50);
 const PING_EVERY: Duration = Duration::from_secs(30);
 /// Abonnement au canal des notifications refusé : nouvel essai après ce délai.
 const PUSH_RETRY: Duration = Duration::from_secs(60);
+/// Une action demandée par un script répond quand Home Assistant l'a finie, au plus après ce délai :
+/// une action longue (un script, un volet) est alors partie, sans qu'on sache comment elle finit.
+const CALL_WAIT: Duration = Duration::from_secs(3);
+/// Lecture d'un état par l'API REST.
+const STATE_TIMEOUT: Duration = Duration::from_secs(4);
 /// Notifications à boutons gardées pour leurs clics ; au-delà, la plus ancienne est oubliée.
 const MAX_NOTICES: usize = 50;
 /// Pas des éléments Volume − et Volume + du sous-menu « PC ».
@@ -218,6 +227,8 @@ struct Ha {
     notices: Mutex<Vec<(String, Value)>>,
     /// Consignes de thermostat réglées par − / + et pas encore confirmées (voir `nudge`).
     targets: Mutex<HashMap<String, Target>>,
+    /// Actions demandées par `pooka_service` : par id du message, la requête de Pooka à qui répondre.
+    calls: Mutex<HashMap<u64, (Value, Instant)>>,
 }
 
 /// Consigne choisie sur la carte d'un thermostat : affichée à la place de celle de Home Assistant
@@ -234,6 +245,7 @@ impl Ha {
     fn new() -> Self {
         Ha {
             targets: Mutex::new(HashMap::new()),
+            calls: Mutex::new(HashMap::new()),
             outbox: Mutex::new(None),
             next_id: AtomicU64::new(1),
             states: Mutex::new(HashMap::new()),
@@ -974,6 +986,99 @@ fn read_json(socket: &mut Socket) -> Result<Value, String> {
     serde_json::from_str(msg.to_text().unwrap_or_default()).map_err(|e| e.to_string())
 }
 
+/// Réponse à une demande `pooka_service`.
+fn service_reply(id: Value, result: Result<Value, String>) -> Value {
+    let result = match result {
+        Ok(value) => json!({ "content": [], "structuredContent": value, "isError": false }),
+        Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
+    };
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+/// Message d'appel d'une action : `call` (`light.toggle`), `target` (une entité, une liste, ou un
+/// objet comme `{ area_id }`), `data`, `response` (l'action rend quelque chose).
+fn call_message(request: &Value) -> Result<Value, String> {
+    let call = request["call"].as_str().unwrap_or_default();
+    let (domain, service) = call.split_once('.').filter(|(d, s)| !d.is_empty() && !s.is_empty()).ok_or_else(|| t!("service-bad-call", call = call))?;
+    let mut msg = json!({ "type": "call_service", "domain": domain, "service": service });
+    match &request["target"] {
+        Value::Null => {}
+        target @ Value::Object(_) => msg["target"] = target.clone(),
+        entities => msg["target"] = json!({ "entity_id": entities }),
+    }
+    if request["data"].is_object() {
+        msg["service_data"] = request["data"].clone();
+    }
+    if request["response"] == true {
+        msg["return_response"] = true.into();
+    }
+    Ok(msg)
+}
+
+/// Demande au service `ha` ; la réponse part plus tard, d'un autre fil.
+fn service(settings: &'static Settings, ha: &Ha, id: Value, request: &Value) {
+    if let Some(entity) = request["state"].as_str() {
+        let entity = entity.to_string();
+        std::thread::spawn(move || send_pooka(service_reply(id, read_state(settings, &entity))));
+        return;
+    }
+    // Le verrou tient jusqu'à l'inscription : la réponse ne peut pas arriver avant.
+    let mut calls = ha.calls.lock().unwrap();
+    match call_message(request).and_then(|msg| ha.send(msg).map_err(|_| t!("service-offline"))) {
+        Ok(sent) => {
+            calls.insert(sent, (id, Instant::now()));
+        }
+        Err(e) => send_pooka(service_reply(id, Err(e))),
+    }
+}
+
+/// L'état d'une entité, comme dans `ha.state` ; `null` si elle n'existe pas.
+fn read_state(settings: &Settings, entity: &str) -> Result<Value, String> {
+    if !entity.contains('.') || !entity.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_')) {
+        return Err(t!("service-bad-entity", entity = entity));
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(STATE_TIMEOUT)).http_status_as_error(false).build().into();
+    let url = format!("{}/api/states/{entity}", settings.base);
+    let mut reply = agent.get(&url).header("Authorization", &format!("Bearer {}", settings.token)).call().map_err(|e| {
+        eprintln!("{url} : {e}");
+        t!("service-offline")
+    })?;
+    match reply.status().as_u16() {
+        200 => {
+            let state: Value = reply.body_mut().read_json().map_err(|e| e.to_string())?;
+            let name = state["attributes"]["friendly_name"].as_str().unwrap_or(entity);
+            Ok(json!({ "entity": entity, "name": name, "state": state["state"], "attributes": state["attributes"], "last_changed": state["last_changed"] }))
+        }
+        404 => Ok(Value::Null),
+        code => Err(format!("Home Assistant : HTTP {code}")),
+    }
+}
+
+/// Réponse de Home Assistant (`result`) à une action demandée par `service` ; `false` si ce n'en
+/// est pas une.
+fn call_done(ha: &Ha, v: &Value) -> bool {
+    let Some((id, _)) = v["id"].as_u64().and_then(|id| ha.calls.lock().unwrap().remove(&id)) else { return false };
+    let result = if v["success"] == false {
+        Err(format!("Home Assistant : {}", v["error"]["message"].as_str().unwrap_or("?")))
+    } else {
+        Ok(json!({ "done": true, "response": v["result"]["response"] }))
+    };
+    send_pooka(service_reply(id, result));
+    true
+}
+
+/// Actions sans nouvelle depuis `wait` : parties, mais pas forcément finies. `lost` : la connexion
+/// est coupée, on ne sait pas.
+fn call_overdue(ha: &Ha, wait: Duration, lost: bool) {
+    ha.calls.lock().unwrap().retain(|_, (id, since)| {
+        let keep = since.elapsed() < wait;
+        if !keep {
+            send_pooka(service_reply(id.clone(), if lost { Err(t!("service-offline")) } else { Ok(json!({ "done": false })) }));
+        }
+        keep
+    });
+}
+
 /// Ouvre la connexion WebSocket et s'authentifie.
 fn connect(settings: &Settings) -> Result<Socket, String> {
     let url = if let Some(rest) = settings.base.strip_prefix("https://") {
@@ -1024,6 +1129,7 @@ fn session(settings: &Settings, ha: &Ha) -> Result<(), String> {
             ha.send(json!({ "type": "ping" }))?;
             last_ping = Instant::now();
         }
+        call_overdue(ha, CALL_WAIT, false);
         // L'appareil devient prêt pour les notifications (ou change de webhook) : abonnement.
         let webhook = ha.push.lock().unwrap().clone();
         if let Some(webhook) = webhook.filter(|w| push.as_ref().map(|(p, _)| p) != Some(w) && Instant::now() >= push_retry) {
@@ -1043,6 +1149,9 @@ fn session(settings: &Settings, ha: &Ha) -> Result<(), String> {
         };
         let Ok(v) = serde_json::from_str::<Value>(&msg) else { continue };
         let id = v["id"].as_u64();
+        if v["type"] == "result" && call_done(ha, &v) {
+            continue;
+        }
         match v["type"].as_str() {
             Some("result") if id.is_some() && id == states_id => {
                 let all = v["result"].as_array().cloned().unwrap_or_default();
@@ -1185,7 +1294,7 @@ fn open_entity(ha: &Ha, entity: &str) -> Result<String, String> {
 
 /// Répond aux requêtes de Pooka jusqu'à la fermeture de l'entrée ; transmet les événements
 /// auxquels le plugin est abonné.
-fn serve(settings: &Settings, ha: &'static Ha) {
+fn serve(settings: &'static Settings, ha: &'static Ha) {
     let companion = ha.companion.get();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -1215,7 +1324,16 @@ fn serve(settings: &Settings, ha: &'static Ha) {
                     "description": "Choix d'une entité dans le sous-menu « Maison ».",
                     "inputSchema": { "type": "object", "properties": { "item": { "type": "string" } } },
                 },
+                {
+                    "name": "pooka_service",
+                    "description": "Service `ha` : appeler une action (call, target, data, response) ou lire un état (state).",
+                    "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" }, "request": { "type": "object" } } },
+                },
             ] }),
+            "tools/call" if params["name"] == "pooka_service" => {
+                service(settings, ha, id, &params["arguments"]["request"]);
+                continue;
+            }
             "tools/call" => {
                 let args = &params["arguments"];
                 let done = match params["name"].as_str().unwrap_or_default() {
@@ -1361,6 +1479,7 @@ fn main() {
     if let Some(companion) = start_companion(&raw, settings, ha) {
         let _ = ha.companion.set(companion);
     }
+    notify_pooka("notifications/pooka/provides", json!({ "kinds": ["ha"] }));
     // Après le contrôle du PC : son sous-menu en fait partie.
     send_menu(settings, ha);
     std::thread::spawn(move || serve(settings, ha));
@@ -1372,6 +1491,7 @@ fn main() {
         }
         // Les commandes encore en attente sont perdues avec la file : voir `Ha::send`.
         *ha.outbox.lock().unwrap() = None;
+        call_overdue(ha, Duration::ZERO, true);
         // Déconnecté : plus d'état fiable à montrer.
         for entity in settings.players.iter().chain(&settings.menu) {
             notify_pooka("notifications/pooka/card", json!({ "card": { "id": entity, "remove": true } }));
@@ -1538,6 +1658,47 @@ mod tests {
         assert_eq!(notice_event(&json!({ "message": "Salut" }), None), json!({ "message": "Salut" }));
         let ha = Ha::new();
         assert!(notice_action(&ha, "notify:x", "action:OPEN").is_err(), "notification oubliée");
+    }
+
+    #[test]
+    fn action_demandee_par_un_script() {
+        let call = |v| call_message(&v).unwrap();
+        assert_eq!(
+            call(json!({ "call": "light.turn_on", "target": "light.bureau", "data": { "brightness_pct": 40 } })),
+            json!({ "type": "call_service", "domain": "light", "service": "turn_on", "target": { "entity_id": "light.bureau" }, "service_data": { "brightness_pct": 40 } })
+        );
+        assert_eq!(call(json!({ "call": "light.turn_off", "target": ["light.a", "light.b"] }))["target"], json!({ "entity_id": ["light.a", "light.b"] }));
+        assert_eq!(call(json!({ "call": "light.turn_off", "target": { "area_id": "salon" } }))["target"], json!({ "area_id": "salon" }));
+        assert_eq!(call(json!({ "call": "weather.get_forecasts", "response": true }))["return_response"], true);
+        assert!(call_message(&json!({ "call": "light" })).is_err());
+        assert!(read_state(&Settings { base: "http://127.0.0.1:1".into(), token: String::new(), players: vec![], menu: vec![], events: vec![] }, "light.a/../x").is_err());
+    }
+
+    /// La réponse de Home Assistant libère la demande ; sans réponse, elle finit après le délai.
+    #[test]
+    fn suivi_d_une_action_demandee() {
+        let (port, arrivals, reply) = fake_websocket();
+        let settings: &'static Settings = Box::leak(Box::new(Settings { base: format!("http://127.0.0.1:{port}"), token: "jeton".into(), players: vec![], menu: vec![], events: vec![] }));
+        let ha: &'static Ha = Box::leak(Box::new(Ha::new()));
+        std::thread::spawn(move || session(settings, ha));
+        let next = || arrivals.recv_timeout(Duration::from_secs(5)).unwrap();
+        next();
+        next();
+        service(settings, ha, json!(7), &json!({ "call": "light.toggle", "target": "light.a" }));
+        let sent = next();
+        assert_eq!(sent["service"], "toggle");
+        assert_eq!(ha.calls.lock().unwrap().len(), 1);
+        reply.send(json!({ "id": sent["id"], "type": "result", "success": true, "result": {} })).unwrap();
+        let end = Instant::now() + Duration::from_secs(2);
+        while !ha.calls.lock().unwrap().is_empty() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(ha.calls.lock().unwrap().is_empty());
+        service(settings, ha, json!(8), &json!({ "call": "script.long" }));
+        call_overdue(ha, Duration::from_secs(60), false);
+        assert_eq!(ha.calls.lock().unwrap().len(), 1);
+        call_overdue(ha, Duration::ZERO, false);
+        assert!(ha.calls.lock().unwrap().is_empty());
     }
 
     #[test]

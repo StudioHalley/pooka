@@ -443,3 +443,42 @@ fn questions_a_l_utilisateur() {
     let mut e = engine("avatar.ask({ title = 'x', type = 'date' }, print)");
     assert!(e.take_errors()[0].contains("« date »"));
 }
+
+#[test]
+fn home_assistant() {
+    french();
+    let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    let ask: Ask = Rc::new(move |_, params, _| {
+        let request = &params["request"];
+        seen.borrow_mut().push(request.clone());
+        Ok(match request["call"].as_str() {
+            Some("light.rate") => json!({ "provided": true, "error": "Home Assistant : raté" }),
+            Some("weather.get") => json!({ "provided": true, "result": { "done": true, "response": { "t": 21 } } }),
+            Some(_) => json!({ "provided": true, "result": { "done": true } }),
+            None if request["state"] == "light.bureau" => json!({ "provided": true, "result": { "state": "on" } }),
+            None => json!({ "provided": true, "result": null }),
+        })
+    });
+    let script = r#"
+        ha.call("light.turn_on", "light.bureau", { brightness_pct = 40 })
+        ha.call("light.turn_off", { "light.a", "light.b" }, {})
+        ha.call("light.turn_off", { area_id = "salon" })
+        local t = ha.call("weather.get", nil, nil, { response = true }).t
+        local on, none = ha.state("light.bureau").state, ha.state("light.absente")
+        avatar.say(t .. " " .. on .. " " .. tostring(none))
+        menu.add("Raté", function() ha.call("light.rate") end)
+    "#;
+    let mut e = Engine::from_sources(vec![("test.lua".into(), Ok(script.into()))], None, ask);
+    assert!(e.take_errors().is_empty());
+    assert_eq!(says(&mut e), ["21 on nil"]);
+    e.choose("script:Raté");
+    assert!(e.take_errors()[0].ends_with("Home Assistant : raté"));
+    let asked = asked.borrow();
+    assert_eq!(asked[0], json!({ "call": "light.turn_on", "target": "light.bureau", "data": { "brightness_pct": 40 } }));
+    assert_eq!(asked[1], json!({ "call": "light.turn_off", "target": ["light.a", "light.b"] }));
+    assert_eq!(asked[2]["target"], json!({ "area_id": "salon" }));
+    let off: Ask = Rc::new(|_, _, _| Ok(json!({ "provided": false })));
+    let mut e = Engine::from_sources(vec![("test.lua".into(), Ok("ha.state('light.a')".into()))], None, off);
+    assert!(e.take_errors()[0].starts_with("ha :"));
+}

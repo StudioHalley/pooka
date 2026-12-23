@@ -47,4 +47,5 @@ error-key = { $function } : champ inconnu « { $key } »
 error-card-item = { $field } : chaque élément est un libellé, ou une table avec son libellé et sa fonction
 error-ask-arg = avatar.ask : une question (texte ou table), puis une fonction
 error-ask-type = avatar.ask : type inconnu « { $kind } » (text, number, secret, choice, bool, range)
+error-ha-off = ha : le plugin Home Assistant n'est pas actif ou pas réglé (Réglages › Home Assistant)
 error-json = json.decode : { $error }

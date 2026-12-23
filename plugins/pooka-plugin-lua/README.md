@@ -200,6 +200,20 @@ for _, m in ipairs(menu.list()) do log(m.path, m.id) end
 Un script réagit à des événements ; il n'anime pas le personnage image par image (une minuterie
 répétée tient au moins 0,25 s).
 
+### Home Assistant
+
+Par le plugin Home Assistant, qui doit être actif et réglé : pas de jeton dans le script.
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| `ha.call(action, cible?, données?)` | appelle une action : `ha.call("light.turn_on", "light.bureau", { brightness_pct = 40 })`. `cible` : une entité, une liste, ou `{ area_id = "salon" }` |
+| `ha.call(action, cible, données, { response = true })` | la même, pour une action qui rend quelque chose (`weather.get_forecasts`) : renvoie sa réponse |
+| `ha.state(entité)` | `{ entity, name, state, attributes, last_changed }`, de n'importe quelle entité ; `nil` si elle n'existe pas. `state` est toujours un texte (`"on"`, `"21.5"`) |
+
+Une action refusée, ou Home Assistant déconnecté, est une erreur du script (`pcall` pour la traiter).
+`ha.call` attend la fin de l'action, au plus 3 secondes. Pour réagir à un changement :
+`on("ha.state", …)`.
+
 ### Progression
 
 | Fonction | Ce qu'elle fait |
@@ -227,13 +241,10 @@ Les bibliothèques standard de Lua sont là aussi (`string`, `table`, `math`, `o
 ## Exemples
 
 ```lua
--- Basculer une lumière de Home Assistant par son API, et le dire.
-local HA = "http://homeassistant.local:8123"
-local TOKEN = "…"   -- un jeton longue durée ; ce fichier reste sur votre ordinateur
+-- Basculer une lumière de Home Assistant.
 hotkey.bind("Ctrl+Alt+L", function()
-  local _, status = http.post(HA .. "/api/services/light/toggle", { entity_id = "light.bureau" },
-    { Authorization = "Bearer " .. TOKEN })
-  if status == 200 then avatar.emote("wink") else avatar.say("Home Assistant ne répond pas", "sad") end
+  ha.call("light.toggle", "light.bureau")
+  avatar.emote("wink")
 end)
 
 -- Coller le presse-papiers en majuscules.

@@ -109,6 +109,20 @@ on("ha.state", function(e)
 end)
 ```
 
+## Agir sur Home Assistant depuis un script
+
+```lua
+ha.call("light.toggle", "light.bureau")
+if ha.state("sensor.salon").state == "21" then avatar.say("Il fait bon.") end
+```
+
+Le script n'a pas besoin du jeton : ce plugin fait l'appel avec le sien. Toutes les entités et
+toutes les actions auxquelles ce jeton donne droit sont permises, serrures comprises, sans la
+confirmation demandée sur la carte. Voir le [mode d'emploi des scripts](../pooka-plugin-lua/README.md).
+
+Pour un autre plugin, c'est le service `ha` (requête `pooka/service`, voir
+[PLUGINS.md](../../PLUGINS.md)). `request` : `{ call, target?, data?, response? }` ou `{ state: entité }`.
+
 ## Notifications : l'avatar piloté par Home Assistant
 
 Pooka s'enregistre comme une appli compagnon (voir « Présence au PC ») qui reçoit les

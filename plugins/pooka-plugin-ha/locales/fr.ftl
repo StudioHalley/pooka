@@ -116,3 +116,9 @@ pc-volume-up = 🔊 Volume +
 pc-mute = 🔇 Couper / remettre le son
 pc-screen-off = Éteindre l'écran
 pc-lock = Verrouiller la session
+
+## Demandes des scripts (service « ha »)
+
+service-offline = Home Assistant est déconnecté
+service-bad-call = action illisible « { $call } » (exemple : light.toggle)
+service-bad-entity = entité illisible « { $entity } » (exemple : light.bureau)

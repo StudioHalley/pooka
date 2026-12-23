@@ -72,6 +72,9 @@
 //!   un élément, comme dans le menu de l'avatar, s'il fait partie de ce qui lui est envoyé.
 //! - Demander quelque chose à Pooka : requêtes `pooka/state`, `pooka/menu_list` et
 //!   `pooka/menu_choose` (avec un `id`, Pooka répond), voir `query`.
+//! - Demander quelque chose à un autre plugin : requête `pooka/service` `{ kind, request }`. Celui
+//!   qui fournit `kind` (`provides`) reçoit l'outil `pooka_service` `{ kind, request }`, et sa
+//!   réponse (`structuredContent`, ou une erreur) revient : `{ provided, result?, error? }`.
 //! - Touches globales : notification `notifications/pooka/hotkeys` `{ items: [{ keys, item }] }`,
 //!   qui remplace celles du plugin (liste vide : aucune). `keys` s'écrit comme `hotkey` de
 //!   config.yaml (`PrintScreen`, `Ctrl+Shift+S`…). Pooka réserve chaque touche pour lui ; un appui,
@@ -240,6 +243,23 @@ impl InputCard {
     }
 }
 
+/// Une demande en attente : qui la fait, l'`id` de sa requête, et qui doit répondre.
+struct Asked {
+    from: String,
+    id: Value,
+    provider: String,
+}
+
+/// Réponse d'un service (celle d'un outil MCP, `structuredContent`) → réponse à `pooka/service`.
+fn service_result(msg: &Value) -> Value {
+    let result = &msg["result"];
+    let error = msg["error"]["message"].as_str().or_else(|| (result["isError"] == true).then(|| result["content"][0]["text"].as_str().unwrap_or_default()));
+    match error {
+        Some(e) => json!({ "provided": true, "error": e }),
+        None => json!({ "provided": true, "result": result["structuredContent"] }),
+    }
+}
+
 /// Plugin lancé : son entrée de config.yaml, et de quoi l'arrêter seul.
 struct Running {
     entry: Entry,
@@ -263,6 +283,9 @@ pub struct Host {
     settings: Mutex<BTreeMap<String, super::settings::Schema>>,
     /// Plugin qui fournit chaque service (`terminal`…).
     providers: Mutex<HashMap<String, String>>,
+    /// Demandes d'un plugin à un service d'un autre (`pooka/service`), par l'id de la requête
+    /// envoyée au second.
+    asked: Mutex<HashMap<u64, Asked>>,
     /// Types d'événements auxquels chaque plugin est abonné.
     subscriptions: Mutex<HashMap<String, Vec<String>>>,
     /// Plugins qui relaient le menu (`menu_watch`) : pour chacun, les plugins dont il reçoit les
@@ -380,6 +403,15 @@ impl Host {
         super::events::publish(app, "pooka", "plugin.stopped", json!({ "name": name }));
         self.stdins.lock().unwrap().remove(name);
         self.providers.lock().unwrap().retain(|_, p| p != name);
+        // Ceux qui attendaient sa réponse n'en auront pas.
+        let lost: Vec<Asked> = {
+            let mut asked = self.asked.lock().unwrap();
+            let ids: Vec<u64> = asked.iter().filter(|(_, a)| a.provider == name || a.from == name).map(|(id, _)| *id).collect();
+            ids.iter().filter_map(|id| asked.remove(id)).collect()
+        };
+        for a in lost {
+            self.send(&a.from, json!({ "jsonrpc": "2.0", "id": a.id, "result": { "provided": false } }));
+        }
         self.subscriptions.lock().unwrap().remove(name);
         self.menu_watchers.lock().unwrap().remove(name);
         self.drop_hotkeys(app, name);
@@ -640,6 +672,19 @@ impl Host {
         true
     }
 
+    /// Un plugin demande quelque chose au service `kind` d'un autre : la réponse lui revient quand
+    /// elle arrive (`handle`) ; `{ provided: false }` tout de suite si personne ne le fournit.
+    fn ask_service(&self, from: &str, id: Value, params: &Value) {
+        let kind = params["kind"].as_str().unwrap_or_default();
+        let Some(provider) = self.providers.lock().unwrap().get(kind).cloned() else {
+            return self.send(from, json!({ "jsonrpc": "2.0", "id": id, "result": { "provided": false } }));
+        };
+        let request = self.next_id.fetch_add(1, Ordering::Relaxed);
+        self.asked.lock().unwrap().insert(request, Asked { from: from.into(), id, provider: provider.clone() });
+        let arguments = json!({ "kind": kind, "request": params["request"] });
+        self.send(&provider, json!({ "jsonrpc": "2.0", "id": request, "method": "tools/call", "params": { "name": "pooka_service", "arguments": arguments } }));
+    }
+
     /// Notification au plugin qui fournit `kind` ; `false` s'il n'y en a pas.
     pub fn notify_provider(&self, kind: &str, method: &str, params: Value) -> bool {
         let Some(plugin) = self.providers.lock().unwrap().get(kind).cloned() else { return false };
@@ -712,6 +757,18 @@ impl Host {
 
     fn handle<R: Runtime>(&self, app: &AppHandle<R>, plugin: &str, line: &str) {
         if let Ok(msg) = serde_json::from_str::<Value>(line) {
+            // Réponse d'un service demandé par un autre plugin.
+            if msg.get("method").is_none() {
+                let asked = msg["id"].as_u64().and_then(|id| self.asked.lock().unwrap().remove(&id));
+                if let Some(a) = asked {
+                    self.send(&a.from, json!({ "jsonrpc": "2.0", "id": a.id, "result": service_result(&msg) }));
+                }
+                return;
+            }
+            if msg["method"] == "pooka/service" && msg.get("id").is_some() {
+                self.ask_service(plugin, msg["id"].clone(), &msg["params"]);
+                return;
+            }
             // Une requête (avec un `id`) attend une réponse ; les notifications, non.
             if let (Some(id), Some(method)) = (msg.get("id"), msg["method"].as_str()) {
                 let mut reply = json!({ "jsonrpc": "2.0", "id": id });
@@ -1014,6 +1071,14 @@ mod tests {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0]["plugin"], "pooka-plugin-ha");
         assert_eq!(sent[0]["items"][1]["checked"], true);
+    }
+
+    #[test]
+    fn reponse_d_un_service() {
+        let read = |v| super::service_result(&v);
+        assert_eq!(read(serde_json::json!({ "id": 1, "result": { "content": [], "structuredContent": { "state": "on" } } })), serde_json::json!({ "provided": true, "result": { "state": "on" } }));
+        assert_eq!(read(serde_json::json!({ "id": 1, "result": { "content": [{ "text": "raté" }], "isError": true } }))["error"], "raté");
+        assert_eq!(read(serde_json::json!({ "id": 1, "error": { "message": "inconnu" } }))["error"], "inconnu");
     }
 
     #[test]

@@ -605,16 +605,53 @@ impl Engine {
         )?;
         let ask = query.clone();
         menu.set("list", lua.create_function(move |lua, ()| to_lua(lua, &ask(lua, "pooka/menu_list", json!({}))?["items"]))?)?;
+        let choose = query.clone();
         menu.set(
             "choose",
             lua.create_function(move |lua, item: String| {
-                if query(lua, "pooka/menu_choose", json!({ "item": item }))?["chosen"] != true {
+                if choose(lua, "pooka/menu_choose", json!({ "item": item }))?["chosen"] != true {
                     return Err(mlua::Error::RuntimeError(t!("error-menu", item = item.as_str())));
                 }
                 Ok(())
             })?,
         )?;
         g.set("menu", menu)?;
+
+        // Home Assistant, par le plugin qui a la connexion et le jeton (`pooka/service`).
+        let ha = lua.create_table()?;
+        let service = {
+            let query = query.clone();
+            move |lua: &Lua, request: Value| -> mlua::Result<Value> {
+                let reply = query(lua, "pooka/service", json!({ "kind": "ha", "request": request }))?;
+                if reply["provided"] != true {
+                    return Err(mlua::Error::RuntimeError(t!("error-ha-off")));
+                }
+                match reply["error"].as_str() {
+                    Some(e) => Err(mlua::Error::RuntimeError(e.to_string())),
+                    None => Ok(reply["result"].clone()),
+                }
+            }
+        };
+        let ask = service.clone();
+        ha.set(
+            "call",
+            lua.create_function(move |lua, (call, target, data, options): (String, LuaValue, Option<Table>, Option<Table>)| {
+                let mut request = json!({ "call": call });
+                if !target.is_nil() {
+                    request["target"] = lua.from_value(target)?;
+                }
+                // Une table vide n'est pas un objet : rien à envoyer.
+                if let Some(data) = data.filter(|d| !d.is_empty()) {
+                    request["data"] = lua.from_value(LuaValue::Table(data))?;
+                }
+                if options.map_or(Ok(None), |o| o.get::<Option<bool>>("response"))?.unwrap_or(false) {
+                    request["response"] = true.into();
+                }
+                to_lua(lua, &ask(lua, request)?["response"])
+            })?,
+        )?;
+        ha.set("state", lua.create_function(move |lua, entity: String| to_lua(lua, &service(lua, json!({ "state": entity }))?))?)?;
+        g.set("ha", ha)?;
 
         let progress = lua.create_table()?;
         progress.set(

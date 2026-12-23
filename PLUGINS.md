@@ -88,13 +88,14 @@ Le plugin reçoit dans son environnement :
 ## Ce que le plugin envoie
 
 Presque toutes sont des notifications (`{"jsonrpc": "2.0", "method": "…", "params": {…}}`, sans `id`).
-Trois sont des requêtes : avec un `id`, Pooka répond (`{"jsonrpc": "2.0", "id": …, "result": {…}}`).
+Quatre sont des requêtes : avec un `id`, Pooka répond (`{"jsonrpc": "2.0", "id": …, "result": {…}}`).
 
 | Requête | Paramètres | Réponse |
 |---|---|---|
 | `pooka/state` | `{}` | L'état de l'avatar, comme `pooka-app state` : personnage, taille, position, écrans, `visible`, `do_not_disturb`. |
 | `pooka/menu_list` | `{}` | `{ items: [{ id, path, label, checked? }] }` : les éléments du menu de l'avatar qu'on peut choisir ; `path` : leurs libellés (`Horloge/Minuteur/5 min`). Ni les réglages, ni la mise à jour, ni Quitter, ni ceux du plugin lui-même. |
 | `pooka/menu_choose` | `{ item }` | Choisit un de ces éléments, par son `id` ou son chemin : `{ chosen: true }`, ou `false` s'il n'y est pas. |
+| `pooka/service` | `{ kind, request }` | Demander quelque chose au plugin qui fournit `kind` (`provides`), qui reçoit `pooka_service` : `{ provided: true, result }`, `{ provided: true, error }`, ou `{ provided: false }` si aucun ne le fournit. `ha` : Home Assistant, voir le [README du plugin](plugins/pooka-plugin-ha/README.md). |
 
 Les notifications :
 
@@ -113,7 +114,7 @@ Les notifications :
 | `notifications/pooka/run` | `{ kind, command }` | Confier une commande à un service : `terminal` la tape dans le terminal de pooka. |
 | `notifications/pooka/event` | `{ type, data }` | Publier un événement de contexte (`window.focus`, `activity.away`…), visible dans le Journal et transmis aux plugins abonnés. Seulement les changements, pas de mesure en continu. |
 | `notifications/pooka/subscribe` | `{ types: ["activity.*", "window.focus"] }` | Recevoir des événements des autres (`*` : tous). Pooka envoie aussitôt l'état courant, puis chaque nouvel événement. |
-| `notifications/pooka/provides` | `{ kinds: ["terminal"] }` | Fournir un service à Pooka (voir `pooka_run`). |
+| `notifications/pooka/provides` | `{ kinds: ["terminal"] }` | Fournir un service à Pooka (voir `pooka_run`) ou aux autres plugins (voir `pooka_service`). |
 | `notifications/pooka/uses` | `{ tools: ["ffmpeg"] }` | Dire qu'il se sert de ffmpeg (`POOKA_FFMPEG`) : Pooka le relance quand son chemin change. |
 | `notifications/pooka/menu_watch` | `{ plugins: [nom…] }` | Relayer ailleurs le menu d'autres plugins (une télécommande sur le téléphone, par exemple). Pooka lui envoie aussitôt, puis à chaque changement, `notifications/pooka/menu_items` `{ plugins: [{ plugin, items }] }` : les éléments de menu de ces plugins-là, jamais ceux du cœur (Raccourcis, Réglages, Quitter…). |
 | `notifications/pooka/menu_choose` | `{ plugin, item }` | Choisir un de ces éléments relayés, comme dans le menu de l'avatar ; refusé s'il ne fait pas partie de ce qui lui a été envoyé. |
@@ -183,6 +184,7 @@ Des outils MCP (`tools/call`), à déclarer dans la réponse à `tools/list` s'i
 | `pooka_input` | `{ id, value }` | Une de ses cartes de saisie est validée (`value` à `null` : fermée, ou délai `seconds` écoulé). |
 | `pooka_files` | `{ action, paths }` | Une de ses actions est choisie pour des fichiers déposés. |
 | `pooka_run` | `{ kind, command }` | Pooka lui confie une commande d'un service qu'il fournit. |
+| `pooka_service` | `{ kind, request }` | Un autre plugin demande quelque chose à un service qu'il fournit. Répondre par `structuredContent` (un objet), ou `isError: true` et un texte ; la réponse peut partir plus tard. |
 | `pooka_chat` | `{ request, messages: [{ role, text, files: [{ name, type, path }] }] }` | Une discussion attend sa réponse (connecteur de chat) : toute la discussion, `role` `user` ou `assistant`, les fichiers joints par leur chemin sur ce poste. Répondre tout de suite à l'appel, puis envoyer la réponse par `notifications/pooka/chat`. Le bouton ■ envoie la notification `notifications/pooka/chat_stop` `{ request }` : abandonner la réponse. |
 
 La réponse suit MCP : `{ "content": [{ "type": "text", "text": "…" }], "isError": false }`. Le
